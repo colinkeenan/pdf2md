@@ -1235,6 +1235,8 @@ fn write_unpacked(root: &Path, epub: &Path, out: &Path) -> Result<Vec<PathBuf>, 
         emit::write_changed(&p, all).map_err(|e| format!("{}: {e}", p.display()))?;
         written.push(p);
     }
+    // what the files hold of the reader's, to know later what was taken away
+    crate::userdata::record(out);
     // The files written last time that are not written now are taken away.
     let list = out.join(".pdf2md-epub");
     let now: Vec<String> = written.iter().filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();

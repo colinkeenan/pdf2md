@@ -16,6 +16,18 @@ fn main() {
         dump(&args[1..]);
         return;
     }
+    // --record folder: note what the reader's notes and fixes in a book's
+    // files are now, as a conversion does when it has written them (for a
+    // book converted before that record was kept: from then on what is
+    // deleted in one of its files is not brought back from book.md)
+    if args.first().map(String::as_str) == Some("--record") {
+        if args.len() != 2 || !Path::new(&args[1]).is_dir() {
+            eprintln!("usage: pdf2md-cli --record <book folder>");
+            process::exit(2);
+        }
+        pdf2md_core::userdata::record(Path::new(&args[1]));
+        return;
+    }
     // --course folder out: a course's saved pages and PDFs as one book
     if args.first().map(String::as_str) == Some("--course") {
         if args.len() != 3 {
@@ -55,6 +67,7 @@ fn main() {
         eprintln!("       pdf2md-cli [--math github|standard] <input.epub> <output-dir>");
         eprintln!("       pdf2md-cli --course <folder of pages and PDFs> <output-dir>");
         eprintln!("       pdf2md-cli --dump <input.pdf> [first-page last-page]");
+        eprintln!("       pdf2md-cli --record <book folder>");
         process::exit(2);
     }
     let range = page_range(&args[2..]);

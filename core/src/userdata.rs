@@ -463,14 +463,61 @@ fn chapter_starts(text: &str) -> Vec<(usize, String)> {
         .collect()
 }
 
-/// Notes and fixes in a converted book's folder (chapter files and
-/// book.md; the same note found in both counts once).
-pub fn collect(dir: &Path) -> UserData {
-    let mut all = UserData::default();
-    let Ok(entries) = std::fs::read_dir(dir) else { return all };
+/// The record of what a conversion put into each file of the book folder
+/// (`.pdf2md-kept`: a file's name, a tab, and "@" with the file's date
+/// then, in seconds; after it a line of the same kind for each note, fix,
+/// marker and corrected equation that file was written with: its kind and
+/// a print of it). A book has each of them twice, in its chapter's file
+/// and in book.md, and the reader works in one of the two: what the
+/// record has for a file and the file, changed since, has no more, the
+/// reader took away there (a note read and deleted, a fix undone, a
+/// note's words changed), and it is not brought back from the other file.
+const KEPT: &str = ".pdf2md-kept";
+
+fn print_of(kind: char, parts: &[&str]) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in parts.iter().flat_map(|p| p.bytes().chain([0])) {
+        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    }
+    format!("{kind}{h:016x}")
+}
+
+fn note_print(n: &Note) -> String {
+    print_of('n', &[&n.text])
+}
+
+fn fix_print(f: &Fix) -> String {
+    print_of('f', &[&f.paragraph, &f.span])
+}
+
+fn mark_print(m: &Mark) -> String {
+    print_of('m', &[&m.paragraph, &m.mark])
+}
+
+fn eq_print(e: &EqFix) -> String {
+    print_of('e', &[e.slug.as_deref().unwrap_or(""), &e.was, &e.block])
+}
+
+fn prints(data: &UserData) -> Vec<String> {
+    let mut out: Vec<String> = data.notes.iter().map(note_print).collect();
+    out.extend(data.fixes.iter().map(fix_print));
+    out.extend(data.marks.iter().map(mark_print));
+    out.extend(data.eqs.iter().map(eq_print));
+    out
+}
+
+/// One of `list`'s entries equal to `p` is taken out of it, if it has one.
+fn take(list: &mut Vec<String>, p: &str) -> bool {
+    list.iter().position(|q| q == p).map(|i| list.swap_remove(i)).is_some()
+}
+
+/// The Markdown files of a book folder, each with its name (without .md)
+/// and what the reader added to it: the chapter files first, book.md last.
+fn files_data(dir: &Path) -> Vec<(String, std::path::PathBuf, UserData)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut files: Vec<_> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "md")).collect();
-    // chapter files first, book.md last: its notes count only if new
     files.sort_by_key(|p| p.file_name().is_some_and(|n| n == "book.md"));
+    let mut out = Vec::new();
     for p in files {
         let Ok(text) = std::fs::read_to_string(&p) else { continue };
         let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -482,36 +529,118 @@ pub fn collect(dir: &Path) -> UserData {
         } else {
             collect_file(&text, &|_| Some(name.clone()))
         };
+        out.push((name, p, data));
+    }
+    out
+}
+
+/// A file's date, in seconds.
+fn date_of(path: &Path) -> Option<u64> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()?.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
+/// Write the record of what the book's files hold now (see [`KEPT`]):
+/// called when a conversion has written them. A conversion that changes
+/// no file leaves the record as it is too.
+pub fn record(dir: &Path) {
+    record_as_of(dir, 0);
+}
+
+/// (`later`: seconds added to each file's date, for tests.)
+fn record_as_of(dir: &Path, later: i64) {
+    let mut s = String::new();
+    for (name, path, data) in files_data(dir) {
+        let prints = prints(&data);
+        if let Some(date) = date_of(&path).filter(|_| !prints.is_empty()) {
+            s.push_str(&format!("{name}\t@{}\n", date.saturating_add_signed(later)));
+            for p in prints {
+                s.push_str(&format!("{name}\t{p}\n"));
+            }
+        }
+    }
+    let path = dir.join(KEPT);
+    if s.is_empty() {
+        let _ = std::fs::remove_file(path);
+    } else {
+        let _ = crate::emit::write_changed(&path, s);
+    }
+}
+
+/// What the last conversion wrote and a file has no more: the prints of
+/// what the reader took away in it. Only a file changed after it was
+/// recorded counts: an older copy of the folder put back over the files
+/// lacks the notes too, and nobody deleted them.
+fn taken_away(dir: &Path, name: &str, path: &Path, data: &UserData) -> Vec<String> {
+    let Ok(record) = std::fs::read_to_string(dir.join(KEPT)) else { return Vec::new() };
+    let of_file = || record.lines().filter_map(|l| l.split_once('\t')).filter(|(n, _)| *n == name).map(|(_, p)| p);
+    let Some(then) = of_file().find_map(|p| p.strip_prefix('@')).and_then(|t| t.parse::<u64>().ok()) else { return Vec::new() };
+    if date_of(path).is_none_or(|now| now <= then) {
+        return Vec::new();
+    }
+    let mut now = prints(data);
+    of_file().filter(|p| !p.starts_with('@') && !take(&mut now, p)).map(str::to_string).collect()
+}
+
+/// Notes and fixes in a converted book's folder (chapter files and
+/// book.md; the same note found in both counts once, and one the reader
+/// took away in either is gone, see [`KEPT`]).
+pub fn collect(dir: &Path) -> UserData {
+    let mut all = UserData::default();
+    let files = files_data(dir);
+    // (what the reader took away in a chapter's file, and in book.md)
+    let mut gone: Vec<String> = files.iter().filter(|(name, ..)| name != "book").flat_map(|(name, p, data)| taken_away(dir, name, p, data)).collect();
+    let mut gone_in_book: Vec<String> = files.iter().filter(|(name, ..)| name == "book").flat_map(|(name, p, data)| taken_away(dir, name, p, data)).collect();
+    for (name, _, data) in files {
         if name == "book" {
+            // (taken away in book.md: not kept for standing in its chapter's
+            // file still)
+            all.fixes.retain(|f| !take(&mut gone_in_book, &fix_print(f)));
+            all.marks.retain(|m| !take(&mut gone_in_book, &mark_print(m)));
+            all.eqs.retain(|e| !take(&mut gone_in_book, &eq_print(e)));
             // (a note of book.md that a chapter's file has too is that note,
-            // one for one: two notes of the same words are two notes)
-            let mut taken = vec![false; all.notes.len()];
+            // one for one: two notes of the same words are two notes. Those
+            // at the same place first: the same words may stand under
+            // several equations.)
+            let chapters = all.notes.len();
+            let mut taken = vec![false; chapters];
+            let mut alone = Vec::new();
             for n in data.notes {
-                let free = |i: &usize| !taken[*i] && all.notes[*i].text == n.text;
-                let hit = (0..all.notes.len()).filter(free).find(|&i| all.notes[i].after == n.after).or_else(|| (0..all.notes.len()).find(free));
-                match hit {
+                match (0..chapters).find(|&i| !taken[i] && all.notes[i].text == n.text && all.notes[i].after == n.after) {
                     Some(i) => taken[i] = true,
-                    None => {
-                        all.notes.push(n);
-                        taken.push(true);
-                    }
+                    None => alone.push(n),
+                }
+            }
+            for n in alone {
+                match (0..chapters).find(|&i| !taken[i] && all.notes[i].text == n.text) {
+                    Some(i) => taken[i] = true,
+                    // (in book.md alone: new there, or deleted in its
+                    // chapter's file)
+                    None if take(&mut gone, &note_print(&n)) => {}
+                    None => all.notes.push(n),
+                }
+            }
+            // (in a chapter's file alone, and deleted in book.md)
+            for i in (0..chapters).rev() {
+                if !taken[i] && take(&mut gone_in_book, &note_print(&all.notes[i])) {
+                    all.notes.remove(i);
                 }
             }
         } else {
             all.notes.extend(data.notes);
         }
+        let book = name == "book";
         for f in data.fixes {
-            if !all.fixes.iter().any(|g| g.span == f.span && g.paragraph == f.paragraph) {
+            if !(book && take(&mut gone, &fix_print(&f))) && !all.fixes.iter().any(|g| g.span == f.span && g.paragraph == f.paragraph) {
                 all.fixes.push(f);
             }
         }
         for m in data.marks {
-            if !all.marks.iter().any(|n| n.mark == m.mark && n.paragraph == m.paragraph) {
+            if !(book && take(&mut gone, &mark_print(&m))) && !all.marks.iter().any(|n| n.mark == m.mark && n.paragraph == m.paragraph) {
                 all.marks.push(m);
             }
         }
         for e in data.eqs {
-            if !all.eqs.iter().any(|g| g.slug == e.slug && g.was == e.was) {
+            if !(book && take(&mut gone, &eq_print(&e))) && !all.eqs.iter().any(|g| g.slug == e.slug && g.was == e.was) {
                 all.eqs.push(e);
             }
         }
@@ -962,6 +1091,98 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(d.notes.len(), 2);
         assert_ne!(d.notes[0].after, d.notes[1].after);
+    }
+
+    /// A book folder of one chapter, as a conversion wrote it a minute ago
+    /// (the chapter's file, book.md, and the record of what they hold).
+    fn written_book(tag: &str, chapter: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("pdf2md-kept-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("01-one.md"), chapter).unwrap();
+        std::fs::write(dir.join("book.md"), format!("<a id=\"01-one\"></a>\n\n{chapter}")).unwrap();
+        record_as_of(&dir, -60);
+        dir
+    }
+
+    const READ: &str = "# One\n\nFirst paragraph.\n\n> [!NOTE]\n> **Edited by Claude.** The index was k.\n\nSecond <span class=\"fix\" data-was=\"paragraf\">paragraph</span>.\n\n> [!NOTE]\n> Mine.\n";
+
+    #[test]
+    fn a_note_deleted_in_one_file_is_not_brought_back_from_the_other() {
+        let deleted = READ.replace("\n\n> [!NOTE]\n> **Edited by Claude.** The index was k.", "");
+        // in the chapter's file
+        let dir = written_book("chapter", READ);
+        assert_eq!(collect(&dir).notes.len(), 2);
+        std::fs::write(dir.join("01-one.md"), &deleted).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(d.notes.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["> [!NOTE]\n> Mine."]);
+        assert_eq!(d.fixes.len(), 1);
+        // in book.md
+        let dir = written_book("book", READ);
+        std::fs::write(dir.join("book.md"), format!("<a id=\"01-one\"></a>\n\n{deleted}")).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(d.notes.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["> [!NOTE]\n> Mine."]);
+    }
+
+    #[test]
+    fn of_notes_with_the_same_words_the_one_deleted_is_gone() {
+        // (the same note under an equation of each chapter; the first
+        // chapter's is deleted in its file)
+        let dir = std::env::temp_dir().join(format!("pdf2md-kept-same-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let chapter = |n: u8| format!("# Chapter {n}\n\n<a id=\"img-k{n}\"></a>\n<!-- pdf2md:eq k{n} -->\n\n```math\nx_{n}\n```\n\n> [!NOTE]\n> Bold in the book.\n");
+        std::fs::write(dir.join("01-one.md"), chapter(1)).unwrap();
+        std::fs::write(dir.join("02-two.md"), chapter(2)).unwrap();
+        std::fs::write(dir.join("book.md"), format!("<a id=\"01-one\"></a>\n\n{}\n<a id=\"02-two\"></a>\n\n{}", chapter(1), chapter(2))).unwrap();
+        record_as_of(&dir, -60);
+        assert_eq!(collect(&dir).notes.len(), 2);
+        std::fs::write(dir.join("01-one.md"), chapter(1).replace("\n\n> [!NOTE]\n> Bold in the book.", "")).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(d.notes.iter().map(|n| (n.slug.as_deref(), n.after.as_str())).collect::<Vec<_>>(), [(Some("02-two"), "pdf2md:eq k2")]);
+    }
+
+    #[test]
+    fn a_note_written_in_one_file_is_kept_and_one_changed_there_stands_once() {
+        let dir = written_book("new", READ);
+        let now = READ.replace("> Mine.", "> Mine, said better.") + "\n> [!NOTE]\n> New.\n";
+        std::fs::write(dir.join("01-one.md"), &now).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let mut notes: Vec<&str> = d.notes.iter().map(|n| n.text.lines().last().unwrap()).collect();
+        notes.sort();
+        assert_eq!(notes, ["> **Edited by Claude.** The index was k.", "> Mine, said better.", "> New."]);
+    }
+
+    #[test]
+    fn a_fix_undone_or_changed_in_one_file_is_not_redone_from_the_other() {
+        let dir = written_book("undone", READ);
+        std::fs::write(dir.join("01-one.md"), READ.replace("<span class=\"fix\" data-was=\"paragraf\">paragraph</span>", "paragraf")).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(d.fixes.is_empty() && d.notes.len() == 2);
+        let dir = written_book("changed", READ);
+        std::fs::write(dir.join("book.md"), format!("<a id=\"01-one\"></a>\n\n{}", READ.replace(">paragraph</span>", ">Paragraph</span>"))).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(d.fixes.iter().map(|f| f.span.as_str()).collect::<Vec<_>>(), ["<span class=\"fix\" data-was=\"paragraf\">Paragraph</span>"]);
+    }
+
+    #[test]
+    fn an_older_copy_of_a_file_put_back_deletes_nothing() {
+        // (a file not changed since it was recorded: the record has it
+        // dated a minute from now here)
+        let dir = written_book("older", READ);
+        record_as_of(&dir, 60);
+        std::fs::write(dir.join("01-one.md"), "# One\n\nFirst paragraph.\n\nSecond paragraf.\n").unwrap();
+        let d = collect(&dir);
+        // and a folder without a record keeps what either file has
+        std::fs::remove_file(dir.join(KEPT)).unwrap();
+        let e = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((d.notes.len(), d.fixes.len()), (2, 1));
+        assert_eq!((e.notes.len(), e.fixes.len()), (2, 1));
     }
 
     #[test]

@@ -1928,6 +1928,8 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         write_changed(&p, s)?;
         out.push(p);
     }
+    // what the files hold of the reader's, to know later what was taken away
+    crate::userdata::record(dir);
     crate::progress::report(Step::Files, 1, 1);
     Ok(out)
 }

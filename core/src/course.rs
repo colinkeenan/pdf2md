@@ -1232,6 +1232,8 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     let all = emit::by_line(out, school) + &all;
     emit::write_changed(&p, all).map_err(|e| format!("{}: {e}", p.display()))?;
     written.push(p);
+    // what the files hold of the reader's, to know later what was taken away
+    crate::userdata::record(out);
     // the equations to check, each with the file its anchor is in
     let check = out.join("check-equations.md");
     let doubts: Vec<String> = DOUBTS
