@@ -1007,6 +1007,174 @@ fn statement_name(head: &str) -> Option<String> {
     .then_some(name)
 }
 
+/// Words that make a few words a part of a sentence, not a heading over
+/// what follows: "We may ask:", "This makes sense:", "Recall the rule:",
+/// "Few problems in quantum mechanics —".
+const SENTENCE_WORDS: &[&str] = &[
+    "we", "i", "you", "it", "he", "she", "they", "one", "us", "our", "its", "this", "that", "these", "those", "there", "here", "is", "are", "was", "were", "be", "been", "am", "has", "have", "had", "do", "does", "did", "can", "could",
+    "may", "might", "must", "shall", "should", "will", "would", "let", "now", "so", "also", "thus", "then", "hence", "therefore", "next", "if", "when", "since", "because", "where", "which", "what", "why", "how", "and", "or", "but", "not",
+    "to", "as", "once", "few", "many", "some", "most", "all", "each", "every", "any", "no", "says", "say", "said", "ask", "asks", "begs", "makes", "agrees", "understand", "generalize", "recall", "prove", "show", "shows", "consider",
+    "suppose", "assume", "find", "found", "get", "obtain", "gives", "yields", "follows", "write", "wrote", "define", "use", "using", "express", "see", "compare", "substitute", "multiply", "introduce", "moving", "talking", "nodding",
+    "observe", "becomes", "become", "transforms", "proposed", "reads", "takes", "holds", "satisfies", "implies", "means", "states", "noted", "leads", "requires", "remains",
+];
+/// … and words such a part of a sentence begins with ("In the United
+/// Kingdom:", "At low energies –").
+const SENTENCE_STARTS: &[&str] = &["in", "at", "for", "on", "by", "with", "from", "under", "after", "before", "first", "second", "finally"];
+
+/// A few words that make sense only as a heading over what follows them
+/// ("Proof", "Example 1", "A word on notation"): at most five words, the
+/// first with a capital letter, one of them a word in small letters; no
+/// comma or bracket; none of the words that make a clause of them.
+fn heading_words(head: &str) -> Option<String> {
+    let name = head.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name = name.trim_end_matches(['.', ':', '—', '–', '-']).trim_end().to_string();
+    let words: Vec<String> = name.split(' ').map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).collect();
+    let a_word = name.split(' ').any(|w| w.chars().filter(|c| c.is_lowercase()).count() >= 2 && w.chars().filter(|c| c.is_alphabetic()).count() >= 3 && !["the", "another"].contains(&w.to_lowercase().as_str()));
+    (name.starts_with(char::is_uppercase)
+        && words.len() <= 5
+        && name.chars().count() <= 40
+        && a_word
+        && !name.contains([',', ';', '(', ')', '[', ']', '=', '/', '@'])
+        && !name.contains(". ")
+        && !words.iter().any(|w| SENTENCE_WORDS.contains(&w.as_str()))
+        && !SENTENCE_STARTS.contains(&words[0].as_str())
+        && !(words.len() == 1 && words[0].ends_with("ly"))
+        && !starts_like_caption(head)
+        && !["figure", "fig", "table"].contains(&words[0].as_str()))
+    .then_some(name)
+}
+
+/// A number or a letter that counts a heading: "1", "2a", "3.", "B:".
+fn counts(w: &str) -> bool {
+    let w = w.trim_end_matches(['.', ':', ')']);
+    !w.is_empty() && w.len() <= 4 && (w.starts_with(|c: char| c.is_ascii_digit()) || (w.len() == 1 && w.starts_with(|c: char| c.is_ascii_uppercase())))
+}
+
+/// The number of an exercise where a book counts by chapters named in
+/// letters, set in bold or italics at the head of its text: "IV.3.2",
+/// "N.2.1", "E.1" (a number that begins with a figure is a problem's or
+/// a section's, see `link_problems`).
+fn number_label(h: &str) -> Option<String> {
+    let t = h.trim().trim_end_matches('.');
+    let (a, b) = t.split_once('.')?;
+    (!a.is_empty() && a.len() <= 4 && a.chars().all(|c| c.is_ascii_uppercase()) && b.split('.').all(|p| !p.is_empty() && p.len() <= 3 && p.bytes().all(|c| c.is_ascii_digit()))).then(|| t.to_string())
+}
+
+/// The signs that set a heading off from the text behind it.
+const HEAD_SIGNS: [&str; 6] = [":", "—", "–", "→", "⇒", " - "];
+
+/// How a heading stands to the text it is the heading of.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Stands {
+    /// a paragraph of its own: a heading if text follows it
+    Above,
+    /// a line of its own at the head of the paragraph
+    OwnLine,
+    /// at the head of the paragraph's first line
+    RunIn,
+}
+
+/// What a paragraph's first words are, if they are a heading over the
+/// text that follows them, though that text is ordinary prose: the name,
+/// how it was seen, how it stands to the text.
+///
+/// The words are set apart — in bold or italics, "**Proof** The proof
+/// of …", or by a colon, a dash or an arrow behind them, "Note: …" — and
+/// make sense only as a heading (see [`heading_words`]). Bold or italic
+/// words at the head of a line that goes on are a heading if such a sign
+/// follows them, or they end in a number or a letter that counts them
+/// ("**Example 1**", "_Case_ 1."), or a new sentence begins behind them (a
+/// capital letter); "**Water waves** are …" is a sentence that begins in
+/// bold. A long bold title that begins with a counted name is called by
+/// that ("**Question 1: Some Identities (10 points)**" is "Question 1").
+fn run_in_head(inl: &[Inline]) -> Option<(String, &'static str, Stands)> {
+    let k = inl.iter().position(|x| !matches!(x, Inline::Anchor(_) | Inline::PageLink(_) | Inline::Source(_)))?;
+    let rest = &inl[k + 1..];
+    let empty = |x: &Inline| match x {
+        Inline::Anchor(_) | Inline::PageLink(_) | Inline::Source(_) => true,
+        Inline::Text(t) => t.trim().is_empty(),
+        _ => false,
+    };
+    // (what stands behind the heading: nothing, a new line, or text — with
+    // a word of prose or a formula in it)
+    let stands = |behind: &str, rest: &[Inline]| -> Option<Stands> {
+        let rest = &rest[rest.iter().position(|x| !empty(x)).unwrap_or(rest.len())..];
+        let words = |t: &str| t.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2).count();
+        let prose = |rest: &[Inline]| rest.iter().any(|x| matches!(x, Inline::Math(_)) || matches!(x, Inline::Text(t) | Inline::Emph(t) | Inline::Strong(t) if words(t) >= 1));
+        if !behind.trim().is_empty() {
+            return (words(behind) >= 1 || prose(rest)).then_some(Stands::RunIn);
+        }
+        match rest.first() {
+            None => Some(Stands::Above),
+            Some(Inline::Break) => prose(&rest[1..]).then_some(Stands::OwnLine),
+            Some(_) => prose(rest).then_some(Stands::RunIn),
+        }
+    };
+    match &inl[k] {
+        Inline::Strong(h) | Inline::Emph(h) => {
+            let h = h.trim();
+            let (behind, rest) = match rest.first() {
+                Some(Inline::Text(t)) => (t.as_str(), &rest[1..]),
+                _ => ("", rest),
+            };
+            if let Some(n) = number_label(h) {
+                return stands(behind, rest).filter(|how| *how != Stands::Above).map(|how| (n, "a number in bold or italics", how));
+            }
+            // a title behind a counted name, in the same type
+            if let Some((before, _)) = h.split_once(": ") {
+                let named = before.contains(' ') && before.rsplit(' ').next().is_some_and(counts);
+                if named || heading_words(h).is_none() {
+                    let how = stands(behind, rest)?;
+                    return heading_words(before).map(|n| (n, "bold or italic, with a sign", how));
+                }
+            }
+            // a number that counts it, behind the words: "_Case_ 1."
+            // (not behind words that end in a sign or a number of their own)
+            let own = h.contains(' ') && h.trim_end_matches(['.', ':']).rsplit(' ').next().is_some_and(counts);
+            let number = behind.strip_prefix([' ', '\u{a0}']).and_then(|b| b.split_whitespace().next()).filter(|w| !own && !h.ends_with([':', '.']) && counts(w) && w.starts_with(|c: char| c.is_ascii_digit()));
+            let counted = number.is_some() || own;
+            let (name, behind) = match number {
+                Some(w) => (format!("{h} {}", w.trim_end_matches(['.', ':', ')'])), &behind[1 + w.len()..]),
+                None => (h.to_string(), behind),
+            };
+            let name = heading_words(&name)?;
+            let b = behind.trim_start();
+            let sign = HEAD_SIGNS.iter().map(|m| m.trim()).find(|m| b.starts_with(m)).or_else(|| (b == "." || b.starts_with(". ")).then_some("."));
+            let signed = h.ends_with([':', '.']) || number.is_some_and(|w| w.ends_with(['.', ':'])) || sign.is_some();
+            let how = stands(sign.map_or(behind, |m| &b[m.len()..]), rest)?;
+            match how {
+                // (a number behind the words and nothing more: a sum, "**Total** 2")
+                Stands::Above | Stands::OwnLine if number.is_some() && !signed => None,
+                Stands::Above | Stands::OwnLine => Some((name, "bold or italic, above", how)),
+                Stands::RunIn if counted => Some((name, "bold or italic, counted", how)),
+                Stands::RunIn if signed => Some((name, "bold or italic, with a sign", how)),
+                Stands::RunIn if b.starts_with(char::is_uppercase) && behind.starts_with([' ', '\u{a0}']) => Some((name, "bold or italic, a sentence follows", how)),
+                Stands::RunIn => None,
+            }
+        }
+        Inline::Text(t) => {
+            let t = t.trim_start();
+            let (at, mark) = HEAD_SIGNS.iter().filter_map(|m| t.find(m).map(|at| (at, *m))).min()?;
+            let (head, behind) = (&t[..at], &t[at + mark.len()..]);
+            if at > 44 || !(behind.is_empty() || behind.starts_with([' ', '\u{a0}'])) {
+                return None;
+            }
+            // (a dash or an arrow stands between words in a sentence too: it
+            // needs a blank before it, and three words at most)
+            let colon = mark == ":";
+            if !colon && (!head.ends_with([' ', '\u{a0}']) && mark != " - " || head.split_whitespace().count() > 3) {
+                return None;
+            }
+            let how = stands(behind, rest)?;
+            if how != Stands::RunIn && !colon {
+                return None;
+            }
+            heading_words(head).map(|n| (n, if how == Stands::RunIn { "plain, with a sign" } else { "plain with a colon, above" }, how))
+        }
+        _ => None,
+    }
+}
+
 /// A statement: a block of text the book sets apart from its prose by the
 /// type it is set in, with a few words at its head set differently again,
 /// which name it ("**Theorem 2** _Suppose that A and B are …_"): the name.
@@ -1053,12 +1221,20 @@ fn statement(inl: &[Inline]) -> Option<String> {
     (other > 0 && 5 * other >= 3 * (italic + strong + plain)).then_some(name)
 }
 
-/// "Theorem 2" in the text, where the book has a statement of that name:
+/// "Theorem 2" in the text, where the book has a heading of that name:
 /// (start, end, name in small letters) of each such reference in `t`.
-/// `words`: what the numbered statements are called ("Theorem", "Lemma").
-fn statement_refs(t: &str, words: &HashSet<String>) -> Vec<(usize, usize, String)> {
+/// `words`: what the numbered headings are called ("Theorem", "Lemma").
+/// And "exercise IV.3.2", "exercises I.7.2 and I.7.3", where the book has
+/// exercises of those numbers (`labels`): the reference with its word,
+/// and each further number, under the number as it is.
+fn statement_refs(t: &str, words: &HashSet<String>, labels: &HashSet<String>) -> Vec<(usize, usize, String)> {
     let mut found = Vec::new();
     let mut at = 0;
+    let label_at = |from: usize| -> Option<usize> {
+        let token: String = t[from..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '.').collect();
+        let token = token.trim_end_matches('.');
+        labels.contains(token).then_some(from + token.len())
+    };
     while at < t.len() {
         let rest = &t[at..];
         let word: String = rest.chars().take_while(|c| c.is_alphabetic()).collect();
@@ -1070,9 +1246,18 @@ fn statement_refs(t: &str, words: &HashSet<String>) -> Vec<(usize, usize, String
         let gap = after.len() - after.trim_start_matches([' ', '\u{a0}']).len();
         let number: String = after[gap..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '.').collect();
         let number = number.trim_end_matches('.');
+        let from = at + word.len() + gap;
         if gap > 0 && words.contains(&word) && number.starts_with(|c: char| c.is_ascii_digit()) {
-            let end = at + word.len() + gap + number.len();
+            let end = from + number.len();
             found.push((at, end, format!("{} {number}", word.to_lowercase())));
+            at = end;
+        } else if let Some(mut end) = label_at(from).filter(|_| gap > 0 && ["exercise", "exercises", "problem", "problems"].contains(&word.to_lowercase().as_str())) {
+            found.push((at, end, t[from..end].to_string()));
+            // the further numbers of a list
+            while let Some((next, stop)) = [", and ", " and ", ", ", " or "].iter().find_map(|j| t[end..].strip_prefix(j).and_then(|_| label_at(end + j.len()).map(|stop| (end + j.len(), stop)))) {
+                found.push((next, stop, t[next..stop].to_string()));
+                end = stop;
+            }
             at = end;
         } else {
             at += word.len();
@@ -1081,18 +1266,29 @@ fn statement_refs(t: &str, words: &HashSet<String>) -> Vec<(usize, usize, String
     found
 }
 
-/// The statements of a book — its theorems, lemmas, definitions: blocks
-/// of text set apart by their type, under a name of a few words (see
-/// [`statement`]) — are places a link can go to, like a section: each
-/// gets an anchor made of its name, "theorem-2", "lemma-1",
-/// "the-wigner-eckart-theorem". (A name that is used again in the same
-/// file is counted on: "proof", "proof-2".) And where the text speaks of
-/// a numbered one by its name ("see Lemma 3"), that is a link to it: to
-/// the one in the same chapter, or to the only one the book has.
+/// The headings a book sets within its text are places a link can go
+/// to, like a section: each gets an anchor made of its name.
+///
+/// * Its statements — theorems, lemmas, definitions: blocks of text set
+///   apart by their type, under a name of a few words (see [`statement`]):
+///   "theorem-2", "lemma-1", "the-wigner-eckart-theorem".
+/// * A few words set in bold or italics, or set off by a colon, a dash or
+///   an arrow, over the text or at its head, that make sense only as its
+///   heading (see [`run_in_head`]): "example-1", "case-2", "note".
+/// * The number of an exercise in bold at the head of it, in a book that
+///   counts by chapters named in letters: "iv-3-2".
+///
+/// A proof is called by what it proves — the heading above it in the same
+/// section, "theorem-2-proof" — where there is one that has no proof yet.
+/// A name that is used again in the same file is counted on ("note",
+/// "note-2"). And where the text speaks of a numbered heading by its name
+/// ("see Lemma 3", "exercise IV.3.2"), that is a link to it: to the one in
+/// the same chapter, or to the only one the book has.
 pub fn link_statements(chapters: &mut [Chapter]) {
     // name in small letters -> (chapter, link) of each statement so named
     let mut target: HashMap<String, Vec<(usize, String)>> = HashMap::new();
     let mut words: HashSet<String> = HashSet::new();
+    let mut labels: HashSet<String> = HashSet::new();
     for (ci, ch) in chapters.iter_mut().enumerate() {
         let slug = ch.slug.clone();
         // (the ids the file has already)
@@ -1109,26 +1305,70 @@ pub fn link_statements(chapters: &mut [Chapter]) {
                 _ => {}
             }
         }
-        for b in ch.blocks.iter_mut() {
+        // (what stands under each block: a heading above a paragraph is one
+        // only if text follows it)
+        let follows: Vec<bool> = (0..ch.blocks.len())
+            .map(|bi| {
+                let next = ch.blocks[bi + 1..].iter().find(|b| !matches!(b.block, Block::Anchor(_)));
+                next.is_some_and(|b| match &b.block {
+                    // (ordinary text: not a line all in bold or italics, a name under a name)
+                    Block::Para(inl) => {
+                        !b.centered
+                            && caption(inl).is_none()
+                            && run_in_head(inl).is_none_or(|(_, _, how)| how != Stands::Above)
+                            && inl.iter().any(|x| matches!(x, Inline::Math(_)) || matches!(x, Inline::Text(t) if t.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2).count() >= 2))
+                    }
+                    Block::Item { .. } | Block::Bullet | Block::Equation { .. } | Block::Quote | Block::Table { .. } | Block::Code { .. } => true,
+                    _ => false,
+                })
+            })
+            .collect();
+        let debug = std::env::var_os("PDF2MD_HEADDEBUG").is_some();
+        // (the heading a proof would be the proof of: the last one of this
+        // section, while it has none)
+        let mut proves: Option<String> = None;
+        for (bi, b) in ch.blocks.iter_mut().enumerate() {
+            if matches!(b.block, Block::Heading { .. }) {
+                proves = None;
+            }
             let Block::Para(inl) = &mut b.block else { continue };
-            let found = if b.centered || caption(inl).is_some() { None } else { statement(inl) };
+            // (a paragraph that is a place of its own already: a problem)
+            let placed = inl.iter().take_while(|x| matches!(x, Inline::Anchor(_))).any(|x| matches!(x, Inline::Anchor(id) if page_label(id).is_none()));
+            let found = if b.centered || placed || caption(inl).is_some() {
+                None
+            } else {
+                statement(inl).map(|n| (n, "block set apart")).or_else(|| run_in_head(inl).filter(|(_, _, how)| *how != Stands::Above || follows[bi]).map(|(n, how, _)| (n, how)))
+            };
             inl.retain(|x| !matches!(x, Inline::Label(_)));
-            let Some(name) = found else { continue };
-            let base = slugify(&name);
+            let Some((name, how)) = found else { continue };
+            let proof = name.eq_ignore_ascii_case("proof");
+            let base = match proves.take().filter(|_| proof) {
+                Some(of) => format!("{of}-proof"),
+                None => slugify(&name),
+            };
             if base.is_empty() {
                 continue;
             }
             // (an id like "proof" would be read as the mark of a printed
             // page, "p" and its number: such a name is counted from the first)
-            let mut n = if crate::page_label(&base).is_some() { 1 } else { 0 };
+            let mut n = if page_label(&base).is_some() { 1 } else { 0 };
             let mut id = if n == 1 { format!("{base}-1") } else { base.clone() };
             while used.contains(&id) {
                 n = (n + 1).max(2);
                 id = format!("{base}-{n}");
             }
             used.insert(id.clone());
+            if !proof {
+                proves = Some(id.clone());
+            }
+            if debug {
+                eprintln!("HEAD\t{how}\t{slug}\t{name}\t{id}");
+            }
             // (a numbered one can be spoken of in the text)
-            if let Some((word, number)) = name.rsplit_once(' ') {
+            if number_label(&name).is_some() {
+                labels.insert(name.clone());
+                target.entry(name.clone()).or_default().push((ci, format!("{slug}.md#{id}")));
+            } else if let Some((word, number)) = name.rsplit_once(' ') {
                 if number.starts_with(|c: char| c.is_ascii_digit()) && !word.contains(' ') && word.chars().all(char::is_alphabetic) {
                     words.insert(word.to_string());
                     target.entry(name.to_lowercase()).or_default().push((ci, format!("{slug}.md#{id}")));
@@ -1144,7 +1384,8 @@ pub fn link_statements(chapters: &mut [Chapter]) {
     }
     for (ci, ch) in chapters.iter_mut().enumerate() {
         for inl in text_runs(ch) {
-            if !inl.iter().any(|x| matches!(x, Inline::Text(t) if words.iter().any(|w| t.contains(w.as_str())))) {
+            let speaks = |t: &str| words.iter().any(|w| t.contains(w.as_str())) || (!labels.is_empty() && (t.contains("xercise") || t.contains("roblem")));
+            if !inl.iter().any(|x| matches!(x, Inline::Text(t) if speaks(t))) {
                 continue;
             }
             // (the statement itself is no reference to it)
@@ -1155,7 +1396,7 @@ pub fn link_statements(chapters: &mut [Chapter]) {
                     continue;
                 };
                 let mut last = 0;
-                for (start, end, name) in statement_refs(t, &words) {
+                for (start, end, name) in statement_refs(t, &words, &labels) {
                     let Some(places) = target.get(&name) else { continue };
                     let here: Vec<&(usize, String)> = places.iter().filter(|(c, _)| *c == ci).collect();
                     let href = match (here.as_slice(), places.as_slice()) {
@@ -1709,7 +1950,8 @@ mod tests {
         assert_eq!(statement(&[i("Rule 1."), t(" "), b("Never divide by the operator")]), Some("Rule 1".into()));
         // an indexed word in italics counts as italics
         assert_eq!(statement(&[b("Definition 1"), t(" "), Inline::Target { id: "ix-1".into(), text: "Parity".into(), emph: true }]), Some("Definition 1".into()));
-        // prose under a bold or italic name: a proof, an example
+        // prose under a bold or italic name, a proof, an example: no
+        // statement (a heading over ordinary text, see `run_in_head`)
         assert_eq!(statement(&[b("Proof"), t(" The proof of this theorem is simple.")]), None);
         assert_eq!(statement(&[i("Problem 3:"), t(" Given a potential, find the levels.")]), None);
         // prose with a word in italics
@@ -1725,9 +1967,73 @@ mod tests {
     }
 
     #[test]
+    fn headings_over_ordinary_text() {
+        let (b, i, t) = (|t: &str| Inline::Strong(t.into()), |t: &str| Inline::Emph(t.into()), |t: &str| Inline::Text(t.into()));
+        let head = |inl: &[Inline]| run_in_head(inl).map(|(name, _, how)| (name, how));
+        let (above, line, run) = (Stands::Above, Stands::OwnLine, Stands::RunIn);
+        // bold or italic words: a sign behind them, a number, a new sentence
+        assert_eq!(head(&[i("Proof."), t(" Define the operator")]), Some(("Proof".into(), run)));
+        assert_eq!(head(&[b("Answer"), t(": the levels are equally spaced")]), Some(("Answer".into(), run)));
+        assert_eq!(head(&[b("Example 1"), t(" A filter for the atoms")]), Some(("Example 1".into(), run)));
+        assert_eq!(head(&[i("Case"), t(" 1. The Hamiltonian is independent of time")]), Some(("Case 1".into(), run)));
+        assert_eq!(head(&[i("Option A:"), t(" Start with the state")]), Some(("Option A".into(), run)));
+        assert_eq!(head(&[b("The Projection Theorem"), t(" This theorem says")]), Some(("The Projection Theorem".into(), run)));
+        assert_eq!(head(&[i("Case 1"), t(" Then"), Inline::Math("x = 0".into())]), Some(("Case 1".into(), run)));
+        // … on a line or in a paragraph of their own
+        assert_eq!(head(&[b("Answer"), Inline::Break, t("The levels are equally spaced")]), Some(("Answer".into(), line)));
+        assert_eq!(head(&[i("Approach"), t(" 1:")]), Some(("Approach 1".into(), above)));
+        assert_eq!(head(&[b("Readings")]), Some(("Readings".into(), above)));
+        // a long title is called by the counted name it begins with
+        assert_eq!(head(&[b("Question 1: Some Identities (10 points)"), Inline::Break, t("Show that the trace vanishes")]), Some(("Question 1".into(), line)));
+        // the number of an exercise
+        assert_eq!(head(&[b("IV.3.2"), t(" Show that the two are equal")]), Some(("IV.3.2".into(), run)));
+        assert_eq!(head(&[b("1.5"), t(" Show that the two are equal")]), None);
+        // a sentence that begins in bold or italics; a sum; a journal
+        assert_eq!(head(&[b("Water waves"), t(" are the example")]), None);
+        assert_eq!(head(&[b("Operators are associative"), t(". This means")]), None);
+        assert_eq!(head(&[i("Classically"), t(", the field is")]), None);
+        assert_eq!(head(&[b("Total"), t(" 2")]), None);
+        assert_eq!(head(&[i("Phys. Rev."), t(" "), b("80"), t(" (1950) 440")]), None);
+        // plain words set off by a sign
+        assert_eq!(head(&[t("Note: the operators are Hermitian")]), Some(("Note".into(), run)));
+        assert_eq!(head(&[t("A word on notation: we write the trace as tr")]), Some(("A word on notation".into(), run)));
+        assert_eq!(head(&[t("Same equation — with the sign changed")]), Some(("Same equation".into(), run)));
+        assert_eq!(head(&[t("Remarks:")]), Some(("Remarks".into(), above)));
+        // … or part of a sentence
+        assert_eq!(head(&[t("We may logically ask: what is the spin?")]), None);
+        assert_eq!(head(&[t("The cesium example says: the clock is exact")]), None);
+        assert_eq!(head(&[t("To summarize: nothing changes")]), None);
+        assert_eq!(head(&[t("In the United Kingdom: Princeton University Press")]), None);
+        assert_eq!(head(&[t("Few problems in quantum mechanics — with either sign — are solved")]), None);
+        assert_eq!(head(&[t("Stern–Gerlach experiments show the spin")]), None);
+        assert_eq!(head(&[t("DOI: 10.1017 and more")]), None);
+        assert_eq!(head(&[t("at 10:30 the lecture begins")]), None);
+    }
+
+    #[test]
+    fn a_proof_is_called_by_what_it_proves() {
+        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false };
+        let theorem = |n: u32| para(vec![Inline::Strong(format!("Theorem {n}")), Inline::Text(" ".into()), Inline::Emph("The eigenvalues are real.".into())]);
+        let proof = || para(vec![Inline::Strong("Proof".into()), Inline::Text(" The proof is simple.".into())]);
+        let exercise = |n: &str, t: &str| para(vec![Inline::Strong(n.into()), Inline::Text(format!(" {t}"))]);
+        let heading = || crate::Blk { block: Block::Heading { level: 1, size: 0.0, id: "s-next".into(), text: vec![Inline::Text("Next".into())] }, page: 0, centered: false, goes_on: false };
+        let mut chapters = vec![Chapter {
+            slug: "01-a".into(),
+            blocks: vec![theorem(1), proof(), proof(), theorem(2), heading(), proof(), exercise("I.2.1", "Show it; then do exercises I.2.2 and I.2.3, not exercise I.9.9."), exercise("I.2.2", "Go on."), exercise("I.2.3", "End.")],
+            ..Default::default()
+        }];
+        link_statements(&mut chapters);
+        let ids: Vec<String> = chapters[0].blocks.iter().filter_map(|b| if let Block::Para(inl) = &b.block { inl.iter().find_map(|x| if let Inline::Anchor(id) = x { Some(id.clone()) } else { None }) } else { None }).collect();
+        // (one proof to a theorem; none across a section's heading)
+        assert_eq!(ids, ["theorem-1", "theorem-1-proof", "proof-1", "theorem-2", "proof-2", "i-2-1", "i-2-2", "i-2-3"]);
+        let Block::Para(inl) = &chapters[0].blocks[6].block else { panic!() };
+        assert_eq!(render_inlines(inl), "<a id=\"i-2-1\"></a>**I.2.1** Show it; then do [exercises I.2.2](01-a.md#i-2-2) and [I.2.3](01-a.md#i-2-3), not exercise I.9.9.");
+    }
+
+    #[test]
     fn references_to_statements() {
         let words: HashSet<String> = ["Theorem", "Lemma"].iter().map(|w| w.to_string()).collect();
-        let found = |t: &str| statement_refs(t, &words).into_iter().map(|(a, b, n)| format!("{}={n}", &t[a..b])).collect::<Vec<_>>().join("|");
+        let found = |t: &str| statement_refs(t, &words, &HashSet::new()).into_iter().map(|(a, b, n)| format!("{}={n}", &t[a..b])).collect::<Vec<_>>().join("|");
         assert_eq!(found("see Lemma 3 of Section 1.4, and Theorem 7."), "Lemma 3=lemma 3|Theorem 7=theorem 7");
         assert_eq!(found("the theorem 2 times; Theorems 1; a Lemma; Lemma3; Definition 1"), "");
         let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false };
