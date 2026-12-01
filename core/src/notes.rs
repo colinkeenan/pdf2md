@@ -89,6 +89,23 @@ fn parse_refs(blocks: Vec<Block>) -> Vec<(u32, Vec<Block>)> {
     refs
 }
 
+/// Whether a References chapter is a list of "[n] ..." entries, which the
+/// text cites by number. A list by author and year ("Fetter, A. L., and
+/// J. D. Walecka (2003) ...") has no numbers to hang its entries on: it
+/// stays the chapter it is.
+fn numbered_list(ch: &Chapter) -> bool {
+    let (mut paras, mut numbered) = (0, 0);
+    for b in &ch.blocks {
+        if let Block::Para(inl) = &b.block {
+            paras += 1;
+            if matches!(inl.first(), Some(Inline::Text(t)) if bracket_number(t).is_some()) {
+                numbered += 1;
+            }
+        }
+    }
+    numbered > 0 && numbered * 4 >= paras
+}
+
 /// Positions of a longest strictly increasing subsequence of `v`.
 fn longest_increasing(v: &[usize]) -> Vec<usize> {
     let n = v.len();
@@ -137,7 +154,7 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
     while i < chapters.len() {
         let k = key(&chapters[i].title);
         let is_notes = matches!(k.as_str(), "notes" | "footnotes" | "endnotes");
-        let is_refs = !article && matches!(k.as_str(), "references" | "bibliography");
+        let is_refs = !article && matches!(k.as_str(), "references" | "bibliography") && numbered_list(&chapters[i]);
         if is_notes || is_refs {
             let ch = chapters.remove(i);
             let blocks: Vec<Block> = ch.blocks.into_iter().map(|b| b.block).collect();

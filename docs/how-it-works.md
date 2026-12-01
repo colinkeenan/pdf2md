@@ -171,6 +171,8 @@ Above the bar, at the right, stands the marker of the page that ends there, <sup
 
 A footnote printed at the foot of a page is written at the foot of that page, just above the next page's bar. Notes and references printed at the end of the book move to the end of the chapter that cites them. A marker links to its note, and the note has a ↩ link back for each place that cites it. A footnote whose marker was not found still stands at the foot of its page and says so.
 
+Only a list of numbered entries ("[12] …"), which the text cites by number, moves in this way. A Bibliography or References chapter listed by author and year (Sakurai's) stays the chapter it is, with its place in the contents. Such a list is set with hanging indents: each entry begins at the margin and its further lines are set in. Where a page has at least three lines set in under a full line and two entries that begin under a short one, with no paragraph's first line among them, each entry is a paragraph (`blocks.rs` `hanging_list`; found on Sakurai's Bibliography, Zee 2's Further Reading and the exercises at the end of Zee 2's chapters).
+
 ### Contents, index and cross-references
 
 *Worked out on: Dyson (index), Sakurai (cross-references that are links in the PDF), Zee 2 (contents). Fitted: the reference words ("Section", "Figure", …) are English, and a book whose PDF carries no links gets none.*

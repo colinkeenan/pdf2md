@@ -2071,6 +2071,75 @@ fn first_chunk_width(l: &Line) -> f32 {
     w
 }
 
+/// How far a line is set in at least, in type sizes, to count as set in.
+const HANG_STEP: f32 = 0.6;
+
+/// The lines of a page that are lists set with hanging indents, first and
+/// last of each: every entry begins at the left margin and its further
+/// lines are set in (a bibliography by author and year). In ordinary text
+/// it is a paragraph's first line that is set in: there a line set in
+/// follows the short last line of the paragraph before, and is full, with
+/// a line at the margin under it. Here it follows a line full to the right
+/// margin, and a line at the margin follows a short line set in (the end
+/// of the entry before). Three of the one and two of the other, with
+/// nothing of a paragraph's beginning between them, make a list; the
+/// entries of one line each right above and below it belong to it (each
+/// ends as a sentence does). Not on a page set in columns.
+fn hanging_list(lines: &[Line], disp: &[bool], st: &Stats) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    if lines.iter().any(|l| l.col != lines[0].col) {
+        return found;
+    }
+    let step = HANG_STEP * st.body;
+    let set_in = |l: &Line| (step..=3.0 * st.body).contains(&(l.left - st.left));
+    let at_margin = |l: &Line| (l.left - st.left).abs() < 0.5 * step;
+    // (two lines of text in the same type, one under the other)
+    let pair = |k: usize| !disp[k] && !disp[k + 1] && (lines[k].size - lines[k + 1].size).abs() < 0.5 && lines[k + 1].top > lines[k].top;
+    let ends = |l: &Line| ends_sentence(&plain_text(l));
+    // (first line, last line, lines that go on, entries begun)
+    let mut run: Option<(usize, usize, usize, usize)> = None;
+    let mut close = |run: &mut Option<(usize, usize, usize, usize)>| {
+        if let Some((mut first, mut last, goes_on, begins)) = run.take() {
+            if goes_on >= 3 && begins >= 2 {
+                // (an entry of one line above: the line before it ends too)
+                while first > 0 && pair(first - 1) && at_margin(&lines[first - 1]) && ends(&lines[first - 1]) && (first == 1 || (pair(first - 2) && ends(&lines[first - 2]))) {
+                    first -= 1;
+                }
+                while last + 1 < lines.len() && pair(last) && at_margin(&lines[last + 1]) && ends(&lines[last]) && ends(&lines[last + 1]) {
+                    last += 1;
+                }
+                found.push((first, last));
+            }
+        }
+    };
+    for k in 0..lines.len().saturating_sub(1) {
+        let (p, l) = (&lines[k], &lines[k + 1]);
+        if !pair(k) {
+            continue;
+        }
+        let (first, last, goes_on, begins) = run.unwrap_or((k, k, 0, 0));
+        if set_in(l) && (at_margin(p) || set_in(p)) {
+            if p.right >= st.right - 1.5 * st.body {
+                run = Some((first, k + 1, goes_on + 1, begins));
+            } else {
+                // (set in under a short line: a paragraph begins)
+                close(&mut run);
+            }
+        } else if at_margin(l) && set_in(p) {
+            if p.right < st.right - 3.0 * st.body {
+                run = Some((first, k + 1, goes_on, begins + 1));
+            } else if p.right >= st.right - st.body {
+                // (a full line set in, the next at the margin: that was a
+                // paragraph's first line, not the end of an entry)
+                run = (goes_on > 1 && k > first).then(|| (first, last.min(k - 1), goes_on - 1, begins));
+                close(&mut run);
+            }
+        }
+    }
+    close(&mut run);
+    found
+}
+
 /// Does this line start a new numbered entry (a note "¹ ..." or a
 /// reference "[3] ...")?
 fn starts_entry(l: &Line) -> bool {
@@ -2557,6 +2626,9 @@ struct Builder<'a> {
     face: Face,
     /// the typeface of the book's text
     body_face: String,
+    /// the line at hand stands in a list set with hanging indents (see
+    /// `hanging_list`)
+    hanging: bool,
 }
 
 impl Builder<'_> {
@@ -2768,6 +2840,18 @@ impl Builder<'_> {
         }
         if starts_entry(l) || p.signs {
             return true;
+        }
+        // A list set with hanging indents (a bibliography by author and
+        // year): a line set in goes on with its entry, a line at the margin
+        // begins the next one.
+        if self.hanging && (l.size - p.size).abs() < 0.5 {
+            let set_in = |left: f32| (HANG_STEP * st.body..=3.0 * st.body).contains(&(left - st.left));
+            if set_in(l.left) && p.right >= st.right - 1.5 * st.body {
+                return false;
+            }
+            if (l.left - st.left).abs() < 0.5 * HANG_STEP * st.body && (set_in(p.left) || p.ends_sentence) {
+                return true;
+            }
         }
         // (the next part of a problem, "(b) Show that …", after a sentence)
         let part = {
@@ -3042,6 +3126,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         anchor: None,
         page: 0,
         index_mode: false,
+        hanging: false,
         para_centered: false,
         hard: Vec::new(),
         item: None,
@@ -3113,6 +3198,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
             end = below + page_notes_start(doc, &lines[below..], st, false, &[]);
         }
         let mut disp = display_flags(doc, &lines[..end], st);
+        let hanging = hanging_list(&lines[..end], &disp, st);
         // (a line of a table is no displayed formula, and none runs on into one)
         for (first, last, _, _, _) in &panels {
             for flag in disp.iter_mut().take(*last).skip(*first) {
@@ -3141,6 +3227,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         let mut col = 0;
         while i < end {
             let l = &lines[i];
+            b.hanging = hanging.iter().any(|(first, last)| (*first..=*last).contains(&i));
             // a page in columns keeps them, side by side
             if l.col != col {
                 b.flush();
