@@ -992,6 +992,196 @@ fn link_problem_refs(t: &str, target: &HashMap<String, String>, out: &mut Vec<In
     }
 }
 
+/// The words that name a block of text set apart from the book's prose,
+/// as a head: a few words ("Theorem 2", "The Wigner–Eckart Theorem") that
+/// begin with a capital letter; without the full stop or colon behind them.
+fn statement_name(head: &str) -> Option<String> {
+    let name = head.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name = name.trim_end_matches(['.', ':']).trim_end().to_string();
+    let words = name.split(' ').count();
+    (name.starts_with(char::is_uppercase)
+        && words <= 4
+        && name.chars().count() <= 40
+        && name.chars().filter(|c| c.is_alphabetic()).count() >= 3
+        && !starts_like_caption(head))
+    .then_some(name)
+}
+
+/// A statement: a block of text the book sets apart from its prose by the
+/// type it is set in, with a few words at its head set differently again,
+/// which name it ("**Theorem 2** _Suppose that A and B are …_"): the name.
+///
+/// The block is in italics under a bold name, or bold under an italic
+/// one: three fifths of its letters at least (a term in bold, a number, a
+/// reference stand in ordinary type in such a block; a name in brackets
+/// behind the head, "(Spectral Theorem)", does not count). Or it is set
+/// in another typeface than the book's text: `blocks` has seen that, and
+/// left the name as a [`Inline::Label`].
+fn statement(inl: &[Inline]) -> Option<String> {
+    if let Some(head) = inl.iter().find_map(|x| if let Inline::Label(h) = x { Some(h) } else { None }) {
+        return statement_name(head);
+    }
+    let k = inl.iter().position(|x| !matches!(x, Inline::Anchor(_) | Inline::PageLink(_) | Inline::Source(_)))?;
+    let (head, bold) = match &inl[k] {
+        Inline::Strong(t) => (t, true),
+        Inline::Emph(t) => (t, false),
+        _ => return None,
+    };
+    let name = statement_name(head)?;
+    let letters = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count();
+    // (how many letters of the block are in italics, in bold, in neither)
+    let (mut italic, mut strong, mut plain) = (0, 0, 0);
+    let mut rest = inl[k + 1..].iter().peekable();
+    // (the theorem's own name, in brackets behind the head)
+    let mut in_brackets = matches!(rest.peek(), Some(Inline::Text(t)) if t.trim_start().starts_with('('));
+    for x in rest {
+        match x {
+            Inline::Text(t) if in_brackets => {
+                if let Some((_, after)) = t.split_once(')') {
+                    in_brackets = false;
+                    plain += letters(after);
+                }
+            }
+            Inline::Text(t) => plain += letters(t),
+            Inline::Emph(t) | Inline::Target { text: t, emph: true, .. } => italic += letters(t),
+            Inline::Strong(t) => strong += letters(t),
+            Inline::Target { text: t, emph: false, .. } => plain += letters(t),
+            _ => {}
+        }
+    }
+    let other = if bold { italic } else { strong };
+    (other > 0 && 5 * other >= 3 * (italic + strong + plain)).then_some(name)
+}
+
+/// "Theorem 2" in the text, where the book has a statement of that name:
+/// (start, end, name in small letters) of each such reference in `t`.
+/// `words`: what the numbered statements are called ("Theorem", "Lemma").
+fn statement_refs(t: &str, words: &HashSet<String>) -> Vec<(usize, usize, String)> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < t.len() {
+        let rest = &t[at..];
+        let word: String = rest.chars().take_while(|c| c.is_alphabetic()).collect();
+        if word.is_empty() {
+            at += rest.chars().next().map_or(1, char::len_utf8);
+            continue;
+        }
+        let after = &rest[word.len()..];
+        let gap = after.len() - after.trim_start_matches([' ', '\u{a0}']).len();
+        let number: String = after[gap..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '.').collect();
+        let number = number.trim_end_matches('.');
+        if gap > 0 && words.contains(&word) && number.starts_with(|c: char| c.is_ascii_digit()) {
+            let end = at + word.len() + gap + number.len();
+            found.push((at, end, format!("{} {number}", word.to_lowercase())));
+            at = end;
+        } else {
+            at += word.len();
+        }
+    }
+    found
+}
+
+/// The statements of a book — its theorems, lemmas, definitions: blocks
+/// of text set apart by their type, under a name of a few words (see
+/// [`statement`]) — are places a link can go to, like a section: each
+/// gets an anchor made of its name, "theorem-2", "lemma-1",
+/// "the-wigner-eckart-theorem". (A name that is used again in the same
+/// file is counted on: "proof", "proof-2".) And where the text speaks of
+/// a numbered one by its name ("see Lemma 3"), that is a link to it: to
+/// the one in the same chapter, or to the only one the book has.
+pub fn link_statements(chapters: &mut [Chapter]) {
+    // name in small letters -> (chapter, link) of each statement so named
+    let mut target: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+    let mut words: HashSet<String> = HashSet::new();
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        let slug = ch.slug.clone();
+        // (the ids the file has already)
+        let mut used: HashSet<String> = HashSet::new();
+        for b in &ch.blocks {
+            match &b.block {
+                Block::Heading { id, .. } | Block::Anchor(id) => {
+                    used.insert(id.clone());
+                }
+                Block::Para(inl) | Block::Item { text: inl, .. } => used.extend(inl.iter().filter_map(|x| match x {
+                    Inline::Anchor(id) | Inline::Target { id, .. } => Some(id.clone()),
+                    _ => None,
+                })),
+                _ => {}
+            }
+        }
+        for b in ch.blocks.iter_mut() {
+            let Block::Para(inl) = &mut b.block else { continue };
+            let found = if b.centered || caption(inl).is_some() { None } else { statement(inl) };
+            inl.retain(|x| !matches!(x, Inline::Label(_)));
+            let Some(name) = found else { continue };
+            let base = slugify(&name);
+            if base.is_empty() {
+                continue;
+            }
+            // (an id like "proof" would be read as the mark of a printed
+            // page, "p" and its number: such a name is counted from the first)
+            let mut n = if crate::page_label(&base).is_some() { 1 } else { 0 };
+            let mut id = if n == 1 { format!("{base}-1") } else { base.clone() };
+            while used.contains(&id) {
+                n = (n + 1).max(2);
+                id = format!("{base}-{n}");
+            }
+            used.insert(id.clone());
+            // (a numbered one can be spoken of in the text)
+            if let Some((word, number)) = name.rsplit_once(' ') {
+                if number.starts_with(|c: char| c.is_ascii_digit()) && !word.contains(' ') && word.chars().all(char::is_alphabetic) {
+                    words.insert(word.to_string());
+                    target.entry(name.to_lowercase()).or_default().push((ci, format!("{slug}.md#{id}")));
+                }
+            }
+            // (behind the mark of a page that begins here)
+            let k = inl.iter().position(|x| !matches!(x, Inline::Anchor(_) | Inline::PageLink(_) | Inline::Source(_))).unwrap_or(0);
+            inl.insert(k, Inline::Anchor(id));
+        }
+    }
+    if target.is_empty() {
+        return;
+    }
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        for inl in text_runs(ch) {
+            if !inl.iter().any(|x| matches!(x, Inline::Text(t) if words.iter().any(|w| t.contains(w.as_str())))) {
+                continue;
+            }
+            // (the statement itself is no reference to it)
+            let own: Vec<String> = inl.iter().filter_map(|x| if let Inline::Anchor(id) = x { Some(format!("#{id}")) } else { None }).collect();
+            for x in std::mem::take(inl) {
+                let Inline::Text(t) = &x else {
+                    inl.push(x);
+                    continue;
+                };
+                let mut last = 0;
+                for (start, end, name) in statement_refs(t, &words) {
+                    let Some(places) = target.get(&name) else { continue };
+                    let here: Vec<&(usize, String)> = places.iter().filter(|(c, _)| *c == ci).collect();
+                    let href = match (here.as_slice(), places.as_slice()) {
+                        ([one], _) => &one.1,
+                        ([], [one]) => &one.1,
+                        _ => continue,
+                    };
+                    if own.iter().any(|id| href.ends_with(id.as_str())) {
+                        continue;
+                    }
+                    if start > last {
+                        inl.push(Inline::Text(t[last..start].to_string()));
+                    }
+                    inl.push(Inline::Link { text: crate::emit::escape_text(&t[start..end]), href: href.clone() });
+                    last = end;
+                }
+                if last == 0 {
+                    inl.push(x);
+                } else if last < t.len() {
+                    inl.push(Inline::Text(t[last..].to_string()));
+                }
+            }
+        }
+    }
+}
+
 /// An article: its citations ("[9]", "[1, 2]", "[10–16]") link to the
 /// entries of its list of references, which is a file of its own, and
 /// "Section IV" to that section's file.
@@ -1502,6 +1692,62 @@ mod tests {
         assert_eq!(plain(inl), "As shown in [1, 2] and [3–4], see Section II; x[5] is an entry, [sic] a word.");
         let Block::Para(entry) = &chapters[2].blocks[1].block else { panic!() };
         assert_eq!(entry[0], Inline::Anchor("ref-2".into()));
+    }
+
+    #[test]
+    fn statements_by_their_type() {
+        let (b, i, t) = (|t: &str| Inline::Strong(t.into()), |t: &str| Inline::Emph(t.into()), |t: &str| Inline::Text(t.into()));
+        let m = |t: &str| Inline::Math(t.into());
+        // a bold name over italics (double blanks of a justified line)
+        assert_eq!(statement(&[b("Theorem  2"), t(" "), i("Suppose that"), t(" "), m("A"), t(" "), i("and"), t(" "), m("B"), t(" "), i("are compatible.")]), Some("Theorem 2".into()));
+        // … at the top of a page, with a term in bold and a reference in it
+        assert_eq!(statement(&[Inline::Anchor("p37".into()), b("Lemma 1"), t(" "), i("The"), t(" "), b("Schwarz"), t(" "), i("inequality of"), t(" (1.160) "), i("holds for any two kets")]), Some("Lemma 1".into()));
+        // the theorem's own name in brackets, and a bold full stop
+        assert_eq!(statement(&[b("Theorem 1"), t(" (Spectral Theorem)"), b("."), t(" "), i("If"), t(" "), m("A"), t(" "), i("is Hermitian")]), Some("Theorem 1".into()));
+        assert_eq!(statement(&[b("The Wigner–Eckart Theorem"), t(" "), i("The matrix elements")]), Some("The Wigner–Eckart Theorem".into()));
+        // an italic name over bold
+        assert_eq!(statement(&[i("Rule 1."), t(" "), b("Never divide by the operator")]), Some("Rule 1".into()));
+        // an indexed word in italics counts as italics
+        assert_eq!(statement(&[b("Definition 1"), t(" "), Inline::Target { id: "ix-1".into(), text: "Parity".into(), emph: true }]), Some("Definition 1".into()));
+        // prose under a bold or italic name: a proof, an example
+        assert_eq!(statement(&[b("Proof"), t(" The proof of this theorem is simple.")]), None);
+        assert_eq!(statement(&[i("Problem 3:"), t(" Given a potential, find the levels.")]), None);
+        // prose with a word in italics
+        assert_eq!(statement(&[b("Example 1"), t(" A filter for the "), i("up"), t(" state of the atoms in the beam")]), None);
+        // no name: a number, a sentence in italics that goes on, too many words
+        assert_eq!(statement(&[b("1.5"), t(" "), i("Show that the operator is Hermitian")]), None);
+        assert_eq!(statement(&[i("is said to be"), t(" "), b("antiunitary")]), None);
+        assert_eq!(statement(&[b("This is a whole sentence in bold"), t(" "), i("and one in italics")]), None);
+        assert_eq!(statement(&[b("Fig. 1.2"), t(" "), i("The beam in the field")]), None);
+        // what `blocks` saw by the typeface
+        assert_eq!(statement(&[Inline::Label("Theorem 3.".into()), b("Theorem 3."), t(" Given two sets")]), Some("Theorem 3".into()));
+        assert_eq!(statement(&[Inline::Label("see".into()), t("see the remark above")]), None);
+    }
+
+    #[test]
+    fn references_to_statements() {
+        let words: HashSet<String> = ["Theorem", "Lemma"].iter().map(|w| w.to_string()).collect();
+        let found = |t: &str| statement_refs(t, &words).into_iter().map(|(a, b, n)| format!("{}={n}", &t[a..b])).collect::<Vec<_>>().join("|");
+        assert_eq!(found("see Lemma 3 of Section 1.4, and Theorem 7."), "Lemma 3=lemma 3|Theorem 7=theorem 7");
+        assert_eq!(found("the theorem 2 times; Theorems 1; a Lemma; Lemma3; Definition 1"), "");
+        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false };
+        let theorem = |n: u32| para(vec![Inline::Strong(format!("Theorem {n}")), Inline::Text(" ".into()), Inline::Emph("The eigenvalues are real.".into())]);
+        let text = |t: &str| para(vec![Inline::Text(t.into())]);
+        let mut chapters = vec![
+            Chapter { slug: "01-a".into(), blocks: vec![theorem(1), theorem(2), text("By Theorem 1 and Theorem 2; Theorem 3 comes later.")], ..Default::default() },
+            Chapter { slug: "02-b".into(), blocks: vec![theorem(1), theorem(3), text("By Theorem 1, Theorem 2 and Theorem 4.")], ..Default::default() },
+            Chapter { slug: "03-c".into(), blocks: vec![text("Theorem 1 is two theorems; Theorem 3 is one.")], ..Default::default() },
+        ];
+        link_statements(&mut chapters);
+        let shown = |c: usize, b: usize| match &chapters[c].blocks[b].block {
+            Block::Para(inl) => render_inlines(inl),
+            _ => String::new(),
+        };
+        assert_eq!(shown(0, 1), "<a id=\"theorem-2\"></a>**Theorem 2** _The eigenvalues are real._");
+        // the one of the same chapter, or the only one of the book
+        assert_eq!(shown(0, 2), "By [Theorem 1](01-a.md#theorem-1) and [Theorem 2](01-a.md#theorem-2); [Theorem 3](02-b.md#theorem-3) comes later.");
+        assert_eq!(shown(1, 2), "By [Theorem 1](02-b.md#theorem-1), [Theorem 2](01-a.md#theorem-2) and Theorem 4.");
+        assert_eq!(shown(2, 0), "Theorem 1 is two theorems; [Theorem 3](02-b.md#theorem-3) is one.");
     }
 
     #[test]

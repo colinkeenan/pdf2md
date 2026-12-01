@@ -2399,6 +2399,98 @@ fn signs_quote(text: &str) -> bool {
     name.trim_start().starts_with(char::is_uppercase) && text.split_whitespace().count() <= 12
 }
 
+/// The typeface of a font, whatever its size and weight: "CMR9" and
+/// "CMR10" are "CMR", "Times-Roman" is "TIMES".
+fn typeface(family: &str) -> String {
+    let f = family.to_uppercase();
+    let f = f.split(['-', ',']).next().unwrap_or("").trim_end_matches(|c: char| c.is_ascii_digit());
+    ["MT", "PS"].iter().fold(f, |f, end| f.strip_suffix(end).unwrap_or(f)).to_string()
+}
+
+/// How a piece of a line is set: its typeface, bold, italic. None for
+/// what says nothing about the type of the text (a formula, a picture,
+/// signs without a letter or a figure).
+fn look(doc: &Doc, s: &crate::layout::Span) -> Option<(String, bool, bool)> {
+    if s.tex.is_some() || s.picture.is_some() || doc.is_math(s) || !s.text.chars().any(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let family = doc.family(s);
+    Some((typeface(family), s.bold || crate::layout::is_bold_font(family), s.italic || crate::layout::is_italic_font(family)))
+}
+
+fn letters(t: &str) -> usize {
+    t.chars().filter(|c| c.is_ascii_alphabetic()).count()
+}
+
+/// The typeface most of the book's text is set in.
+fn body_face(doc: &Doc) -> String {
+    let mut by: HashMap<String, usize> = HashMap::new();
+    for s in doc.pages.iter().flat_map(|p| &p.lines).filter(|l| l.size == doc.body_size).flat_map(|l| &l.spans) {
+        if let Some((face, false, false)) = look(doc, s) {
+            *by.entry(face).or_default() += letters(&s.text);
+        }
+    }
+    by.into_iter().max_by_key(|(face, n)| (*n, face.clone())).map(|(face, _)| face).unwrap_or_default()
+}
+
+/// The type the open paragraph is set in, to see a block that stands out
+/// by its typeface alone (a theorem set in sans serif; see
+/// `links::link_statements`, which sees the bold and the italic ones by
+/// their words).
+#[derive(Default)]
+struct Face {
+    /// the words its first line begins with, set otherwise than what
+    /// follows them on that line
+    head: String,
+    /// its letters behind those words: in ordinary weight, by typeface
+    by: HashMap<String, usize>,
+    /// … and all of them
+    all: usize,
+}
+
+impl Face {
+    /// A line of the paragraph: its first (`first`) or a later one.
+    fn add(&mut self, doc: &Doc, l: &Line, first: bool) {
+        let looks: Vec<Option<(String, bool, bool)>> = l.spans.iter().map(|s| look(doc, s)).collect();
+        let mut from = 0;
+        if first {
+            *self = Face::default();
+            // the pieces at the head of the line that are set alike, up to
+            // the first one set otherwise
+            let lead = looks.iter().flatten().next();
+            let turn = looks.iter().position(|k| k.is_some() && k.as_ref() != lead);
+            if let (Some(_), Some(turn)) = (lead, turn) {
+                let mut prev: Option<f32> = None;
+                for s in &l.spans[..turn] {
+                    if prev.is_some_and(|r| s.left - r > l.size * 0.2) {
+                        self.head.push(' ');
+                    }
+                    self.head.push_str(&s.text);
+                    prev = Some(s.right());
+                }
+                from = turn;
+            }
+        }
+        for (s, k) in l.spans.iter().zip(&looks).skip(from) {
+            let Some((face, bold, italic)) = k else { continue };
+            let n = letters(&s.text);
+            self.all += n;
+            if !bold && !italic {
+                *self.by.entry(face.clone()).or_default() += n;
+            }
+        }
+    }
+
+    /// The words that name the paragraph, if it is set in another
+    /// typeface than the book's text (`body`): four fifths of its
+    /// letters, in ordinary weight.
+    fn label(&self, body: &str) -> Option<String> {
+        let (face, n) = self.by.iter().max_by_key(|(face, n)| (**n, (*face).clone()))?;
+        let head = self.head.split_whitespace().collect::<Vec<_>>().join(" ");
+        (face != body && !body.is_empty() && self.all >= 20 && 5 * n >= 4 * self.all && !head.is_empty()).then_some(head)
+    }
+}
+
 /// A paragraph that stops in the middle of its sentence.
 struct Held {
     /// its last line
@@ -2461,6 +2553,10 @@ struct Builder<'a> {
     held: Option<Held>,
     /// the open paragraph goes on with such a sentence
     para_goes_on: bool,
+    /// the type the open paragraph is set in
+    face: Face,
+    /// the typeface of the book's text
+    body_face: String,
 }
 
 impl Builder<'_> {
@@ -2469,6 +2565,7 @@ impl Builder<'_> {
     }
 
     fn flush(&mut self) {
+        let face = std::mem::take(&mut self.face);
         if !self.para.is_empty() {
             let p = std::mem::take(&mut self.para);
             let hard = std::mem::take(&mut self.hard);
@@ -2561,6 +2658,12 @@ impl Builder<'_> {
                     };
                 }
                 let goes_on = plain_para && std::mem::take(&mut self.para_goes_on);
+                // (a block set in a typeface of its own, named by the
+                // words at its head)
+                let mut p = p;
+                if let Some(head) = face.label(&self.body_face).filter(|_| plain_para) {
+                    p.insert(0, Inline::Label(head));
+                }
                 self.out.push(Blk { block: Block::Para(p), page: self.para_page, centered, goes_on });
                 if quoted {
                     self.out.push(Blk { block: Block::QuoteEnd, page: self.para_page, centered: false, goes_on: false });
@@ -2947,6 +3050,8 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         para_inset: 0.0,
         para_in: (0.0, 0.0),
         refs: false,
+        face: Face::default(),
+        body_face: body_face(doc),
     };
     // printed page marks (ebook PDFs without page numbers; see layout.rs)
     let use_marks = pages.iter().all(|p| p.label.is_none());
@@ -3468,6 +3573,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
                 b.para_goes_on = !bullet && b.goes_on_behind(l, &mut inl, next, pi);
                 b.para_page = pi;
                 b.para = inl;
+                b.face.add(doc, l, true);
                 // (not an item of a list that happens to end as far from the
                 // right margin as it begins from the left: it begins where the
                 // line above it or under it begins, and ends elsewhere)
@@ -3496,6 +3602,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
                 } else {
                     b.join(inl);
                 }
+                b.face.add(doc, l, false);
                 b.para_centered &= is_centered(l, st) || centred_row;
                 b.para_inset = b.para_inset.max(inset(l, st));
                 b.para_in = (b.para_in.0.min(l.left - st.left), b.para_in.1.min(st.right - l.right));
@@ -3631,6 +3738,15 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
 mod table_tests {
     use super::*;
     use crate::layout::{Line, Script, Span};
+
+    #[test]
+    fn a_typeface_whatever_its_size_and_weight() {
+        assert_eq!(typeface("CMR10"), typeface("CMR9"));
+        assert_ne!(typeface("CMR10"), typeface("CMSS10"));
+        assert_eq!(typeface("Times-Roman"), typeface("Times-Bold"));
+        assert_eq!(typeface("TimesNewRomanPSMT"), typeface("TimesNewRomanPS-ItalicMT"));
+        assert_ne!(typeface("Times-Roman"), typeface("Helvetica"));
+    }
 
     fn line(text: &str, top: f32) -> Line {
         let span = Span {

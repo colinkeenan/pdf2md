@@ -616,7 +616,7 @@ fn render_inlines_as(inl: &[Inline], form: MathForm) -> String {
                 let t = if *emph { format!("<em>{t}</em>") } else { t };
                 s.push_str(&format!("<a id=\"{id}\">{t}</a>"));
             }
-            Inline::PageLink(_) => {}
+            Inline::PageLink(_) | Inline::Label(_) => {}
             // (between "$" the marker stands in front of its formula, as
             // it always did there)
             Inline::Source(k) if form == MathForm::Dollar => {

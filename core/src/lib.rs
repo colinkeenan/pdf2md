@@ -87,6 +87,12 @@ pub enum Inline {
     /// Invisible: the page number just before it links to this PDF page
     /// (a linked index). Used by `links::link_index`, never written out.
     PageLink(u32),
+    /// Invisible, at the head of a paragraph: the paragraph is set in
+    /// another type than the book's text, and these words at its head, set
+    /// differently again, name it ("Theorem 2"). Left by `blocks`, where
+    /// the fonts are known; `links::link_statements` makes the anchor of
+    /// it. Never written out.
+    Label(String),
 }
 
 /// One entry of the printed table of contents.
@@ -629,6 +635,7 @@ fn finish(blks: Vec<Blk>, labels: Vec<Option<String>>, pdf_pages: Vec<u32>, chap
     structure::heading_levels(&mut chapters, chapter_size);
     links::link_index(&mut chapters, &book.pdf_pages);
     links::link_problems(&mut chapters);
+    links::link_statements(&mut chapters);
     links::link_cross_refs(&mut chapters);
     links::link_equations(&mut chapters);
     if article {
