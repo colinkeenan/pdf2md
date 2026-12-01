@@ -36,6 +36,10 @@ pub mod qobject {
         /// GitHub and in mdBun) or "standard" ($…$ and $$…$$, for most
         /// other readers). Remembered between runs.
         #[qproperty(QString, math)]
+        /// Errata sheets in a book's folder (PDFs with "errata" in their
+        /// names) are put into the book, each entry as a note at its
+        /// place. Remembered between runs.
+        #[qproperty(bool, errata)]
         /// The folder of the book converted last in this session (a path);
         /// empty before a conversion has succeeded.
         #[qproperty(QString, last)]
@@ -54,7 +58,8 @@ pub mod qobject {
 
         /// Convert `jobs` one after the other on a background thread. A job
         /// is a line: kind, path of the PDF or course folder, output
-        /// folder, math form ("github" or "standard"); parted by tabs. A
+        /// folder, math form ("github" or "standard"), "errata" if the
+        /// errata sheets in the book's folder go into it; parted by tabs. A
         /// book goes into `<output>/<name>/`; if that folder exists,
         /// `replace` moves its files to the Trash first (a course's book
         /// is rebuilt in place), otherwise a new "<name> (1)" is made.
@@ -76,6 +81,10 @@ pub mod qobject {
         /// Write formulas as `form` says from now on (saved to disk).
         #[qinvokable]
         fn usemath(self: Pin<&mut Converter>, form: &QString);
+
+        /// Put errata sheets into the books from now on, or not (saved to disk).
+        #[qinvokable]
+        fn useerrata(self: Pin<&mut Converter>, on: bool);
 
         /// Show the book in the folder `book` (a path) with the reader.
         #[qinvokable]
@@ -111,6 +120,7 @@ pub struct ConverterRust {
     folder: QString,
     reader: QString,
     math: QString,
+    errata: bool,
     last: QString,
     items: QString,
     current: QString,
@@ -133,6 +143,7 @@ impl Default for ConverterRust {
             folder: QString::from(load_folder().as_str()),
             reader: QString::from(read_config("reader").unwrap_or_default().as_str()),
             math: QString::from(math_choice(read_config("math").as_deref(), &read_config("reader").unwrap_or_default()).name()),
+            errata: read_config("errata").as_deref() == Some("yes"),
             last: QString::default(),
             items: QString::from(item_lines(&url_to_path(&load_folder())).as_str()),
             current: QString::default(),
@@ -342,6 +353,8 @@ struct Job {
     input: PathBuf,
     output: PathBuf,
     math: MathForm,
+    /// the errata sheets in the book's folder go into the book
+    errata: bool,
 }
 
 impl Job {
@@ -363,6 +376,7 @@ fn parse_jobs(text: &str) -> Vec<Job> {
                 input,
                 output,
                 math: f.get(3).and_then(|m| MathForm::named(m)).unwrap_or_default(),
+                errata: f.get(4) == Some(&"errata"),
             })
         })
         .collect()
@@ -439,6 +453,11 @@ fn move_contents_aside(dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir(&aside).map_err(|e| format!("could not create {}: {e}", aside.display()))?;
     let entries = std::fs::read_dir(dir).map_err(|e| format!("could not read {}: {e}", dir.display()))?;
     for e in entries.flatten() {
+        // (an errata sheet is the reader's, not the conversion's: it stays,
+        // and the record of its entries that are in the book)
+        if pdf2md_core::errata::stays(&e.path()) {
+            continue;
+        }
         let to = aside.join(e.file_name());
         std::fs::rename(e.path(), &to).map_err(|err| format!("could not move {}: {err}", e.path().display()))?;
     }
@@ -529,6 +548,9 @@ fn run(job: &Job, replace: bool) -> Result<(String, PathBuf), String> {
     let (notes, fixes) = (user.notes.len() + user.marks.len(), user.fixes.len());
     let mut book = convert_pdf(&job.input)?;
     book.user = user;
+    if job.errata {
+        book.errata = pdf2md_core::errata::gather(&dest);
+    }
     // only touch the old folder once the new book is ready
     let mut dates = None;
     if dest.exists() {
@@ -592,6 +614,11 @@ impl qobject::Converter {
         let form = MathForm::named(&String::from(form)).unwrap_or_default();
         write_config("math", form.name());
         self.as_mut().set_math(QString::from(form.name()));
+    }
+
+    pub fn useerrata(mut self: Pin<&mut Self>, on: bool) {
+        write_config("errata", if on { "yes" } else { "no" });
+        self.as_mut().set_errata(on);
     }
 
     pub fn show(mut self: Pin<&mut Self>, book: &QString) {
@@ -789,11 +816,30 @@ mod tests {
     }
 
     #[test]
+    fn replace_leaves_an_errata_sheet_where_it_is() {
+        let tmp = std::env::temp_dir().join(format!("pdf2md-errata-{}", std::process::id()));
+        let book = tmp.join("My Book");
+        std::fs::create_dir_all(&book).unwrap();
+        for name in ["01-a.md", "Errata First Printing.pdf", ".pdf2md-errata", ".pdf2md-kept", "notes.pdf"] {
+            std::fs::write(book.join(name), "x").unwrap();
+        }
+        let aside = move_contents_aside(&book).unwrap();
+        let mut left: Vec<String> = std::fs::read_dir(&book).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, [".pdf2md-errata", "Errata First Printing.pdf"]);
+        assert!(aside.join("01-a.md").exists() && aside.join(".pdf2md-kept").exists() && aside.join("notes.pdf").exists());
+        std::fs::remove_dir_all(&tmp).unwrap();
+        // the window's line for a job says whether errata go in
+        let jobs = parse_jobs("pdf\t/b/Zee.pdf\t/b\tgithub\terrata\npdf\t/b/Dyson.pdf\t/b\tgithub\t");
+        assert_eq!(jobs.iter().map(|j| j.errata).collect::<Vec<_>>(), [true, false]);
+    }
+
+    #[test]
     fn keep_both_picks_the_next_free_name() {
         let tmp = std::env::temp_dir().join(format!("pdf2md-test-{}", std::process::id()));
         let book = tmp.join("My Book");
         std::fs::create_dir_all(&book).unwrap();
-        let job = Job { kind: Kind::Pdf, input: "/x/My Book.pdf".into(), output: tmp.clone(), math: MathForm::GitHub };
+        let job = Job { kind: Kind::Pdf, input: "/x/My Book.pdf".into(), output: tmp.clone(), math: MathForm::GitHub, errata: false };
         assert_eq!(job.book_dir(), book);
         assert_eq!(new_dir(&book), tmp.join("My Book (1)"));
         std::fs::create_dir_all(tmp.join("My Book (1)")).unwrap();

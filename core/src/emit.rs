@@ -1065,6 +1065,17 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
     }
 }
 
+/// Blocks as Markdown, each as it stands in a chapter's file (an erratum's
+/// paragraphs and formulas, see [`crate::errata`]).
+pub(crate) fn blocks_markdown(blocks: &[Block]) -> String {
+    let mut out = String::new();
+    let mut in_list = false;
+    for b in blocks {
+        render_block(b, &mut out, &mut in_list);
+    }
+    out
+}
+
 fn backlinks(n: &Note) -> String {
     match n.backrefs.len() {
         0 => String::new(),
@@ -1887,6 +1898,18 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut user = book.user.clone();
     let files: Vec<(&str, &str)> = book.chapters.iter().zip(&texts).map(|(c, t)| (c.slug.as_str(), t.as_str())).collect();
     crate::userdata::follow_renames(&mut user, &files);
+    // the entries of the errata sheets that are not in the book yet, as
+    // notes at their places
+    let mut errata_now = Vec::new();
+    if let Some(errata) = &book.errata {
+        let (notes, prints, lost) = crate::errata::notes(errata, book, &files, &user.notes);
+        eprintln!("Errata: {} entries; {} put into the book now as {} note(s), {} were in it before.", errata.entries.len(), prints.len(), notes.len(), errata.entries.len() - prints.len());
+        for l in &lost {
+            eprintln!("warning: no place found for the erratum \"{l}…\": it stands at the front of the book");
+        }
+        user.notes.extend(notes);
+        errata_now = prints;
+    }
     for (ch, text) in book.chapters.iter().zip(&texts) {
         let p = dir.join(format!("{}.md", ch.slug));
         let mut s = text.clone();
@@ -1930,6 +1953,9 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     }
     // what the files hold of the reader's, to know later what was taken away
     crate::userdata::record(dir);
+    if let Some(errata) = &book.errata {
+        crate::errata::record(dir, errata, &errata_now);
+    }
     crate::progress::report(Step::Files, 1, 1);
     Ok(out)
 }

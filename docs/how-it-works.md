@@ -104,6 +104,7 @@ pdf2md/
 │   ├── src/notes.rs       footnotes and references, linked both ways
 │   ├── src/course.rs      a folder of saved web pages and PDFs as one book
 │   ├── src/links.rs       contents, index and cross-references
+│   ├── src/errata.rs      a list of errata, each entry a note at its place
 │   ├── src/ocr.rs         equation pictures to LaTeX (math_ocr.py, table_ocr.py)
 │   ├── src/scan.rs        scanned books (scan_read.py, scan_marks.py)
 │   ├── src/userdata.rs    the reader's notes and fixes
@@ -183,6 +184,18 @@ A footnote printed at the foot of a page is written at the foot of that page, ju
   * *An exercise's number* in bold or italics at the head of its text, where the book counts by chapters named in letters: "**IV.3.2**" is `iv-3-2` (Zee). A number that begins with a figure is a problem's, which has its anchor already (`problem-6.8`).
 
   A proof is called by what it proves: the heading above it in the same section that has no proof yet ("**Theorem 2** …", "**Proof** …" gives `theorem-2-proof`); a proof with nothing above it is `proof-1`. A name that comes again in the same file is counted on (`note`, `note-2`), and a name that would read as a page's mark gets its count from the first (`proof-1`, since `p` and a number is a page). Where the text speaks of a numbered heading ("see Lemma 3", "Example 2"), that is a link to it: to the one of the same chapter, else to the only one of that name in the book; a name that two chapters have and this one has not stays text. "exercise IV.3.2" and the further numbers of a list ("exercises I.7.2 and I.7.3") are links to those exercises; a number alone is not, because a figure can have the same one. Counts: 720 anchors (Zee 326, of them 301 exercises; QFT I 125; Lucid 76; Quantum Theory 2 58; QFT II 45; Sakurai 39; Quantum Theory 1 19; UCSD 16; Dyson 13; QFT III 3; Barandes none) and 87 linked references (81 to Zee's exercises). `PDF2MD_HEADDEBUG=1` prints each heading, how it was seen and its anchor. *Fitted: the list of words that make a clause (English, and from these books: another book will have clauses it misses, each an invisible anchor too many), the five words, the three fifths and four fifths. Left alone on purpose: labels all in capitals ("SE:", "DOI:"), names and dates of title pages, captions. No book here sets a statement apart by its typeface alone: that part is tested on a made-up page only. In the handwritten notes of Quantum Theory 2 some headings are misreadings of the handwriting, and their anchors with them.*
+
+### Errata
+
+*Worked out on: the errata of Sakurai's first printing (three pages, 21 entries). Fitted: an entry begins "Page N.", "Pages N and M." or "Chapter N."; the words for what it names are English.*
+
+A list of errata says in words what is wrong where. pdf2md does not carry the changes out — a rule never changes what the PDF prints — it brings each entry to its place as a note, if asked to (`--errata`, or the window's checkbox; `errata.rs`).
+
+* **The sheet** is a PDF in the book's folder with "errata" or "erratum" in its name. It is read with the converter itself, without the second reading, so its formulas are LaTeX. A paragraph that begins with a place ("Page 200.", "Pages 359 & 360.", "Chapter 1.") begins an entry; the entry is that paragraph and the formulas and paragraphs up to the next one. The sheet's title belongs to no entry.
+* **The place** is the first thing the entry names that the book has: an equation by its number ("(3.297)", "Equation 6.101"), a figure, a table, a problem, a section — and each member of a list ("Figures 3.9 and 3.10" gives a note under each figure; "derive (3.414) from (3.411)" is no list and gives one). The note stands under that equation, caption, problem or heading. Else it stands under the paragraph of the entry's page that holds words the entry quotes (“Tomanaga”); else at the head of that page; else, for "Chapter 1.", under the chapter's title. An entry that finds none of these (a page the book's page marks do not reach) stands under the title of the book's first file and says that its place was not found.
+* **The note** is an alert, `> [!IMPORTANT]`, that begins "**Erratum** (the sheet's name, a link to the entry's page in it) —" and holds the entry as the sheet has it. What the entry names is a link to it in the book.
+* **Whose it is.** The notes are added to the reader's own before the book is written, each with the block it follows as a reader's note has it (`userdata::note_at`), so they are in the chapter's file and in book.md, are kept when the book is converted again with or without the option, and can be changed or deleted. A print of every entry put in is kept in the folder (`.pdf2md-errata`): an entry comes once, and one whose note the reader deleted does not come back. To have them all again, delete that file. The window's Replace leaves the sheet and that record in the folder when it moves the old conversion to the Trash.
+* **Not done:** courses and eBooks take no errata. The sheet's formulas are converted with the faults a short document brings (a hyphen lost at a line's end for want of the word elsewhere in it, an accent over a bold letter): the note links to the sheet's page to compare.
 
 ### Pictures
 

@@ -12,6 +12,10 @@ fn main() {
         pdf2md_core::emit::set_math_form(form);
         args.drain(i..i + 2);
     }
+    // --errata: the errata sheets in the book's folder (PDFs with "errata"
+    // in their names) are put into the book, each entry as a note at its
+    // place (see pdf2md_core::errata)
+    let errata = args.iter().position(|a| a == "--errata").map(|i| args.remove(i)).is_some();
     if args.first().map(String::as_str) == Some("--dump") {
         dump(&args[1..]);
         return;
@@ -63,7 +67,7 @@ fn main() {
         return;
     }
     if args.len() != 2 && args.len() != 4 {
-        eprintln!("usage: pdf2md-cli [--math github|standard] <input.pdf> <output-dir> [first-page last-page]");
+        eprintln!("usage: pdf2md-cli [--math github|standard] [--errata] <input.pdf> <output-dir> [first-page last-page]");
         eprintln!("       pdf2md-cli [--math github|standard] <input.epub> <output-dir>");
         eprintln!("       pdf2md-cli --course <folder of pages and PDFs> <output-dir>");
         eprintln!("       pdf2md-cli --dump <input.pdf> [first-page last-page]");
@@ -105,6 +109,12 @@ fn main() {
         process::exit(1)
     });
     book.user = user;
+    if errata {
+        book.errata = pdf2md_core::errata::gather(Path::new(&args[1]));
+        if book.errata.is_none() {
+            eprintln!("warning: --errata: no PDF with \"errata\" in its name lies in {}", args[1]);
+        }
+    }
     match write_book(&book, Path::new(&args[1])) {
         Ok(files) => {
             for f in &files {

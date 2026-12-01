@@ -581,6 +581,16 @@ fn taken_away(dir: &Path, name: &str, path: &Path, data: &UserData) -> Vec<Strin
     of_file().filter(|p| !p.starts_with('@') && !take(&mut now, p)).map(str::to_string).collect()
 }
 
+/// A note that is to stand at `at` in a chapter's text (the end of a
+/// block there), as it would be found had the reader written it there:
+/// with the block it follows and the anchor above it, by which it is put
+/// in when the book is written (see [`apply`]). `slug`: the chapter's file.
+pub(crate) fn note_at(text: &str, at: usize, slug: &str, note: &str) -> Note {
+    let probe = format!("{}\n\n{}{}", &text[..at], note.trim_end(), &text[at..]);
+    let found = collect_file(&probe, &|_| Some(slug.to_string())).notes.into_iter().find(|n| n.text == note.trim_end());
+    found.unwrap_or(Note { slug: Some(slug.to_string()), after: String::new(), anchor: None, text: note.trim_end().to_string() })
+}
+
 /// Notes and fixes in a converted book's folder (chapter files and
 /// book.md; the same note found in both counts once, and one the reader
 /// took away in either is gone, see [`KEPT`]).

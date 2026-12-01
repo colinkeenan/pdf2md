@@ -19,6 +19,7 @@ pub mod blocks;
 mod brackets;
 pub mod course;
 pub mod emit;
+pub mod errata;
 pub mod second;
 pub mod epub;
 pub mod upright;
@@ -320,6 +321,9 @@ pub struct Book {
     /// The reader's notes and prose fixes from an earlier conversion, put
     /// back when the book is written (see `userdata`).
     pub user: userdata::UserData,
+    /// The errata sheets in the book's folder, to be put into the book as
+    /// notes when it is written (see [`errata`]); None: not asked for.
+    pub errata: Option<errata::Errata>,
 }
 
 /// The equation numbers of a displayed equation: its tag, and the \tag{…}

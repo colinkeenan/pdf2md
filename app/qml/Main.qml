@@ -102,7 +102,7 @@ Kirigami.ApplicationWindow {
     }
     // the checked items, in the list's order, as the backend takes them
     function jobs() {
-        return chosen.map(function (i) { return [i.kind, i.path, outputOf(i), mathOf(i)].join("\t") }).join("\n")
+        return chosen.map(function (i) { return [i.kind, i.path, outputOf(i), mathOf(i), converter.errata ? "errata" : ""].join("\t") }).join("\n")
     }
     function start() {
         var j = jobs()
@@ -463,6 +463,16 @@ Kirigami.ApplicationWindow {
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 QQC2.ToolTip.text: "Unchecked: each book goes into a folder of its name beside its PDF\n(or to where it was converted to before)."
+            }
+            QQC2.CheckBox {
+                text: "Put errata into the books"
+                visible: root.items.length > 0
+                enabled: !converter.busy
+                checked: converter.errata
+                onToggled: converter.useerrata(checked)
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                QQC2.ToolTip.text: "A PDF with \"errata\" in its name that lies in a book's folder is a list of errata:\neach of its entries is put into the book as a note, at the equation, figure or page it names.\nAn entry comes once; a note you delete stays away."
             }
             RowLayout {
                 Layout.fillWidth: true
