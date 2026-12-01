@@ -736,9 +736,11 @@ pub fn apply(text: &mut String, data: &UserData, slug: Option<&str>) -> Vec<Note
 /// (`book`: the text is book.md's, or a part of it.)
 fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) -> Vec<Note> {
     let ours = |s: &Option<String>| slug.is_none() || s.as_deref() == slug;
+    let mut lost = Vec::new();
     // fixes: in the paragraph with the same first words
     for f in data.fixes.iter().filter(|f| ours(&f.slug)) {
         let mut pos = 0;
+        let mut placed = false;
         for block in text.clone().split("\n\n") {
             // (the paragraph as converted: a fix put back before this one,
             // near the paragraph's start, changes its first words)
@@ -746,13 +748,19 @@ fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) 
                 if let Some(k) = block.find(&f.was) {
                     let at = pos + k;
                     text.replace_range(at..at + f.was.len(), &f.span);
+                    placed = true;
                 }
                 break;
             }
             pos += block.len() + 2;
         }
+        // (a paragraph that is converted differently now, at its head or
+        // where the fix stood: the fix is kept with the notes that lost
+        // their place, not dropped without a word)
+        if !placed && !book {
+            lost.push(Note { slug: f.slug.clone(), after: String::new(), anchor: None, text: f.span.clone() });
+        }
     }
-    let mut lost = Vec::new();
     // corrected equations: every block converted to that LaTeX again
     // (one whose equation is converted differently now is kept with the
     // notes that lost their place)
@@ -1193,6 +1201,24 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!((d.notes.len(), d.fixes.len()), (2, 1));
         assert_eq!((e.notes.len(), e.fixes.len()), (2, 1));
+    }
+
+    #[test]
+    fn a_fix_whose_text_is_converted_differently_now_is_not_dropped() {
+        let edited = "# Chapter\n\nThe operator <span class=\"fix\" data-was=\"_A_\">$`A`$</span> is real.\n";
+        let d = collect_file(edited, &|_| Some("01-chapter".into()));
+        // (a rule writes the letter as a formula now: the fix has no place)
+        let mut new = "# Chapter\n\nThe operator $`A`$ is real.\n".to_string();
+        let lost = apply(&mut new, &d, Some("01-chapter"));
+        assert_eq!(new, "# Chapter\n\nThe operator $`A`$ is real.\n");
+        assert_eq!(lost.len(), 1);
+        assert_eq!(lost[0].text, "<span class=\"fix\" data-was=\"_A_\">$`A`$</span>");
+        // (so does one whose paragraph begins with other words now)
+        let mut other = "# Chapter\n\nAn operator _A_ is real.\n".to_string();
+        assert_eq!(apply(&mut other, &d, Some("01-chapter")).len(), 1);
+        // (in book.md it is not listed a second time)
+        let mut book = "# Chapter\n\nThe operator $`A`$ is real.\n".to_string();
+        assert!(apply(&mut book, &d, None).is_empty());
     }
 
     #[test]
