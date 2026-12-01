@@ -9,6 +9,10 @@
 //! letter, a Greek letter, "=", "⟨", a subscript, an equation picture.
 //! Numbers, brackets, "+", a lone upright letter ("Z = 2") or a function
 //! name ("sin") only go along with math beside them.
+//!
+//! Where a whole phrase is in italics (a theorem's statement), a letter
+//! that stands as a word of it is a symbol by what it is not: the article,
+//! an initial, a journal's series, the name of an item (`symbol_word`).
 
 use crate::blocks::{Stats, K};
 use crate::layout::{char_width, Doc, Script, Span};
@@ -192,6 +196,117 @@ fn is_prime(c: char, symbols: bool) -> bool {
 
 fn is_loose(c: char) -> bool {
     "+−/*∗<>·†′″‴!".contains(c)
+}
+
+/// What comes after a symbol at the head of a sentence, and never after the
+/// article: "A is Hermitian", "A and B commute" — against "A particle".
+const AFTER_SYMBOL: &[&str] = &[
+    "is", "are", "was", "were", "and", "or", "has", "have", "had", "can", "could", "will", "would", "must", "may", "might", "should", "does", "do", "did",
+    "be", "with", "in", "on", "of", "to", "as", "by", "for", "from", "at", "into", "onto", "but", "not", "then", "that", "which", "itself", "alone",
+    "commutes", "commute", "acts", "act", "satisfies", "satisfy", "gives", "becomes", "equals", "denotes", "stands", "represents",
+];
+
+/// Words that a letter numbers or names: "Option A", "part b", "Rev. D".
+const LABELLED: &[&str] = &[
+    "appendix", "option", "part", "parts", "case", "cases", "observer", "region", "regions", "figure", "fig", "table", "section", "chapter", "problem",
+    "exercise", "type", "class", "step", "plan", "model", "group", "phase", "method", "choice", "example", "theorem", "lemma", "series", "ser", "volume",
+    "vol", "rev", "lett", "phys", "vitamin", "grade", "item", "answer", "question", "player", "site", "sites", "beam", "path", "paths",
+];
+
+/// What a letter is hyphenated with as a word of the language: "x-ray".
+const COMPOUNDED: &[&str] = &["ray", "rays", "mail", "mails", "book", "books", "shirt", "shirts", "turn", "turns", "bomb", "bombs", "boat", "boats"];
+
+/// Is a letter that stands alone as a word of an italic phrase a symbol?
+/// "the operator A are real", "Knowing U, we", "of rank k." — but not the
+/// article ("of a Hermitian", "A catalogue of"), "I", an initial ("John
+/// S. Bell"), the series of a journal ("Phys. Rev. D"), what names an
+/// item ("Option A:", "part b") or the label of a list ("b. Show that").
+/// `tail` is the punctuation right behind it, `prev` and `next` the words
+/// beside it (none: not known, the line begins or ends there).
+fn symbol_word(l: char, primed: bool, tail: &str, prev: Option<&str>, next: Option<&str>, heads_line: bool) -> bool {
+    if !l.is_ascii_alphabetic() {
+        return false;
+    }
+    // (a letter with a prime is no word)
+    if primed {
+        return true;
+    }
+    if matches!(l, 'a' | 'I') {
+        return false;
+    }
+    let bare = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+    let capital = |w: Option<&str>| w.is_some_and(|w| bare(w).starts_with(char::is_uppercase));
+    let figure = |w: Option<&str>| w.is_some_and(|w| bare(w).starts_with(|c: char| c.is_ascii_digit()));
+    let initial = |w: Option<&str>| w.is_some_and(|w| w.chars().count() == 2 && w.starts_with(char::is_alphabetic) && w.ends_with('.'));
+    if prev.is_some_and(|w| LABELLED.contains(&bare(w).to_lowercase().as_str())) || tail.contains(':') {
+        return false;
+    }
+    let stop = tail.starts_with('.');
+    if l.is_uppercase() {
+        // "Rev. D", "Am. J. Phys.", "J. J. Sakurai", "John S. Bell"
+        if prev.is_some_and(|w| w.ends_with('.')) && capital(prev) {
+            return false;
+        }
+        if stop && (prev.is_none() || capital(prev) || capital(next) || figure(next)) {
+            return false;
+        }
+        // the article at the head of a sentence, or in a title
+        let begins = prev.is_none_or(|w| w.ends_with(['.', '?', '!', ':', ';', '—', '–']));
+        !(l == 'A' && (capital(next) || (begins && !next.is_some_and(|w| AFTER_SYMBOL.contains(&bare(w).as_str())))))
+    } else {
+        // "b. Show that", "p. 279", "i. e."
+        !(stop && (heads_line || figure(next) || initial(next) || initial(prev)))
+    }
+}
+
+/// The symbols among the words of an italic phrase: for each, where its
+/// letter begins, where the letter with its primes ends, and where the
+/// punctuation behind it ends (or the hyphen of "x-polarized").
+fn phrase_symbols(cs: &[char], before: Option<&str>, after: Option<&str>, heads_line: bool) -> Vec<(usize, usize, usize)> {
+    let mut words: Vec<(usize, usize)> = Vec::new();
+    let mut k = 0;
+    while k < cs.len() {
+        if cs[k].is_whitespace() {
+            k += 1;
+            continue;
+        }
+        let a = k;
+        while k < cs.len() && !cs[k].is_whitespace() {
+            k += 1;
+        }
+        words.push((a, k));
+    }
+    let word = |n: usize| -> String { cs[words[n].0..words[n].1].iter().collect() };
+    let mut out = Vec::new();
+    for (n, &(a, b)) in words.iter().enumerate() {
+        let mut p = a + 1;
+        while p < b && is_prime(cs[p], true) {
+            p += 1;
+        }
+        let mut e = p;
+        while e < b && ",.;:?!".contains(cs[e]) {
+            e += 1;
+        }
+        let (prev, next) = (n.checked_sub(1).map(word), (n + 1 < words.len()).then(|| word(n + 1)));
+        // (a surname is in the typeface of its initial: what follows the
+        // italics in capitals, "… with H. Then", begins a sentence)
+        let after = after.filter(|w| !(e > p && cs[p] == '.' && w.starts_with(char::is_uppercase)));
+        let (prev, next) = (prev.as_deref().or(if n == 0 { before } else { None }), next.as_deref().or(if n + 1 == words.len() { after } else { None }));
+        if e == b {
+            let tail: String = cs[p..e].iter().collect();
+            if symbol_word(cs[a], p > a + 1, &tail, prev, next, heads_line && n == 0) {
+                out.push((a, p, e));
+            }
+        } else if p == a + 1 && matches!(cs[p], '-' | '\u{2010}') {
+            // "x-polarized light", "t-independent": the letter of a compound
+            let rest: String = cs[p + 1..b].iter().collect::<String>().trim_end_matches([',', '.', ';', ':', '?', '!']).to_string();
+            let named = prev.is_some_and(|w| LABELLED.contains(&w.to_lowercase().as_str()));
+            if cs[a].is_ascii_lowercase() && !matches!(cs[a], 'a' | 'e') && rest.chars().count() >= 3 && rest.chars().all(char::is_lowercase) && !COMPOUNDED.contains(&rest.as_str()) && !named {
+                out.push((a, p, p + 1));
+            }
+        }
+    }
+    out
 }
 
 struct Tok {
@@ -603,7 +718,9 @@ pub(crate) fn classify(doc: &Doc, spans: &[Span], st: &Stats) -> (Vec<Span>, Vec
             }
             // an italic phrase: several words, one of them long or a common word
             let runs: Vec<String> = t.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).map(str::to_string).collect();
-            let phrase = t.contains(char::is_whitespace) && runs.len() >= 2 && runs.iter().any(|w| w.chars().count() >= 4 || is_stop(w));
+            // (letters alone are a list of symbols, "k, a, q": the "a" in
+            // it is no article)
+            let phrase = t.contains(char::is_whitespace) && runs.len() >= 2 && runs.iter().any(|w| w.chars().count() >= 4 || (w.chars().count() >= 2 && is_stop(w)));
             if phrase || t.is_empty() {
                 // (the lone letter that ends the phrase, right against the
                 // formula behind it or before its relation, is that
@@ -632,6 +749,68 @@ pub(crate) fn classify(doc: &Doc, spans: &[Span], st: &Stats) -> (Vec<Span>, Vec
                     one.link = None;
                     toks.push(one);
                     roles.push(Role::Atom);
+                    continue;
+                }
+                // The letters that stand as words of the phrase and are
+                // symbols all the same, where a statement is in italics
+                // throughout: "Suppose that A and B are compatible".
+                let plain = |b: &&Span| b.picture.is_none() && b.tex.is_none() && !b.text.trim().is_empty();
+                let before = spans[..i].iter().rev().find(plain);
+                let after = spans[i + 1..].iter().find(plain);
+                let word_before = before.and_then(|b| b.text.split_whitespace().last());
+                let word_after = after.and_then(|b| b.text.split_whitespace().next());
+                let mut symbols = if phrase { phrase_symbols(&cs, word_before, word_after, spans[..i].iter().all(|b| b.text.trim().is_empty())) } else { Vec::new() };
+                // (not the end of a word that began in the piece before:
+                // the s of "Bell" + "'s", or of an upright "Green’" + "s")
+                let glued = i > 0 && !s.text.starts_with(char::is_whitespace) && {
+                    let b = &spans[i - 1];
+                    b.script == Script::Normal && s.left - b.right() < touch && b.text.ends_with(|c: char| c.is_alphanumeric() || "'’′-\u{2010}".contains(c))
+                };
+                if glued && symbols.first().is_some_and(|f| cs[..f.0].iter().all(|c| c.is_whitespace())) {
+                    symbols.remove(0);
+                }
+                if !symbols.is_empty() {
+                    let total: f32 = cs.iter().map(|&c| char_width(c)).sum();
+                    let scale = if total > 0.0 { s.width / total } else { 0.0 };
+                    let mut x = Vec::with_capacity(cs.len() + 1);
+                    let mut at = s.left;
+                    for &c in &cs {
+                        x.push(at);
+                        at += char_width(c) * scale;
+                    }
+                    x.push(s.right());
+                    let first = toks.len();
+                    let mut piece = |a: usize, b: usize, role: Role, italic: bool| {
+                        let mut one = s.clone();
+                        one.text = cs[a..b].iter().collect();
+                        (one.left, one.width) = (x[a], x[b] - x[a]);
+                        one.italic = italic;
+                        if role == Role::Atom {
+                            one.text = one.text.replace("''", "″").replace('\'', "′").replace('"', "″");
+                            one.link = None;
+                        }
+                        toks.push(one);
+                        roles.push(role);
+                    };
+                    let mut from = 0;
+                    for (a, p, e) in symbols {
+                        if cs[from..a].iter().any(|c| !c.is_whitespace()) {
+                            piece(from, a, Role::Word, true);
+                        }
+                        piece(a, p, Role::Atom, true);
+                        // (the punctuation behind it is punctuation, the
+                        // hyphen of a compound a hyphen: neither is italic)
+                        for (k, c) in cs.iter().enumerate().take(e).skip(p) {
+                            piece(k, k + 1, if ",.;:?!".contains(*c) { Role::Punct } else { Role::Word }, false);
+                        }
+                        from = e;
+                    }
+                    if cs[from..].iter().any(|c| !c.is_whitespace()) {
+                        piece(from, cs.len(), Role::Word, true);
+                    }
+                    if s.link.is_some() {
+                        linked.push((first, toks.len()));
+                    }
                     continue;
                 }
                 toks.push(s.clone());
@@ -749,7 +928,12 @@ pub(crate) fn classify(doc: &Doc, spans: &[Span], st: &Stats) -> (Vec<Span>, Vec
     for i in 0..n {
         let italic_word = |k: Option<usize>| k.is_some_and(|k| k < n && toks[k].italic && roles[k] == Role::Word);
         if roles[i] == Role::Atom && toks[i].italic && toks[i].script == Script::Normal && italic_word(i.checked_sub(1)) && italic_word(Some(i + 1)) {
-            roles[i] = Role::Word;
+            let l = toks[i].text.trim();
+            let (prev, next) = (toks[i - 1].text.split_whitespace().last(), toks[i + 1].text.split_whitespace().next());
+            let symbol = l.chars().count() == 1 && l.chars().next().is_some_and(|c| symbol_word(c, false, "", prev, next, false));
+            if !symbol {
+                roles[i] = Role::Word;
+            }
         }
     }
     // two or three italic letters: symbols ("kR") unless a common word;
@@ -1091,10 +1275,40 @@ mod tests {
         assert_eq!(line(&[("the value* is", "")]), "the value\\* is");
         // the lone letter that ends an italic phrase before a relation
         assert_eq!(line(&[("at ", ""), ("some time t", "i"), (" = −", ""), ("δt", "i"), (" is", "")]), "at _some time_ $`t = - \\delta t`$ is");
-        assert_eq!(line(&[("for ", ""), ("any j", "i"), (" (integer or not)", "")]), "for _any j_ (integer or not)");
+        assert_eq!(line(&[("for ", ""), ("any j", "i"), (" (integer or not)", "")]), "for _any_ $`j`$ (integer or not)");
         // a star set on the line stays on the line (the book's own way of
         // writing a complex conjugate here), in the formula
         assert_eq!(line(&[("However, ", ""), ("ψ", "i"), ("∗", ""), ("(", ""), ("x", "b"), (", −", ""), ("t", "i"), (") is a solution", "")]), "However, $`\\psi * ( \\mathbf{x} , - t )`$ is a solution");
+    }
+
+    #[test]
+    fn a_letter_that_stands_as_a_word_of_an_italic_phrase_is_a_symbol() {
+        // a statement in italics throughout: its operators are in the
+        // typeface of its words
+        assert_eq!(line(&[("Theorem 1 ", "b"), ("The eigenvalues of a Hermitian operator A are real; the", "i")]), "**Theorem 1** _The eigenvalues of a Hermitian operator_ $`A`$ _are real; the_");
+        assert_eq!(line(&[("Suppose that A and B are", "i")]), "_Suppose that_ $`A`$ _and_ $`B`$ _are_");
+        assert_eq!(line(&[("Knowing U, we may construct a", "i")]), "_Knowing_ $`U`$, _we may construct a_");
+        assert_eq!(line(&[("is independent of m and m', and q.", "i")]), "_is independent of_ $`m`$ _and_ $`m'`$, _and_ $`q`$.");
+        assert_eq!(line(&[("eigenstate of H with eigenvalue", "i"), (" ", ""), ("E", "i")]), "_eigenstate of_ $`H`$ _with eigenvalue_ $`E`$");
+        assert_eq!(line(&[("commute with H.", "i"), (" Then the", "")]), "_commute with_ $`H`$. Then the");
+        assert_eq!(line(&[("A is Hermitian and A commutes with it", "i")]), "$`A`$ _is Hermitian and_ $`A`$ _commutes with it_");
+        // the letter of a compound
+        assert_eq!(line(&[("for short an ", ""), ("x-polarized light", "i"), (", has", "")]), "for short an $`x`$-_polarized light_, has");
+        // letters alone are a list of symbols, the "a" among them too
+        assert_eq!(line(&[("where ", ""), ("k, a, q", "i"), (", and", "")]), "where $`k`$, $`a`$, $`q`$, and");
+        // the article, "I", an initial, a journal's series, what names an
+        // item, the label of a list, a page: words
+        assert_eq!(line(&[("A catalogue of a new kind, which I made", "i")]), "_A catalogue of a new kind, which I made_");
+        assert_eq!(line(&[("there exists a", "i"), (" unitary ", ""), ("operator", "i")]), "_there exists a_ unitary _operator_");
+        assert_eq!(line(&[("Phys. Rev. D", "i"), (" ", ""), ("12", "b"), (", 3", "")]), "_Phys. Rev. D_ **12**, 3");
+        assert_eq!(line(&[("in ", ""), ("Am. J. Phys.", "i"), (" and ", ""), ("Proc. R. Soc. London, Ser. A", "i")]), "in _Am. J. Phys._ and _Proc. R. Soc. London, Ser. A_");
+        assert_eq!(line(&[("Speakable by John S. Bell", "i")]), "_Speakable by John S. Bell_");
+        assert_eq!(line(&[("Option A:", "i"), (" the first", "")]), "_Option A:_ the first");
+        assert_eq!(line(&[("b. Show that it holds", "i")]), "_b. Show that it holds_");
+        assert_eq!(line(&[("as shown on p. 279 and in part b", "i")]), "_as shown on p. 279 and in part b_");
+        assert_eq!(line(&[("that is, i. e. always", "i")]), "_that is, i. e. always_");
+        assert_eq!(line(&[("Translator’", ""), ("s Note", "i")]), "Translator’_s Note_");
+        assert_eq!(line(&[("by ", ""), ("x-ray scattering", "i")]), "by _x-ray scattering_");
     }
 
     #[test]
