@@ -215,7 +215,7 @@ In fact, the interchange symmetry difference makes fermions behave like matter a
 
 1. **\*** Calculate the Fermi energy for $`N`$ particles of mass $`m`$ in a 3D cubic “box” of side $`L`$. Ignore spin for this problem.
 
-**Answer**<br>
+<a id="answer"></a>**Answer**<br>
 The energy levels are given in terms of three quantum numbers.
 
 ```math

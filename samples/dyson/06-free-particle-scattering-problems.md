@@ -865,11 +865,11 @@ proportional to $`\frac{1}{v}`$ just like neutron cross-sections at low (thermal
 
 We consider these two important processes together. Given an external potential $`A_{\mu}^{e}`$ representing the Coulomb field, the processes are:
 
-_Bremsstrahlung_
+<a id="bremsstrahlung"></a>_Bremsstrahlung_
 
 Electron $`( pu ) \to`$ Electron $`( p^{\prime} u^{\prime} )`$ + Photon $`( k^{\prime} e^{\prime} )`$
 
-_Pair-creation_
+<a id="pair-creation"></a>_Pair-creation_
 
 Photon $`( k^{\prime} e^{\prime} ) \to`$ Electron $`( pu )`$ + Positron $`( p_{+}^{\prime} u^{\prime} )`$
 

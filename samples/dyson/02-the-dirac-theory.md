@@ -285,7 +285,7 @@ x_{0}^{\prime} & = & x_{3} \sinh \theta + x_{0} \cosh \theta \\
 x_{1}^{\prime} = - x_{1} \quad x_{2}^{\prime} = - x_{2} \quad x_{3}^{\prime} = - x_{3} \quad x_{0}^{\prime} = x_{0}
 ```
 
-_Case 1_ Then
+<a id="case-1"></a>_Case 1_ Then
 
 <a id="eq-28"></a>
 
@@ -1259,9 +1259,9 @@ M = - \frac{e \hbar}{2 mc} \sigma \left\{ 1 + \frac{e^{2}}{2 \pi \hbar c} \right
 
 calculated by <a id="ix-273">Schwinger</a> using the complete many-particle theory.
 
-_Problem 2_ Calculate energy values and wave functions of a Dirac particle moving in a homogeneous infinite magnetic field. Can be done exactly. See F. <a id="ix-259">Sauter</a>, _Zeitschrift für Physik_ **69** (1931) 742.
+<a id="problem-2"></a>_Problem 2_ Calculate energy values and wave functions of a Dirac particle moving in a homogeneous infinite magnetic field. Can be done exactly. See F. <a id="ix-259">Sauter</a>, _Zeitschrift für Physik_ **69** (1931) 742.
 
-_Solution_<br>
+<a id="solution"></a>_Solution_<br>
 Take the field $`\boldsymbol{B}`$ in the $`z`$ direction.
 
 ```math
@@ -1382,7 +1382,7 @@ We use the following representation:
 
 Comparison with the <a id="ix-86">Dirac</a> notation: $`\rho_{1} = \epsilon \quad \rho_{2} = \eta \quad \rho_{3} = \beta`$.
 
-Latin indices: 1, 2, 3. Greek indices: 1, 2, 3, 4.
+<a id="latin-indices"></a>Latin indices: 1, 2, 3. Greek indices: 1, 2, 3, 4.
 
 <div align="right"><a href="book.pdf#page=26" target="_blank" title="This page in the PDF"><sup>[p. 20]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -1410,7 +1410,7 @@ Latin indices: 1, 2, 3. Greek indices: 1, 2, 3, 4.
 \alpha^{k} \gamma_{\ell} - \gamma_{\ell} \alpha^{k} = - 2 \delta_{\ell k} \beta \quad \gamma_{5} = i\gamma_{0} \gamma_{1} \gamma_{2} \gamma_{3} \quad \gamma_{\mu} \gamma_{5} + \gamma_{5} \gamma_{\mu} = 0 \quad \alpha^{k} \gamma_{5} - \gamma_{5} \alpha^{k} = 0 \quad \gamma_{5}^{2} = - \mathbb{I}
 ```
 
-Representation:
+<a id="representation"></a>Representation:
 
 ```math
 \sigma_{1} = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix} \quad \sigma_{2} = \begin{pmatrix} 0 & - i \\ i & 0 \end{pmatrix} \quad \sigma_{3} = \begin{pmatrix} 1 & 0 \\ 0 & - 1 \end{pmatrix}
@@ -1460,7 +1460,7 @@ Representation:
 \left. \begin{aligned} \alpha_{k} \sigma_{\ell} &= i\alpha_{m} \\ \sigma_{k} \gamma_{\ell} &= i\gamma_{m} \\ \gamma_{k} \alpha_{\ell} &= i\beta \sigma_{m} \end{aligned} \right\} \quad k,\ell ,m = ( 1 , 2 , 3 ) \text{ cyclicly permuted }
 ```
 
-Latin indices: 1, 2, 3. Greek indices: 0, 1, 2, 3.
+<a id="latin-indices-2"></a>Latin indices: 1, 2, 3. Greek indices: 0, 1, 2, 3.
 
 ---
 

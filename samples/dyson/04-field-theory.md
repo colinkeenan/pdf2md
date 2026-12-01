@@ -191,7 +191,7 @@ where we consider $`\psi`$ and $`\psi^{*}`$ independent one-component fields.
 
 here $`Q`$ stands for <a id="ix-252">quantum electrodynamics</a>.
 
-_Problem 5._ Work out these examples: find the field equations, the momentum conjugate to each component of the field, and the Hamiltonian function, (the momenta and Hamiltonian defined for the case of a flat space $`\sigma`$ only). Verify that the Hamiltonian gives a correct canonical representation of the field equations as Hamiltonian equations of motion.
+<a id="problem-5"></a>_Problem 5._ Work out these examples: find the field equations, the momentum conjugate to each component of the field, and the Hamiltonian function, (the momenta and Hamiltonian defined for the case of a flat space $`\sigma`$ only). Verify that the Hamiltonian gives a correct canonical representation of the field equations as Hamiltonian equations of motion.
 
 ## <a id="s-quantum-relativistic-field-theory"></a>Quantum Relativistic Field Theory
 
@@ -203,7 +203,7 @@ Just recently we learnt a much better way of doing it, which I shall now expound
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p35" href="book.pdf#page=41" target="_blank" title="This page in the PDF"><sup>[p. 35]</sup></a> <sup>FIELD THEORY</sup>
 
-References: R. P. Feynman, _Rev. Mod. Phys._ **20** (1948) 367
+<a id="references"></a>References: R. P. Feynman, _Rev. Mod. Phys._ **20** (1948) 367
 
 _Phys. Rev._ **80** (1950) 440
 

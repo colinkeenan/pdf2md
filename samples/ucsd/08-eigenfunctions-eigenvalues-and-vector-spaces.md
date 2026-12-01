@@ -661,7 +661,7 @@ Note that the Hermitian conjugate of the momentum operator is $`\frac{\hbar}{- i
 \text{ know that } \int \sin ( Ax ) \sin ( Bx ) dx = \tfrac{\sin ( ( A - B ) x )}{2 ( A - B )} - \tfrac{\sin ( ( A + B ) x )}{2 ( A + B )}
 ```
 
-**Answer**
+<a id="answer"></a>**Answer**
 
 ```math
 P = | \langle u_{0}^{( L )} | u_{0}^{( 3 L )} \rangle |^{2}

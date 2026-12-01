@@ -2397,7 +2397,7 @@ The cross section for photon scattering is then given by the
 \frac{d\sigma}{d \Omega} = \left( \frac{e^{2}}{4 \pi mc^{2}} \right)^{2} \left( \frac{\omega^{\prime}}{\omega} \right) \left| \delta_{ni} \hat{\epsilon} \cdot \hat{\epsilon}^{\prime} - \frac{1}{m \hbar} \sum_{j} \left[ \frac{\langle n | \hat{\epsilon}^{\prime} \cdot \vec{p} | j \rangle \langle j | \hat{\epsilon} \cdot \vec{p} | i \rangle}{\omega_{ji} - \omega} + \frac{\langle n | \hat{\epsilon} \cdot \vec{p} | j \rangle \langle j | \hat{\epsilon}^{\prime} \cdot \vec{p} | i \rangle}{\omega_{ji} + \omega^{\prime}} \right] \right|^{2}
 ```
 
-**Kramers-Heisenberg Formula**. The three terms come from the three Feynman diagrams that contribute to the scattering to order $`e^{2}`$.
+<a id="kramers-heisenberg-formula"></a>**Kramers-Heisenberg Formula**. The three terms come from the three Feynman diagrams that contribute to the scattering to order $`e^{2}`$.
 
 This result can be specialized for the case of elastic scattering, with the help of some commutators.
 
@@ -4001,7 +4001,7 @@ Derive the location of the nodes in the diffraction pattern from one slit of wid
 
 1. What is the deBroglie wavelength of an electron with 13.6 eV of kinetic energy? What is the deBroglie wavelength of an electron with 10 MeV of kinetic energy?
 
-**Answer**<br>
+<a id="03-diffraction--answer"></a>**Answer**<br>
 13.6 eV is much less than $`mc^{2} = 0 . 5 1 1 MeV`$ so this is non-relativistic.
 
 ```math
@@ -5100,7 +5100,7 @@ The ground state of Hydrogen has zero (orbital) angular momentum. It is not movi
 
 1. A nucleus has a radius of 4 Fermis. Use the uncertainty principle to estimate the kinetic energy for a neutron localized inside the nucleus. Do the same for an electron.
 
-**Answer**
+<a id="05-wave-packets--answer"></a>**Answer**
 
 ```math
 \Delta p \Delta x \approx \hbar
@@ -5132,7 +5132,7 @@ E = pc = \frac{\hbar c}{r} = \frac{1 9 7 . 3 MeVF}{4 F} \approx 5 0 MeV
 
 3. Use the uncertainty principle to estimate the ground state energy of Hydrogen.
 
-**Answer**
+<a id="05-wave-packets--answer-2"></a>**Answer**
 
 ```math
 \Delta p \Delta x \approx \hbar
@@ -6732,7 +6732,7 @@ Note that the Hermitian conjugate of the momentum operator is $`\frac{\hbar}{- i
 \text{ know that } \int \sin ( Ax ) \sin ( Bx ) dx = \tfrac{\sin ( ( A - B ) x )}{2 ( A - B )} - \tfrac{\sin ( ( A + B ) x )}{2 ( A + B )}
 ```
 
-**Answer**
+<a id="08-eigenfunctions-eigenvalues-and-vector-spaces--answer"></a>**Answer**
 
 ```math
 P = | \langle u_{0}^{( L )} | u_{0}^{( 3 L )} \rangle |^{2}
@@ -8229,7 +8229,7 @@ This whole section is examples.
 
 2. **\*** Find the energy eigenstates (and energy eigenvalues) of a particle of mass $`m`$ bound in the 1D potential $`V ( x ) = - V_{0} \delta ( x )`$. Assume $`V_{0}`$ is a positive real number. (Don’t assume that $`V_{0}`$ has the units of energy.) You need not normalize the state.
 
-**Answer**
+<a id="09-one-dimensional-potentials--answer"></a>**Answer**
 
 ```math
 \kappa = \sqrt{\frac{- 2 mE}{\hbar^{2}}}
@@ -8249,7 +8249,7 @@ E = - \frac{\hbar^{2} \kappa^{2}}{2 m} = - \frac{\hbar^{2}}{2 m} \frac{m^{2} V_{
 
 3. **\*** A beam of particles of wave-number $`k`$ (this means $`e^{ikx}`$) is incident upon a one dimensional potential $`V ( x ) = a\delta ( x )`$. Calculate the probability to be transmitted. Graph it as a function of $`k`$.
 
-**Answer**<br>
+<a id="09-one-dimensional-potentials--answer-2"></a>**Answer**<br>
 To the left of the origin the solution is $`e^{ikx} + Re^{- ikx}`$. To the right of the origin the solution is $`Te^{ikx}`$. Continuity of $`\psi`$ at the origin implies 1 +$`R = T`$. The discontinuity in the first derivative is
 
 ```math
@@ -8857,7 +8857,7 @@ We can compute the expectation value of $`p`$.
 
 Find the expected value of $`p`$.
 
-**Answer**
+<a id="10-harmonic-oscillator-solution-using-operators--answer"></a>**Answer**
 
 <div align="right"><a href="book.pdf#page=179" target="_blank" title="This page in the PDF"><sup>[p. 179]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -8895,7 +8895,7 @@ p = \sqrt{\frac{m \hbar \omega}{2}} \frac{A - A^{\dagger}}{i}
 
 3. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product ∆$`p`$∆$`x`$?
 
-**Answer**<br>
+<a id="10-harmonic-oscillator-solution-using-operators--answer-2"></a>**Answer**<br>
 Its easy to see that $`\bar{x} = 0`$ either from the integral or using operators. I’ll use operators to compute the rest.
 
 ```math
@@ -9439,7 +9439,7 @@ This gives the same answer with about the same amount of work.
 
 1. Calculate the commutator $`[ L_{x} ,L_{z} ]`$ where $`L_{x} = yp_{z} - zp_{y}`$ and $`L_{z} = xp_{y} - yp_{x}`$. State the uncertainty principle for $`L_{x}`$ and $`L_{z}`$.
 
-**Answer**
+<a id="11-more-fun-with-operators--answer"></a>**Answer**
 
 ```math
 [ L_{x} ,L_{z} ] = [ yp_{z} - zp_{y} ,xp_{y} - yp_{x} ] = x [ y,p_{y} ] p_{z} + z [ p_{y} ,y ] p_{x}
@@ -9455,7 +9455,7 @@ This gives the same answer with about the same amount of work.
 
 2. **\*** A particle of mass $`m`$ is in a **1 dimensional potential** $`V ( x )`$. Calculate the rate of change of the expected values of $`x`$ and $`p , ( \tfrac{d \langle x \rangle}{dt} \text{ and } \tfrac{d \langle p \rangle}{dt} )`$. Your answer will obviously depend on the<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=189" target="_blank" title="This page in the PDF"><sup>[p. 189]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p190" href="book.pdf#page=190" target="_blank" title="This page in the PDF"><sup>[p. 190]</sup></a></span> state of the particle and on the potential.
 
-**Answer**
+<a id="11-more-fun-with-operators--answer-2"></a>**Answer**
 
 ```math
 \frac{d \langle A \rangle}{dt} = \frac{1}{i \hbar} \langle [ A,H ] \rangle
@@ -9479,7 +9479,7 @@ This gives the same answer with about the same amount of work.
 
 3. Compute the commutators $`[ A^{\dagger} ,A^{n} ]`$ and $`[ A,e^{iHt} ]`$ for the 1D harmonic oscillator.
 
-**Answer**
+<a id="answer-3"></a>**Answer**
 
 ```math
 [ A^{\dagger} ,A^{n} ] = n [ A^{\dagger} ,A ] A^{n - 1} = - nA^{n - 1}
@@ -9732,7 +9732,7 @@ In fact, the interchange symmetry difference makes fermions behave like matter a
 
 1. **\*** Calculate the Fermi energy for $`N`$ particles of mass $`m`$ in a 3D cubic “box” of side $`L`$. Ignore spin for this problem.
 
-**Answer**<br>
+<a id="12-extending-qm-to-two-particles-and-three-dimensions--answer"></a>**Answer**<br>
 The energy levels are given in terms of three quantum numbers.
 
 ```math
@@ -11061,7 +11061,7 @@ We need $`L_{x} = ( L_{+} + L_{-} ) / 2 .`$
 
 1. Derive the commutators $`[ L^{2} ,L_{+} ]`$ and $`[ L_{z} ,L_{+} ]`$. Now show that $`L_{+} Y_{\ell m} = CY_{\ell ( m + 1 )}`$, that is, $`L_{+}`$ raises the $`L_{z}`$ eigenvalue but does not change the $`L^{2}`$ eigenvalue.
 
-**Answer**
+<a id="14-angular-momentum--answer"></a>**Answer**
 
 ```math
 L_{+} = L_{x} + iL_{y}
@@ -12437,7 +12437,7 @@ b) What is the“Bohr Radius” of the ground state of muonic hydrogen.
 
 15. At $`t = 0`$ a hydrogen atom is in the state $`\psi ( t = 0 ) = \tfrac{1}{\sqrt{2}} ( \psi_{1 0 0} - \psi_{2 0 0} )`$. Calculate the expected value of $`r`$ as a function of time.
 
-**Answer**
+<a id="16-hydrogen--answer"></a>**Answer**
 
 ```math
 \psi ( t ) = \frac{1}{\sqrt{2}} ( \psi_{1 0 0} e^{- iE_{1} t/ \hbar} - \psi_{2 0 0} e^{- iE_{2} t/ \hbar} ) = e^{- iE_{1} t/ \hbar} \frac{1}{\sqrt{2}} ( \psi_{1 0 0} - \psi_{2 0 0} e^{i ( E_{1} - E_{2} ) t/ \hbar} )
@@ -27757,7 +27757,7 @@ I ( \omega ) \propto \tfrac{\Gamma / 2}{( \omega - \omega_{0} )^{2} + ( \Gamma /
 
 </div>
 
-Hund: 1) max $`s`$ 2)max $`\ell`$ (allowed) 3) min $`j ( \leq \tfrac{1}{2} \ \text{shell} )`$ else max $`j`$
+<a id="hund"></a>Hund: 1) max $`s`$ 2)max $`\ell`$ (allowed) 3) min $`j ( \leq \tfrac{1}{2} \ \text{shell} )`$ else max $`j`$
 
 ```math
 E_{rot} = \tfrac{\ell ( \ell + 1 ) \hbar^{2}}{2 I} \approx \tfrac{1}{2 0 0 0} \text{ eV } \quad E_{vib} = ( n + \tfrac{1}{2} ) \hbar \omega \approx \tfrac{1}{5 0} \text{ eV }

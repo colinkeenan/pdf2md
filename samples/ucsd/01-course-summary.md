@@ -1782,7 +1782,7 @@ The cross section for photon scattering is then given by the
 \frac{d\sigma}{d \Omega} = \left( \frac{e^{2}}{4 \pi mc^{2}} \right)^{2} \left( \frac{\omega^{\prime}}{\omega} \right) \left| \delta_{ni} \hat{\epsilon} \cdot \hat{\epsilon}^{\prime} - \frac{1}{m \hbar} \sum_{j} \left[ \frac{\langle n | \hat{\epsilon}^{\prime} \cdot \vec{p} | j \rangle \langle j | \hat{\epsilon} \cdot \vec{p} | i \rangle}{\omega_{ji} - \omega} + \frac{\langle n | \hat{\epsilon} \cdot \vec{p} | j \rangle \langle j | \hat{\epsilon}^{\prime} \cdot \vec{p} | i \rangle}{\omega_{ji} + \omega^{\prime}} \right] \right|^{2}
 ```
 
-**Kramers-Heisenberg Formula**. The three terms come from the three Feynman diagrams that contribute to the scattering to order $`e^{2}`$.
+<a id="kramers-heisenberg-formula"></a>**Kramers-Heisenberg Formula**. The three terms come from the three Feynman diagrams that contribute to the scattering to order $`e^{2}`$.
 
 This result can be specialized for the case of elastic scattering, with the help of some commutators.
 

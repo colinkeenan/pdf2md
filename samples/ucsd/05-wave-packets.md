@@ -889,7 +889,7 @@ The ground state of Hydrogen has zero (orbital) angular momentum. It is not movi
 
 1. A nucleus has a radius of 4 Fermis. Use the uncertainty principle to estimate the kinetic energy for a neutron localized inside the nucleus. Do the same for an electron.
 
-**Answer**
+<a id="answer"></a>**Answer**
 
 ```math
 \Delta p \Delta x \approx \hbar
@@ -921,7 +921,7 @@ E = pc = \frac{\hbar c}{r} = \frac{1 9 7 . 3 MeVF}{4 F} \approx 5 0 MeV
 
 3. Use the uncertainty principle to estimate the ground state energy of Hydrogen.
 
-**Answer**
+<a id="answer-2"></a>**Answer**
 
 ```math
 \Delta p \Delta x \approx \hbar

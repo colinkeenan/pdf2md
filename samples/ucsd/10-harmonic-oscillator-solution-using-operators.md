@@ -519,7 +519,7 @@ We can compute the expectation value of $`p`$.
 
 Find the expected value of $`p`$.
 
-**Answer**
+<a id="answer"></a>**Answer**
 
 <div align="right"><a href="book.pdf#page=179" target="_blank" title="This page in the PDF"><sup>[p. 179]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -557,7 +557,7 @@ p = \sqrt{\frac{m \hbar \omega}{2}} \frac{A - A^{\dagger}}{i}
 
 3. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product ∆$`p`$∆$`x`$?
 
-**Answer**<br>
+<a id="answer-2"></a>**Answer**<br>
 Its easy to see that $`\bar{x} = 0`$ either from the integral or using operators. I’ll use operators to compute the rest.
 
 ```math

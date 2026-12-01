@@ -479,7 +479,7 @@ This gives the same answer with about the same amount of work.
 
 1. Calculate the commutator $`[ L_{x} ,L_{z} ]`$ where $`L_{x} = yp_{z} - zp_{y}`$ and $`L_{z} = xp_{y} - yp_{x}`$. State the uncertainty principle for $`L_{x}`$ and $`L_{z}`$.
 
-**Answer**
+<a id="answer"></a>**Answer**
 
 ```math
 [ L_{x} ,L_{z} ] = [ yp_{z} - zp_{y} ,xp_{y} - yp_{x} ] = x [ y,p_{y} ] p_{z} + z [ p_{y} ,y ] p_{x}
@@ -495,7 +495,7 @@ This gives the same answer with about the same amount of work.
 
 2. **\*** A particle of mass $`m`$ is in a **1 dimensional potential** $`V ( x )`$. Calculate the rate of change of the expected values of $`x`$ and $`p , ( \tfrac{d \langle x \rangle}{dt} \text{ and } \tfrac{d \langle p \rangle}{dt} )`$. Your answer will obviously depend on the<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=189" target="_blank" title="This page in the PDF"><sup>[p. 189]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p190" href="book.pdf#page=190" target="_blank" title="This page in the PDF"><sup>[p. 190]</sup></a></span> state of the particle and on the potential.
 
-**Answer**
+<a id="answer-2"></a>**Answer**
 
 ```math
 \frac{d \langle A \rangle}{dt} = \frac{1}{i \hbar} \langle [ A,H ] \rangle
@@ -519,7 +519,7 @@ This gives the same answer with about the same amount of work.
 
 3. Compute the commutators $`[ A^{\dagger} ,A^{n} ]`$ and $`[ A,e^{iHt} ]`$ for the 1D harmonic oscillator.
 
-**Answer**
+<a id="answer-3"></a>**Answer**
 
 ```math
 [ A^{\dagger} ,A^{n} ] = n [ A^{\dagger} ,A ] A^{n - 1} = - nA^{n - 1}

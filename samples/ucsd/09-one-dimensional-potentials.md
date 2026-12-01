@@ -1425,7 +1425,7 @@ This whole section is examples.
 
 2. **\*** Find the energy eigenstates (and energy eigenvalues) of a particle of mass $`m`$ bound in the 1D potential $`V ( x ) = - V_{0} \delta ( x )`$. Assume $`V_{0}`$ is a positive real number. (Don’t assume that $`V_{0}`$ has the units of energy.) You need not normalize the state.
 
-**Answer**
+<a id="answer"></a>**Answer**
 
 ```math
 \kappa = \sqrt{\frac{- 2 mE}{\hbar^{2}}}
@@ -1445,7 +1445,7 @@ E = - \frac{\hbar^{2} \kappa^{2}}{2 m} = - \frac{\hbar^{2}}{2 m} \frac{m^{2} V_{
 
 3. **\*** A beam of particles of wave-number $`k`$ (this means $`e^{ikx}`$) is incident upon a one dimensional potential $`V ( x ) = a\delta ( x )`$. Calculate the probability to be transmitted. Graph it as a function of $`k`$.
 
-**Answer**<br>
+<a id="answer-2"></a>**Answer**<br>
 To the left of the origin the solution is $`e^{ikx} + Re^{- ikx}`$. To the right of the origin the solution is $`Te^{ikx}`$. Continuity of $`\psi`$ at the origin implies 1 +$`R = T`$. The discontinuity in the first derivative is
 
 ```math

@@ -677,7 +677,7 @@ b) What is the“Bohr Radius” of the ground state of muonic hydrogen.
 
 15. At $`t = 0`$ a hydrogen atom is in the state $`\psi ( t = 0 ) = \tfrac{1}{\sqrt{2}} ( \psi_{1 0 0} - \psi_{2 0 0} )`$. Calculate the expected value of $`r`$ as a function of time.
 
-**Answer**
+<a id="answer"></a>**Answer**
 
 ```math
 \psi ( t ) = \frac{1}{\sqrt{2}} ( \psi_{1 0 0} e^{- iE_{1} t/ \hbar} - \psi_{2 0 0} e^{- iE_{2} t/ \hbar} ) = e^{- iE_{1} t/ \hbar} \frac{1}{\sqrt{2}} ( \psi_{1 0 0} - \psi_{2 0 0} e^{i ( E_{1} - E_{2} ) t/ \hbar} )
