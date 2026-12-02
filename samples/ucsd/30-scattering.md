@@ -41,13 +41,13 @@ The **incident flux** is the number of particles per unit area per unit time in 
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p420" href="book.pdf#page=420" target="_blank" title="This page in the PDF"><sup>[p. 420]</sup></a>
 
-Clearly there is more information available from scattering than whether a particle scatters or not. For example, **Rutherford discovered that atomic nucleus** by seeing that high energy alpha particles sometimes backscatter from a foil containing atoms. The atomic model of the time did not allow this since the positive charge was spread over a large volume. We measure the probability to scatter into different directions. This will also happen in the case of the BB and the billiard ball. The polar angle of scattering will depend on the “impact parameter” of the incoming BB. We can measure the scattering into some small solid angle $`d`$Ω. The part of the cross section $`\sigma`$ that scatters into that solid angle can be called the **differential cross section** $`\frac{d\sigma}{d \Omega}`$. The integral over solid angle will give us back the total cross section.
+Clearly there is more information available from scattering than whether a particle scatters or not. For example, **Rutherford discovered that atomic nucleus** by seeing that high energy alpha particles sometimes backscatter from a foil containing atoms. The atomic model of the time did not allow this since the positive charge was spread over a large volume. We measure the probability to scatter into different directions. This will also happen in the case of the BB and the billiard ball. The polar angle of scattering will depend on the “impact parameter” of the incoming BB. We can measure the scattering into some small solid angle $`d \Omega`$. The part of the cross section $`\sigma`$ that scatters into that solid angle can be called the **differential cross section** $`\frac{d\sigma}{d \Omega}`$. The integral over solid angle will give us back the total cross section.
 
 ```math
 \int \frac{d\sigma}{d \Omega} d \Omega = \sigma
 ```
 
-The idea of cross sections and incident fluxes translates well to the quantum mechanics we are using. If the **incoming beam is a plane wave**, that is a beam of particles of definite momentum or wave number, we can describe it simply in terms of the number or particles per unit area per second, the incident flux. The **scattered particle is also a plane wave** going in the direction defined by $`d`$Ω. What is left is the interaction between the target particle and the beam particle which causes the transition from the initial plane wave state to the final plane wave state.
+The idea of cross sections and incident fluxes translates well to the quantum mechanics we are using. If the **incoming beam is a plane wave**, that is a beam of particles of definite momentum or wave number, we can describe it simply in terms of the number or particles per unit area per second, the incident flux. The **scattered particle is also a plane wave** going in the direction defined by $`d \Omega`$. What is left is the interaction between the target particle and the beam particle which causes the transition from the initial plane wave state to the final plane wave state.
 
 We have already studied one approximation method for scattering called a partial wave analysis (See section 15.6) . It is good for scattering potentials of limited range and for low energy scattering. It divides the incoming plane wave in to partial waves with definite angular momentum. The high angular momentum components of the wave will not scatter (much) because they are at large distance from the scattering potential where that potential is very small. We may then deal with just the first few terms (or even just the $`\ell = 0`$ term) in the expansion. We showed that the incoming partial wave and the outgoing wave can differ only by a phase shift for elastic scattering. If we calculate this phase shift $`\delta_{\ell}`$, we can then determine the differential scattering cross section.
 
@@ -101,7 +101,7 @@ which will have zeros if
 k^{\prime} \cot ( k^{\prime} a ) = k \cot ( ka ) .
 ```
 
-We can compute the total scattering cross section using the relation $`\int d`$Ω$`P_{\ell} ( \cos \theta ) P_{\ell}^{\prime} ( \cos \theta ) =`$
+We can compute the total scattering cross section using the relation $`\int d \Omega P_{\ell} ( \cos \theta ) P_{\ell}^{\prime} ( \cos \theta ) =`$
 
 ```math
 \begin{aligned} & \quad \tfrac{4 \pi}{2 \ell + 1} \delta_{\ell \ell^{\prime}} . \\ \sigma_{tot} &= \int d \Omega | f ( \theta ,\phi ) |^{2} \end{aligned}
@@ -171,7 +171,7 @@ The elastic scattering matrix element is
 \langle \psi_{f} | V ( \vec{r} ) | \psi_{i} \rangle = \frac{1}{V} \int d^{3} \vec{r} e^{- i \vec{k}_{f} \cdot \vec{x}} V ( \vec{r} ) e^{i \vec{k}_{i} \cdot \vec{x}} = \frac{1}{V} \int d^{3} \vec{r} e^{- i \vec{\Delta} \cdot \vec{x}} V ( \vec{r} ) = \frac{1}{V} \tilde{V} ( \vec{\Delta} )
 ```
 
-where ∆ =$`\vec{\jmath} \quad \vec{k}_{f} - \vec{k}_{i}`$. We notice that this is just proportional to the Fourier Transform of the potential.
+where $`\vec{\Delta} = \vec{k}_{f} - \vec{k}_{i}`$. We notice that this is just proportional to the Fourier Transform of the potential.
 
 Assuming for now non-relativistic final state particles we calculate
 
@@ -219,7 +219,7 @@ We need to calculate its Fourier Transform.
 \tilde{V} ( \vec{\Delta} ) = Z_{1} Z_{2} e^{2} \int d^{3} re^{- i \vec{\Delta} \cdot \vec{r}} \frac{e^{- r/a}}{r}
 ```
 
-Since the potential has spherical symmetry, we can choose ∆ to be in the $`z`$ direction and proceed with the integral.
+Since the potential has spherical symmetry, we can choose $`\Delta`$ to be in the $`z`$ direction and proceed with the integral.
 
 ```math
 \tilde{V} ( \vec{\Delta} ) = Z_{1} Z_{2} e^{2} 2 \pi \int_{0}^{\infty} r^{2} dr \int_{- 1}^{1} d ( \cos \theta ) e^{- i \Delta r \cos \theta} \frac{e^{- r/a}}{r}
@@ -261,7 +261,7 @@ Since the potential has spherical symmetry, we can choose ∆ to be in the $`z`$
 = \frac{4 \pi Z_{1} Z_{2} e^{2}}{\tfrac{1}{a^{2}} + \Delta^{2}}
 ```
 
-Since ∆ =$`\vec{\jmath} \quad \vec{k}_{f} - \vec{k}_{i}`$, we have ∆2 $`= k_{f}^{2} + k_{i}^{2} - 2 k_{f} k_{i} \cos \theta`$. For elastic scattering, ∆2 = 2$`k^{2} ( 1 - \cos \theta )`$. The differential cross section is
+Since $`\vec{\Delta} = \vec{k}_{f} - \vec{k}_{i}`$, we have $`\Delta^{2} = k_{f}^{2} + k_{i}^{2} - 2 k_{f} k_{i} \cos \theta`$. For elastic scattering, $`\Delta^{2} = 2 k^{2} ( 1 - \cos \theta )`$. The differential cross section is
 
 ```math
 \frac{d\sigma}{d \Omega} = \frac{\mu^{2}}{4 \pi^{2} \hbar^{4}} \left| \tilde{V} ( \vec{\Delta} ) \right|^{2}

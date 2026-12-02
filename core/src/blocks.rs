@@ -412,12 +412,66 @@ pub(crate) fn is_text_math(doc: &Doc) -> bool {
 /// One line of prose -> inlines. Runs of math-font spans (with the
 /// operators and digits between them) become `$...$`; a small raised number
 /// glued to a word is a footnote-marker candidate.
+/// The capital Greek letters, as the fonts give them (Δ and Ω also under
+/// the codes of the increment and the ohm).
+const GREEK_CAPITALS: &str = "ΓΔΘΛΞΠΣΥΦΨΩ\u{2206}\u{2126}";
+
+/// TeX sets the capital Greek letters of a formula from the text font, so
+/// they come in one piece with the words or signs around them: "state
+/// where Σ is a sum", "interval ∆" before a t of the math font, "Φ = 4".
+/// Each is cut out as a piece of its own, to be a symbol (in an English
+/// book a word of capital Greek letters is nothing else). Not where it
+/// stands against other letters, as in a name ("ΛCDM").
+fn greek_apart(doc: &Doc, spans: &[crate::layout::Span]) -> Vec<crate::layout::Span> {
+    let mut out = Vec::with_capacity(spans.len());
+    for s in spans {
+        let chars: Vec<char> = s.text.chars().collect();
+        let greek = |c: &char| GREEK_CAPITALS.contains(*c);
+        if doc.is_math(s) || s.tex.is_some() || s.script != Script::Normal || !chars.iter().any(greek) || chars.iter().all(greek) {
+            out.push(s.clone());
+            continue;
+        }
+        let mut cuts = vec![0];
+        let mut k = 0;
+        while k < chars.len() {
+            if !greek(&chars[k]) {
+                k += 1;
+                continue;
+            }
+            let end = k + chars[k..].iter().take_while(|c| greek(c)).count();
+            if (k == 0 || !chars[k - 1].is_alphabetic()) && (end == chars.len() || !chars[end].is_alphabetic()) {
+                cuts.extend([k, end]);
+            }
+            k = end;
+        }
+        cuts.push(chars.len());
+        cuts.dedup();
+        if cuts.len() == 2 {
+            out.push(s.clone());
+            continue;
+        }
+        // (where a cut is on the page: by the usual widths of the characters)
+        let widths: Vec<f32> = chars.iter().map(|c| crate::layout::char_width(*c)).collect();
+        let total = widths.iter().sum::<f32>().max(0.01);
+        let at = |k: usize| s.left + s.width * widths[..k].iter().sum::<f32>() / total;
+        for w in cuts.windows(2) {
+            let mut piece = s.clone();
+            piece.text = chars[w[0]..w[1]].iter().collect();
+            piece.left = at(w[0]);
+            piece.width = at(w[1]) - piece.left;
+            out.push(piece);
+        }
+    }
+    out
+}
+
 pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
     // A text span like ") (by definition)" starts with the closing bracket
     // of the formula before it, and "the (" ends with an opening one: split
     // those brackets off so they can join the formula.
     let mut pieces: Vec<crate::layout::Span> = Vec::with_capacity(l.spans.len());
-    for s in &l.spans {
+    let apart = if is_text_math(doc) { l.spans.clone() } else { greek_apart(doc, &l.spans) };
+    for s in &apart {
         let t = &s.text;
         let n = t.chars().count().max(1) as f32;
         let math = doc.is_math(s);
@@ -483,7 +537,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         // (… or an arrow drawn over it, a piece of the math font at the
         // letter's place: the kinematic momentum "Here Π" with its arrow)
         let accented = matches!(next.text.trim(), "~" | "\u{20d7}") && doc.is_math(next) && next.left < s.right() - 1.0;
-        let symbol = !greek.is_empty() && greek.chars().all(|c| "ΓΔΘΛΞΠΣΥΦΨΩ".contains(c)) && (next.script != Script::Normal || accented);
+        let symbol = !greek.is_empty() && greek.chars().all(|c| GREEK_CAPITALS.contains(c)) && (next.script != Script::Normal || accented);
         if cut > 0 && (FUNCTION_NAMES.contains(&word) || symbol) && before_math && !doc.is_math(s) && s.script == Script::Normal && !s.bold && !s.italic {
             let n = s.text.chars().count().max(1) as f32;
             // (an arrowed letter by the usual widths of the piece's
@@ -527,6 +581,10 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         let t = spans[i].text.trim();
         spans[i].link.is_some() && t.starts_with(|c: char| c.is_ascii_digit()) && t.chars().all(|c| c.is_ascii_digit() || c == '.')
     };
+    // (figures and signs with blanks between them, in one piece of the
+    // text font: "(4) =" between ζ and π⁴/90, "= 4" behind a Φ. A relation
+    // or a plus or minus among them tells them from a list of numbers.)
+    let signed = |t: &str| t.contains(['=', '+', '−', '<', '>', '≈', '≡', '×']) && t.chars().any(|c| c.is_ascii_digit() || "=<>≈≡".contains(c)) && t.chars().all(|c| c.is_ascii_digit() || c == ' ' || "=+−()[]/<>|,.·×≈≡!′".contains(c)) && !t.ends_with(['.', ',']) && !t.contains(". .") && !t.contains("..");
     let mut kinds: Vec<K> = (0..n)
         .map(|i| {
             let s = &spans[i];
@@ -605,7 +663,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
                 && spans.get(i + 1).is_some_and(|nx| doc.family(nx).starts_with("CMEX") && matches!(nx.text.trim(), "(" | "[") && nx.left - s.right() < st.body);
             if math || s.script != Script::Normal || accent_over_math || bold_letter {
                 K::Math
-            } else if !reference(i) && !t.is_empty() && (t.chars().all(|c| c.is_ascii_digit() || "=+−-–()[]/<>|,.;:·×*!′".contains(c)) || before_bracket) {
+            } else if !reference(i) && !t.is_empty() && (t.chars().all(|c| c.is_ascii_digit() || "=+−-–()[]/<>|,.;:·×*!′".contains(c)) || before_bracket || signed(t)) {
                 K::Op
             } else {
                 K::Text
@@ -619,7 +677,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         // (or with the bracket that opens before it, "(Φ" and its indices)
         let greek = text.trim_start_matches(['(', '[']);
         let scripted = spans.get(i + 1).is_some_and(|nx| nx.script != Script::Normal);
-        if kinds[i] == K::Text && !greek.is_empty() && greek.chars().all(|c| "ΓΔΘΛΞΠΣΥΦΨΩ".contains(c)) && (greek == text || scripted) {
+        if kinds[i] == K::Text && !greek.is_empty() && greek.chars().all(|c| GREEK_CAPITALS.contains(c)) && (greek == text || scripted) {
             kinds[i] = K::Math;
         }
     }
@@ -679,10 +737,11 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             break;
         }
     }
-    // Trailing punctuation stays outside the formula.
+    // Trailing punctuation stays outside the formula; so does the comma
+    // before it, a piece of its own behind a word in bold.
     for i in 0..n {
         let t = spans[i].text.trim();
-        let ends_run = i + 1 == n || kinds[i + 1] != K::Math;
+        let ends_run = i + 1 == n || kinds[i + 1] != K::Math || ((i == 0 || kinds[i - 1] != K::Math) && matches!(t, "," | ";" | ":"));
         if kinds[i] == K::Math
             && ends_run
             && !doc.is_math(&spans[i])
@@ -1251,8 +1310,12 @@ fn grid_tables(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
             // (a few words among many symbols, "if" and "otherwise" and the
             // names of units, are of the equation; a framed sentence stays text)
             let words = within.iter().filter(|s| !doc.is_math(s)).flat_map(|s| s.text.split_whitespace()).filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3 && !crate::mathtex::is_function_word(w)).count();
-            let symbols = within.iter().filter(|s| doc.is_math(s)).count();
-            if symbols > 0 && (words == 0 || symbols >= 3 * words) {
+            // (the figures and signs between the letters count with them:
+            // "= … (3) … 2" of a formula whose two cases are named in words)
+            let lettered = |s: &&&crate::layout::Span| doc.is_math(s);
+            let symbols = within.iter().filter(lettered).count();
+            let signs = within.iter().filter(|s| !doc.is_math(s) && !s.text.trim().is_empty() && !s.text.chars().any(char::is_alphabetic)).count();
+            if symbols > 0 && (words == 0 || symbols + signs >= 3 * words) {
                 let spans: Vec<MSpan> = within.iter().map(|s| MSpan::new(doc, s)).collect();
                 let bars: Vec<Rule> = page.rules.iter().filter(|r| r.left >= left + 2.0 && r.right <= right - 2.0 && r.top >= top + 2.0 && r.bottom <= bottom - 2.0).copied().collect();
                 let eqs = mathtex::display(spans, &bars, st.right, st.body);
@@ -1368,7 +1431,16 @@ fn panel_tables(
         let area = Figure { left: panel.left, right: panel.right, top: panel.top, bottom: panel.bottom };
         // the rules on the panel, from the top down
         let on_panel = |r: &&Rule| r.top >= panel.top - 2.0 && r.top <= panel.bottom + 2.0 && r.left >= panel.left - 2.0 && r.right <= panel.right + 2.0;
-        let rules: Vec<&Rule> = page.rules.iter().filter(on_panel).collect();
+        let mut rules: Vec<&Rule> = page.rules.iter().filter(on_panel).collect();
+        // (the rules under a head stand side by side across the panel, one
+        // to a column. The bars of fractions in a shaded box of text, an
+        // example set apart, do not: such a box is no table)
+        if let Some(head) = rules.iter().map(|r| r.top).reduce(f32::min) {
+            let across: f32 = rules.iter().filter(|r| r.top - head < 3.0).map(|r| r.right - r.left).sum();
+            if across < 0.8 * (panel.right - panel.left) {
+                rules.clear();
+            }
+        }
         // where the columns begin and end: where the rules do
         let mut edges: Vec<f32> = rules.iter().flat_map(|r| [r.left, r.right]).collect();
         edges.sort_by(f32::total_cmp);
@@ -1417,6 +1489,9 @@ fn panel_tables(
             );
             for l in lines.iter().filter(|l| l.top >= panel.top - 3.0 && l.top < panel.bottom) {
                 eprintln!("   line top {:.0} left {:.0} right {:.0} inside {}", l.top, l.left, l.right, inside(l));
+            }
+            for r in &rules {
+                eprintln!("   rule top {:.0} left {:.0} right {:.0}", r.top, r.left, r.right);
             }
         }
         if lines[end..].iter().any(inside) || end - first < 2 {

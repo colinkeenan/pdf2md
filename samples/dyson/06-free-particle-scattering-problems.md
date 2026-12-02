@@ -19,7 +19,7 @@ The matrix element $`M`$ is
 M = ( \Phi_{B}^{*} U \Phi_{A} ) \qquad \text{(419)}
 ```
 
-Here $`U \Phi_{A}`$ is the state which is obtained at $`t`$ = +$`\infty`$ by solving the <a id="ix-265">equation</a> of motion (417) with the initial condition Φ = $`\Phi_{A}`$ at $`t = -\infty . U`$ can easily be written down as a perturbation expansion in the operators $`H^{e}`$ and $`H_{R}`$,
+Here $`U \Phi_{A}`$ is the state which is obtained at $`t = + \infty`$ by solving the <a id="ix-265">equation</a> of motion (417) with the initial condition $`\Phi = \Phi_{A}`$ at $`t = -\infty . U`$ can easily be written down as a perturbation expansion in the operators $`H^{e}`$ and $`H_{R}`$,
 
 <a id="eq-420"></a>
 
@@ -143,7 +143,7 @@ The momentum representation of $`D_{F}`$ is
 D_{F} ( x ) = \frac{- 2 i}{( 2 \pi )^{4}} \int_{F} e^{ik \cdot x} \frac{d^{4} k}{k^{2}} \qquad \text{(430)}
 ```
 
-The contour of integration here is along the real axis, below the pole at $`k_{0} = -| \boldsymbol{k} |`$ and above the pole at $`k_{0}`$ = +$`| \boldsymbol{k} |`$, in the $`k_{0}`$ plane:
+The contour of integration here is along the real axis, below the pole at $`k_{0} = -| \boldsymbol{k} |`$ and above the pole at $`k_{0} = + | \boldsymbol{k} |`$, in the $`k_{0}`$ plane:
 
 ![Figure 6 (p. 83)](images/fig-p089-1.png)
 
@@ -415,7 +415,7 @@ The total transition probability is thus
 w = c | K |^{2} \frac{1}{( 2 \pi )^{2}} \left( \frac{mc^{2}}{E^{\prime}} \frac{\hbar c}{2 k_{0}^{\prime}} \right) \frac{dk_{1}^{\prime} dk_{2}^{\prime} dk_{3}^{\prime}}{d ( p_{0}^{\prime} + k_{0}^{\prime} )} \qquad \text{(458)}
 ```
 
-We write this as a probability for scattering the _photon_ with frequency $`k_{0}^{\prime}`$ into a unit solid angle $`d`$Ω. Then using momentum conservation, we have
+We write this as a probability for scattering the _photon_ with frequency $`k_{0}^{\prime}`$ into a unit solid angle $`d \Omega`$. Then using momentum conservation, we have
 
 <a id="eq-459"></a>
 
@@ -431,7 +431,7 @@ Hence finally
 w = c | K |^{2} \frac{1}{( 2 \pi )^{2}} \frac{\hbar c}{2 k_{0}} k_{0}^{\prime 2} d \Omega \qquad \text{(460)}
 ```
 
-The differential cross-section for scattering the photon of frequency $`k_{0}`$ into solid angle $`d`$Ω is then
+The differential cross-section for scattering the photon of frequency $`k_{0}`$ into solid angle $`d \Omega`$ is then
 
 ```math
 \sigma = \frac{wV_{1} V_{2}}{c}
@@ -747,7 +747,7 @@ As in (453) we have
 K = \frac{e^{2}}{2 \hbar^{2} c^{2} \mu^{2}} \overline{u}^{\prime} ( {e\!\!\!/} {k\!\!\!/}^{\prime} {e\!\!\!/}^{\prime} + {e\!\!\!/}^{\prime} {k\!\!\!/} {e\!\!\!/} ) u \qquad \text{(473)}
 ```
 
-The decay probability per unit volume per unit time into a solid angle $`d`$Ω for _one_ of the photons is
+The decay probability per unit volume per unit time into a solid angle $`d \Omega`$ for _one_ of the photons is
 
 ```math
 w = c | K |^{2} \frac{1}{( 2 \pi )^{2}} \left( \frac{\hbar c}{2 \mu} \right)^{2} \frac{dk_{1} dk_{2} dk_{3}}{d ( k_{0} + k_{0}^{\prime} )}

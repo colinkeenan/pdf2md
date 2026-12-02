@@ -31,7 +31,7 @@ Non-radiative scattering occurs only between states for which
 q_{0} = 0 , \quad | \boldsymbol{p} | = | \boldsymbol{p}^{\prime} | \qquad \text{(627)}
 ```
 
-The cross-section for scattering between the states (542), per element of solid angle $`d`$Ω in the direction of $`p^{\prime}`$, is without radiative corrections
+The cross-section for scattering between the states (542), per element of solid angle $`d \Omega`$ in the direction of $`p^{\prime}`$, is without radiative corrections
 
 <a id="eq-628"></a>
 
@@ -103,7 +103,7 @@ The second-order radiative correction to $`M_{0}`$ is given by (617), which in t
 M_{2} + M_{2}^{\prime} = - \frac{\alpha}{3 \pi} \left\{ \log \frac{\mu}{2 r} + \tfrac{1 1}{2 4} - \tfrac{1}{5} \right\} \frac{q^{2}}{\mu^{2}} M_{0} - \frac{\alpha}{2} \frac{e}{\hbar c\mu} ( u^{\prime *} {q\!\!\!/} u ) V ( \boldsymbol{q} ) \delta ( q_{0} ) \qquad \text{(632)}
 ```
 
-This gives a second order correction to the cross-section $`\sigma_{0}`$ according to (621). The total non-radiative cross-section, for <a id="ix-242">scattering</a> without the emission of a photon of energy greater than ∆$`E`$, becomes
+This gives a second order correction to the cross-section $`\sigma_{0}`$ according to (621). The total non-radiative cross-section, for <a id="ix-242">scattering</a> without the emission of a photon of energy greater than $`\Delta E`$, becomes
 
 <a id="eq-633"></a>
 
@@ -155,7 +155,7 @@ To remove the dependence of (637) on $`r`$ we must consider the cross-section fo
 
 and therefore for all possible photons the momentum $`\hbar | \boldsymbol{k}^{\prime} |`$ will be very small compared with the electron momentum $`\hbar | \boldsymbol{p} |`$.<sup><a id="fnref-83" href="#fn-83">83</a></sup> Thus the recoil of the electron, arising from the momentum carried off by the photon,<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=125" target="_blank" title="This page in the PDF"><sup>[p. 119]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p120" href="book.pdf#page=126" target="_blank" title="This page in the PDF"><sup>[p. 120]</sup></a> <sup>SCATTERING BY A STATIC POTENTIAL</sup></span> can always be neglected. The matrix element and probability for radiative scattering will be given by (618) and (620), even when the photon takes away a large fraction of the kinetic energy of the electron.
 
-We imagine a scattering experiment in which only the direction of the emerging electron is measured and not its energy. Then the radiative <a id="ix-53">cross-section</a> $`\overline{\sigma}_{R}`$ will measure the total probability of scattering the electron into a <a id="ix-15">solid</a> angle $`d`$Ω with emission of a photon having any frequency between the lower limit $`r`$ and the upper limit $`k_{\max}`$ given by (638). The observed cross-section will be
+We imagine a scattering experiment in which only the direction of the emerging electron is measured and not its energy. Then the radiative <a id="ix-53">cross-section</a> $`\overline{\sigma}_{R}`$ will measure the total probability of scattering the electron into a <a id="ix-15">solid</a> angle $`d \Omega`$ with emission of a photon having any frequency between the lower limit $`r`$ and the upper limit $`k_{\max}`$ given by (638). The observed cross-section will be
 
 <a id="eq-639"></a>
 
@@ -163,7 +163,7 @@ We imagine a scattering experiment in which only the direction of the emerging e
 \sigma_{T} = \overline{\sigma}_{N} + \overline{\sigma}_{R} \qquad \text{(639)}
 ```
 
-with the same low-frequency cut-off $`r`$ in both $`\overline{\sigma}_{N}`$ and $`\overline{\sigma}_{R}`$. Thus $`\sigma_{T}`$ gives the cross-section for scattering into a given solid angle $`d`$Ω with or without photon emission. Being directly observed, $`\sigma_{T}`$ must be divergence-free and independent of $`r`$.
+with the same low-frequency cut-off $`r`$ in both $`\overline{\sigma}_{N}`$ and $`\overline{\sigma}_{R}`$. Thus $`\sigma_{T}`$ gives the cross-section for scattering into a given solid angle $`d \Omega`$ with or without photon emission. Being directly observed, $`\sigma_{T}`$ must be divergence-free and independent of $`r`$.
 
 In the radiative scattering process we may take the final momentum of the electron to be $`\lambda \hbar p^{\prime}`$ where $`0 <\lambda < 1`$ and $`p^{\prime}`$ satisfies (627). Instead of (627) the conservation of energy now gives by (638)
 
@@ -189,7 +189,7 @@ This corresponds to a differential cross-section
 \sigma_{R} ( k^{\prime} ) = \frac{2 \alpha}{3 \pi} \frac{dk^{\prime}}{k^{\prime}} \frac{| \boldsymbol{p} - \lambda \boldsymbol{p}^{\prime} |^{2}}{\mu^{2}} \lambda \left( \frac{eE}{2 \pi \hbar^{2} c^{2}} \right)^{2} | V ( p - \lambda p^{\prime} ) |^{2} d \Omega \qquad \text{(642)}
 ```
 
-for scattering into the solid angle $`d`$Ω, neglecting now the term in $`\beta`$ which appeared in (631) since (642) is itself of order $`\alpha \beta^{2}`$ and higher terms are neglected. The factor $`\lambda`$ comes in from $`\frac{p_{\text{ final }}}{p^{\prime}}`$ . According to (640)
+for scattering into the solid angle $`d \Omega`$, neglecting now the term in $`\beta`$ which appeared in (631) since (642) is itself of order $`\alpha \beta^{2}`$ and higher terms are neglected. The factor $`\lambda`$ comes in from $`\frac{p_{\text{ final }}}{p^{\prime}}`$ . According to (640)
 
 <a id="eq-643"></a>
 
@@ -223,7 +223,7 @@ Now we can combine (637) and (644) to give by (639) and (629)
 \begin{aligned} \sigma_{T} &= \left( 1 - \frac{2 \alpha}{3 \pi} \left( \log \frac{mc^{2}}{2 T} + \tfrac{5}{6} - \tfrac{1}{5} \right) 4 \beta^{2} \sin^{2} \frac{\theta}{2} \right) \overline{\sigma}_{0} \\ & \quad + \frac{2 \alpha}{3 \pi} \left( \frac{e}{2 \pi \hbar c} \right)^{2} d \Omega \times \int_{0}^{1} \frac{2 \lambda d\lambda}{1 - \lambda^{2}} \left\{ \lambda | \boldsymbol{p} - \lambda \boldsymbol{p}^{\prime} |^{2} | V ( p - \lambda p^{\prime} ) |^{2} -| \boldsymbol{p} - \boldsymbol{p}^{\prime} |^{2} | V ( p - p^{\prime} ) |^{2} \right\} \end{aligned} \qquad \text{(646)}
 ```
 
-Here we used the following trick: the integral over $`\lambda`$ blows up at $`\lambda = 1`$. Therefore we subtract from the numerator its value at $`\lambda = 1`$, which makes the integral behave decently and permits us to change the upper limit from $`\lambda_{m}`$ to 1, for small ∆$`E`$’s. We also have to add then the integrand with the numerator having $`\lambda = 1`$; this gives then a logarithmic term which combines with (637) to give the first part of (646).
+Here we used the following trick: the integral over $`\lambda`$ blows up at $`\lambda = 1`$. Therefore we subtract from the numerator its value at $`\lambda = 1`$, which makes the integral behave decently and permits us to change the upper limit from $`\lambda_{m}`$ to 1, for small $`\Delta E`$’s. We also have to add then the integrand with the numerator having $`\lambda = 1`$; this gives then a logarithmic term which combines with (637) to give the first part of (646).
 
 <div align="right"><a href="book.pdf#page=126" target="_blank" title="This page in the PDF"><sup>[p. 120]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -251,7 +251,7 @@ which is much smaller if $`v`$ is not relativistic. Thus the correction _cannot 
 
 The exact formulae in both non-relativistic and relativistic cases have been published by J. Schwinger, _Phys. Rev._ **76** (1949) 790.
 
-An experimental test in the relativistic range is just on the limits of the possible. See Lyman, Hanson and Scott, _Phys. Rev._ **84** (1951) 626. Scattering of 15 MeV electrons by nuclei were measured with very good energy-resolution, ∆$`E/E`$ being 1 - 3 %. In this case it was _only_ the <a id="ix-51">non-radiative</a> <a id="ix-55">cross-section</a> $`\overline{\sigma}_{N}`$ that was observed, and so the radiative correction given by the relativistic form of (637) becomes quite large. In fact the radiative correction in $`\overline{\sigma}_{N}`$ in the relativistic range becomes of the order
+An experimental test in the relativistic range is just on the limits of the possible. See Lyman, Hanson and Scott, _Phys. Rev._ **84** (1951) 626. Scattering of 15 MeV electrons by nuclei were measured with very good energy-resolution, $`\Delta E/E`$ being 1 - 3 %. In this case it was _only_ the <a id="ix-51">non-radiative</a> <a id="ix-55">cross-section</a> $`\overline{\sigma}_{N}`$ that was observed, and so the radiative correction given by the relativistic form of (637) becomes quite large. In fact the radiative correction in $`\overline{\sigma}_{N}`$ in the relativistic range becomes of the order
 
 <a id="eq-649"></a>
 
@@ -259,9 +259,9 @@ An experimental test in the relativistic range is just on the limits of the poss
 \alpha \left\{ \log \frac{\Delta E}{E} \right\} \left\{ \log \frac{E}{mc^{2}} \right\} \qquad \text{(649)}
 ```
 
-according to Schwinger, _Phys. Rev._ **76**, 813, Eq. (2.105) (with misprint $`K`$ for $`k`$, in my notation $`\mu`$.) In the conditions of the experiment of Lyman-Hanson-Scott (649) becomes of the order 5% and was clearly observed, the experimental errors being $`\sim 2`$%. However, (649) arises mainly from the low-energy virtual photons, with energies going down to ∆$`E`$. What is observed is just the decrease in the non-radiative cross-section due to the competition of radiative scattering with energy-loss in the range [∆$`E,E`$]. Thus the measurement of (649) by LHS is actually only a very inaccurate measurement of the cross-section for bremsstrahlung, which could be observed much more accurately by observing the photons which are really emitted.
+according to Schwinger, _Phys. Rev._ **76**, 813, Eq. (2.105) (with misprint $`K`$ for $`k`$, in my notation $`\mu`$.) In the conditions of the experiment of Lyman-Hanson-Scott (649) becomes of the order 5% and was clearly observed, the experimental errors being $`\sim 2`$%. However, (649) arises mainly from the low-energy virtual photons, with energies going down to $`\Delta E`$. What is observed is just the decrease in the non-radiative cross-section due to the competition of radiative scattering with energy-loss in the range $`[ \Delta E,E ]`$. Thus the measurement of (649) by LHS is actually only a very inaccurate measurement of the cross-section for bremsstrahlung, which could be observed much more accurately by observing the photons which are really emitted.
 
-The theoretically interesting part of the radiative corrections is the part which is not just the effect of real bremsstrahlung. This part is given by the terms in $`\overline{\sigma}_{N}`$ which are of order 1 compared with the log(∆$`E/E`$) appearing in (649). For example, we would have to observe with sufficient accuracy to see the terms $`( \tfrac{5}{6} - \tfrac{1}{5} )`$ in (637) if we wished to verify the theoretical radiative corrections at low velocities. In the relativistic range the “genuine” radiative corrections are of order
+The theoretically interesting part of the radiative corrections is the part which is not just the effect of real bremsstrahlung. This part is given by the terms in $`\overline{\sigma}_{N}`$ which are of order 1 compared with the $`\log ( \Delta E/E )`$ appearing in (649). For example, we would have to observe with sufficient accuracy to see the terms $`( \tfrac{5}{6} - \tfrac{1}{5} )`$ in (637) if we wished to verify the theoretical radiative corrections at low velocities. In the relativistic range the “genuine” radiative corrections are of order
 
 <a id="eq-650"></a>
 
@@ -351,7 +351,7 @@ the integral being over all space-time. Using (542) for the initial and final el
 U_{M} = i \frac{\delta M}{2 \hbar c} \sum_{\mu ,\nu} ( \overline{u}^{\prime} \sigma_{\mu \nu} u ) ( q_{\mu} e_{\nu} - q_{\nu} e_{\mu} ) = i \frac{\delta M}{2 \hbar c} \left[ \overline{u}^{\prime} ( {q\!\!\!/} {e\!\!\!/} - {e\!\!\!/} {q\!\!\!/} ) u \right] \qquad \text{(658)}
 ```
 
-where we used $`\gamma_{k} \gamma_{\ell} = i\sigma_{m} ,k,\ell ,m`$ = (1$`, 2 , 3`$) cyclically permuted. Since we have also assumed (588) we may write simply
+where we used $`\gamma_{k} \gamma_{\ell} = i\sigma_{m} ,k,\ell ,m = ( 1 , 2 , 3 )`$ cyclically permuted. Since we have also assumed (588) we may write simply
 
 <a id="eq-659"></a>
 
@@ -413,7 +413,7 @@ with $`H^{I}`$ given by (532) including the mass-renormalization term $`H_{S}`$.
 \Psi ( t ) = \Omega_{1} \Phi ( t ) \qquad \text{(662)}
 ```
 
-where Ω$`{}_{1} ( t )`$ is defined as in (492), only with $`e \overline{\psi} {A\!\!\!/} \psi`$ replaced by $`[ e \overline{\psi} {A\!\!\!/} \psi + i\delta mc^{2} \overline{\psi} \psi ]`$, and the function $`g_{A} ( t )`$ is as before supposed to tend to the limiting form $`g_{A} ( t ) \to 1`$ at the end of the calculation. The operator Ω$`{}_{1} ( t )`$ satisfies
+where $`\Omega_{1} ( t )`$ is defined as in (492), only with $`e \overline{\psi} {A\!\!\!/} \psi`$ replaced by $`[ e \overline{\psi} {A\!\!\!/} \psi + i\delta mc^{2} \overline{\psi} \psi ]`$, and the function $`g_{A} ( t )`$ is as before supposed to tend to the limiting form $`g_{A} ( t ) \to 1`$ at the end of the calculation. The operator $`\Omega_{1} ( t )`$ satisfies
 
 <a id="eq-663"></a>
 
@@ -447,7 +447,7 @@ Let us write
 H_{F} ( t ) = \Omega_{2} ( t ) H^{e} ( t ) \Omega_{1} ( t ) \qquad \text{(666)}
 ```
 
-with Ω$`2`$ given by (490). Then
+with $`\Omega_{2}`$ given by (490). Then
 
 <a id="eq-667"></a>
 
@@ -463,7 +463,7 @@ where $`S`$, given by (495), is the scattering matrix defined in the absence of 
 H_{T} ( t ) = H_{F} ( t ) \qquad \text{(668)}
 ```
 
-Now $`H_{F} ( t )`$ is just the term involving $`H^{e} ( t )`$ in the series expansion (421). In fact we have, by direct multiplication of the series for Ω$`1`$ and Ω$`2`$,
+Now $`H_{F} ( t )`$ is just the term involving $`H^{e} ( t )`$ in the series expansion (421). In fact we have, by direct multiplication of the series for $`\Omega_{1}`$ and $`\Omega_{2}`$,
 
 <a id="eq-669"></a>
 
@@ -629,13 +629,13 @@ H_{T 1} = \frac{e}{\hbar \mu} \int \psi^{*} ( Z \cdot \partial V ) \psi d^{3} \b
 
 This completes the evaluation of $`H_{T}`$.
 
-### <a id="s-discussion-of-the-nature-of-the-representation"></a>Discussion and the Nature of the $`\Phi`$-Representation
+### <a id="s-discussion-of-the-nature-of-the-phi-representation"></a>Discussion and the Nature of the $`\Phi`$-Representation
 
-To understand the effect of the <a id="ix-149">transformation</a> (662), we observe that if Ψ$`( t )`$ is the state of one real electron in the absence of an external field, then Φ$`( t )`$ will be independent of $`t`$ and will represent one “bare” electron with the same momentum as the real electron. In an actual hydrogen atom, we may consider the state $`\Psi ( t )`$ to a very good approximation as a superposition of states of a single real free electron; then Φ$`( t )`$ is a superposition of states of a single bare electron with the same distribution of momenta. Thus by the transformation from Ψ to Φ we have eliminated the radiation field surrounding the electron, all remaining effects of this radiation field being contained in the operator $`H_{T}`$.
+To understand the effect of the <a id="ix-149">transformation</a> (662), we observe that if $`\Psi ( t )`$ is the state of one real electron in the absence of an external field, then $`\Phi ( t )`$ will be independent of $`t`$ and will represent one “bare” electron with the same momentum as the real electron. In an actual hydrogen atom, we may consider the state $`\Psi ( t )`$ to a very good approximation as a superposition of states of a single real free electron; then $`\Phi ( t )`$ is a superposition of states of a single bare electron with the same distribution of momenta. Thus by the transformation from $`\Psi`$ to $`\Phi`$ we have eliminated the radiation field surrounding the electron, all remaining effects of this radiation field being contained in the operator $`H_{T}`$.
 
-It is essential at this point to make sure that in the Φ representation the field-operators are still free-particle operators, with the correct equations of motion for operators in the FIR. Thus the transformation<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=132" target="_blank" title="This page in the PDF"><sup>[p. 126]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p127" href="book.pdf#page=133" target="_blank" title="This page in the PDF"><sup>[p. 127]</sup></a> <sup>SCATTERING BY A STATIC POTENTIAL</sup></span> (662) is only a transformation from one set of variables to another within the FIR, and does not take us out of the FIR. This point was never explained properly by Schwinger in his papers, although he no doubt understood it himself.
+It is essential at this point to make sure that in the $`\Phi`$ representation the field-operators are still free-particle operators, with the correct equations of motion for operators in the FIR. Thus the transformation<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=132" target="_blank" title="This page in the PDF"><sup>[p. 126]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p127" href="book.pdf#page=133" target="_blank" title="This page in the PDF"><sup>[p. 127]</sup></a> <sup>SCATTERING BY A STATIC POTENTIAL</sup></span> (662) is only a transformation from one set of variables to another within the FIR, and does not take us out of the FIR. This point was never explained properly by Schwinger in his papers, although he no doubt understood it himself.
 
-Let then $`Q ( x )`$ be a field-operator of the Ψ representation. Being a FIR operator, $`Q ( x )`$ satisfies
+Let then $`Q ( x )`$ be a field-operator of the $`\Psi`$ representation. Being a FIR operator, $`Q ( x )`$ satisfies
 
 <a id="eq-685"></a>
 
@@ -643,7 +643,7 @@ Let then $`Q ( x )`$ be a field-operator of the Ψ representation. Being a FIR o
 i \hbar \frac{dQ}{dt} = \boldsymbol{[} Q,H_{0} \boldsymbol{]} \qquad \text{(685)}
 ```
 
-where $`H_{0}`$ is the Hamiltonian of the <a id="ix-87">Dirac</a> and Maxwell fields without interaction. In the Φ representation the corresponding field-operator is
+where $`H_{0}`$ is the Hamiltonian of the <a id="ix-87">Dirac</a> and Maxwell fields without interaction. In the $`\Phi`$ representation the corresponding field-operator is
 
 <a id="eq-686"></a>
 
@@ -651,7 +651,7 @@ where $`H_{0}`$ is the Hamiltonian of the <a id="ix-87">Dirac</a> and Maxwell fi
 Q^{\prime} ( x ) = ( \Omega_{1} ( t ) )^{- 1} Q ( x ) \Omega_{1} ( t ) \qquad \text{(686)}
 ```
 
-Now Ω$`{}_{1} ( t )`$ is given by (492) where we now take the limit $`g_{A} = 1`$. The operators appearing in (492) are all FIR operators satisfying equations of motion of the form (685). When the integrations in (492) are carried out, the integrated terms will still have the same time variation given by (685), except for those terms which correspond to transitions in which energy is conserved. The energy-conserving matrix elements will have an explicit linear dependence on $`t`$ after integration, which is not in accordance with (685). Therefore we conclude that the equation of motion
+Now $`\Omega_{1} ( t )`$ is given by (492) where we now take the limit $`g_{A} = 1`$. The operators appearing in (492) are all FIR operators satisfying equations of motion of the form (685). When the integrations in (492) are carried out, the integrated terms will still have the same time variation given by (685), except for those terms which correspond to transitions in which energy is conserved. The energy-conserving matrix elements will have an explicit linear dependence on $`t`$ after integration, which is not in accordance with (685). Therefore we conclude that the equation of motion
 
 <a id="eq-687"></a>
 
@@ -659,9 +659,9 @@ Now Ω$`{}_{1} ( t )`$ is given by (492) where we now take the limit $`g_{A} = 
 i \hbar \frac{d \Omega_{1}}{dt} = \boldsymbol{[} \Omega_{1} ,H_{0} \boldsymbol{]} \qquad \text{(687)}
 ```
 
-is valid for all matrix elements of Ω$`1`$ which are not diagonal in the FIR. The same equation of motion is satisfied by (Ω$`{}_{1} ( t ) )^{- 1}`$ with the same condition. Now we have seen that Ω$`{}_{1} ( t )`$ has no matrix elements diagonal in $`H_{0}`$ which give transitions either from or into one-particle states. Hence (687) holds for all matrix elements in which either initial or final state is a one-particle state.
+is valid for all matrix elements of $`\Omega_{1}`$ which are not diagonal in the FIR. The same equation of motion is satisfied by $`( \Omega_{1} ( t ) )^{- 1}`$ with the same condition. Now we have seen that $`\Omega_{1} ( t )`$ has no matrix elements diagonal in $`H_{0}`$ which give transitions either from or into one-particle states. Hence (687) holds for all matrix elements in which either initial or final state is a one-particle state.
 
-Combining (687) and the corresponding equation for (Ω$`{}_{1} )^{- 1}`$ with (685) and (686), we have
+Combining (687) and the corresponding equation for $`( \Omega_{1} )^{- 1}`$ with (685) and (686), we have
 
 <a id="eq-688"></a>
 
@@ -669,13 +669,13 @@ Combining (687) and the corresponding equation for (Ω$`{}_{1} )^{- 1}`$ with (
 i \hbar \frac{dQ^{\prime}}{dt} = \boldsymbol{[} Q^{\prime} ,H_{0} \boldsymbol{]} \qquad \text{(688)}
 ```
 
-This equation (688) is valid for all matrix elements between one-particle states. Thus we can conclude that so long as we confine attention to a one-electron system, (688) is satisfied by all field operators of the Φ representation, and so the Φ representation is still within the FIR.
+This equation (688) is valid for all matrix elements between one-particle states. Thus we can conclude that so long as we confine attention to a one-electron system, (688) is satisfied by all field operators of the $`\Phi`$ representation, and so the $`\Phi`$ representation is still within the FIR.
 
-When we consider systems containing more than one particle, then Ω$`{}_{1} ( t )`$ will have an explicit dependence on time in addition to (687). Then the Φ representation would no longer belong to the FIR. And this is physically reasonable, because in many-electron systems it is not in general possible to transform away the radiation interaction completely, the radiation interaction by itself giving rise to real effects such as Møller scattering which we should not wish to transform away.
+When we consider systems containing more than one particle, then $`\Omega_{1} ( t )`$ will have an explicit dependence on time in addition to (687). Then the $`\Phi`$ representation would no longer belong to the FIR. And this is physically reasonable, because in many-electron systems it is not in general possible to transform away the radiation interaction completely, the radiation interaction by itself giving rise to real effects such as Møller scattering which we should not wish to transform away.
 
 ### <a id="s-concluding-non-covariant-part-of-the-calculation"></a>Concluding Non-Covariant Part of the Calculation
 
-Having established that the Φ-representation in which (664) holds is the FIR, we now proceed at once to transform to the BIR in which we shall finish the calculation of the <a id="ix-172">Lamb shift</a>. To transform to the BIR, we write
+Having established that the $`\Phi`$-representation in which (664) holds is the FIR, we now proceed at once to transform to the BIR in which we shall finish the calculation of the <a id="ix-172">Lamb shift</a>. To transform to the BIR, we write
 
 <a id="eq-689"></a>
 
@@ -699,7 +699,7 @@ where $`H_{T 1}`$ and $`H_{T 2}`$ are given by (684) and (676), only now the $`\
 
 To solve (690) we may now use precisely the method that we used for solving (245) in the non-relativistic treatment. There are only two differences, (i) we have now the extra term $`H_{T 2}`$, and (ii) the form of $`H_{T 1}`$ is different form (247).
 
-Since we are working only to second order in the radiation interaction and $`H_{T 2}`$ is already of that order, $`H_{T 2}`$ is to be treated only as a first-order perturbation. Then $`H_{T 2}`$ will have no effect on the line-width Γ, and will contribute to the line-shift ∆$`E`$ just the expectation-value of (676) in the state $`\psi_{0}`$ of the atom, namely
+Since we are working only to second order in the radiation interaction and $`H_{T 2}`$ is already of that order, $`H_{T 2}`$ is to be treated only as a first-order perturbation. Then $`H_{T 2}`$ will have no effect on the line-width $`\Gamma`$, and will contribute to the line-shift $`\Delta E`$ just the expectation-value of (676) in the state $`\psi_{0}`$ of the atom, namely
 
 <a id="eq-691"></a>
 
@@ -751,7 +751,7 @@ the difference between (692) and (693) becomes
 J_{\mu}^{k} ( nm ) - j_{\mu}^{k} ( nm ) = \frac{ie}{\hbar \mu | \boldsymbol{k} |} \left\{ \int \psi_{n}^{*} \frac{\partial \psi}{\partial x_{\mu}} d^{3} \boldsymbol{r} \right\} ( E_{m} - E_{n} - hc | \boldsymbol{k} | ) \qquad \text{(695)}
 ```
 
-where we used $`\boldsymbol{[} p^{2} ,p_{\mu} \boldsymbol{]} = 0`$ and $`\int p_{\mu} \psi_{n}^{*} p^{2} \psi_{m} d^{3} \boldsymbol{r} = - \int \psi_{n}^{*} p_{\mu} p^{2} \psi_{m} d^{3} \boldsymbol{r}`$. This difference vanishes for transitions in which energy is conserved. Hence the value of Γ given by (262) is unaffected by the change from $`j`$ to $`J`$. The value Γ calculated previously is still valid in the relativistic theory, except for very small effects from magnetic radiation which we have neglected.
+where we used $`\boldsymbol{[} p^{2} ,p_{\mu} \boldsymbol{]} = 0`$ and $`\int p_{\mu} \psi_{n}^{*} p^{2} \psi_{m} d^{3} \boldsymbol{r} = - \int \psi_{n}^{*} p_{\mu} p^{2} \psi_{m} d^{3} \boldsymbol{r}`$. This difference vanishes for transitions in which energy is conserved. Hence the value of $`\Gamma`$ given by (262) is unaffected by the change from $`j`$ to $`J`$. The value $`\Gamma`$ calculated previously is still valid in the relativistic theory, except for very small effects from magnetic radiation which we have neglected.
 
 Using (695) we have the simple relation between $`j_{\mu}`$ and $`J_{\mu}`$,
 

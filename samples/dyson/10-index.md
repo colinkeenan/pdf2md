@@ -136,7 +136,7 @@
 - Feynman
   - $`D_{F}`$, [84–85](06-free-particle-scattering-problems.md#p84)
   - $`S_{F}`$, [87](06-free-particle-scattering-problems.md#p87)
-  - ∆$`F`$, [87](06-free-particle-scattering-problems.md#p87)
+  - $`\Delta_{F}`$, [87](06-free-particle-scattering-problems.md#p87)
   - $`i\epsilon`$ prescription, [116](07-general-theory-of-free-particle-scattering.md#p116)
 
 </td>
@@ -146,7 +146,7 @@
   - definition of operators, [38](04-field-theory.md#ix-126)
   - graph, [100](07-general-theory-of-free-particle-scattering.md#ix-127), [101](07-general-theory-of-free-particle-scattering.md#ix-128), [113](07-general-theory-of-free-particle-scattering.md#p113)
   - integration formula, [75](05-examples-of-quantized-field-theories.md#p75)
-  - propagator, _see_ Feynman, $`D_{F} ,S_{F} ,`$ ∆$`F`$
+  - propagator, _see_ Feynman, $`D_{F} ,S_{F} , \Delta_{F}`$
   - quantization, [35](04-field-theory.md#ix-129), [36](04-field-theory.md#ix-130), [40](04-field-theory.md#ix-131), [98](07-general-theory-of-free-particle-scattering.md#ix-132), [102](07-general-theory-of-free-particle-scattering.md#ix-133)
   - rules, [102–104](07-general-theory-of-free-particle-scattering.md#ix-134), [108](07-general-theory-of-free-particle-scattering.md#p108), [113](07-general-theory-of-free-particle-scattering.md#p113)
 - Feynman, Richard P., [1](01-introduction.md#ix-135), [2](01-introduction.md#ix-136), [34](04-field-theory.md#ix-137), [82](06-free-particle-scattering-problems.md#ix-138), [133](09-typist-s-afterword.md#p133)

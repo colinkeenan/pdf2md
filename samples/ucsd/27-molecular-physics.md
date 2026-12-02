@@ -237,7 +237,7 @@ E_{rot} = \frac{1}{2} \frac{L^{2}}{I} = \frac{\ell ( \ell + 1 ) \hbar^{2}}{2 I} 
 
 where we have used $`a_{0} = \tfrac{\hbar}{\alpha mc}`$ . These states are strongly excited at room temperature.
 
-Let’s look at the energy changes between states as we might get in a radiative transition with ∆$`\ell = 1`$..
+Let’s look at the energy changes between states as we might get in a radiative transition with $`\Delta \ell = 1`$..
 
 ```math
 E = \frac{\ell ( \ell + 1 ) \hbar^{2}}{2 I}

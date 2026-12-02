@@ -772,7 +772,7 @@ where $`a = \tfrac{\hbar}{\sqrt{2}} b`$.
 b ( b^{2} - 2 ) = 0
 ```
 
-There are three solutions to this equation: $`b = 0`$, $`b`$ = +$`\sqrt{2}`$, and $`b = - \sqrt{2}`$ or $`a = 0`$, $`a`$ = +$`\hbar`$, and $`a = - \hbar`$. These are the eigenvalues we expected for $`\ell = 1`$. For each of these three eigenvalues, we should go back and find the corresponding eigenvector by using the matrix equation.
+There are three solutions to this equation: $`b = 0`$, $`b = + \sqrt{2}`$, and $`b = - \sqrt{2}`$ or $`a = 0`$, $`a = + \hbar`$, and $`a = - \hbar`$. These are the eigenvalues we expected for $`\ell = 1`$. For each of these three eigenvalues, we should go back and find the corresponding eigenvector by using the matrix equation.
 
 ```math
 \begin{pmatrix} 0 & 1 & 0 \\ 1 & 0 & 1 \\ 0 & 1 & 0 \end{pmatrix} \begin{pmatrix} \psi_{1} \\ \psi_{2} \\ \psi_{3} \end{pmatrix} = b \begin{pmatrix} \psi_{1} \\ \psi_{2} \\ \psi_{3} \end{pmatrix}
@@ -1172,7 +1172,7 @@ These are the two eigenvalues (we knew this, of course). Now, substituting $`\al
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p269" href="book.pdf#page=269" target="_blank" title="This page in the PDF"><sup>[p. 269]</sup></a>
 
-The last equality is satisfied only if $`\chi_{1} = \chi_{2}`$ (just write out the two component equations to see this). Hence the normalized eigenvector corresponding to the eigenvalue $`\alpha`$ = +$`\hbar / 2`$ is
+The last equality is satisfied only if $`\chi_{1} = \chi_{2}`$ (just write out the two component equations to see this). Hence the normalized eigenvector corresponding to the eigenvalue $`\alpha = + \hbar / 2`$ is
 
 ```math
 \chi_{+}^{( x )} = \frac{1}{\sqrt{2}} \begin{pmatrix} 1 \\ 1 \end{pmatrix} .
@@ -1298,7 +1298,7 @@ Assume that we are in an arbitrary spin state $`\chi ( t = 0 ) = \begin{pmatrix}
 
 where $`\omega = \tfrac{\mu_{B} B}{\hbar}`$.
 
-So let’s say we start out in the state with spin up along the x axis, $`\chi`$(0) = $`\begin{pmatrix} 1 \\ \sqrt{2} \\ 1 \end{pmatrix}`$. We then have
+So let’s say we start out in the state with spin up along the x axis, $`\chi ( 0 ) = \left( \sqrt{2} \frac{1}{1} \right)`$. We then have
 
 ```math
 \chi ( t ) = \begin{pmatrix} \tfrac{1}{\sqrt{2}} e^{- i\omega t} \\ \tfrac{1}{\sqrt{2}} e^{i\omega t} \end{pmatrix} . \quad \sqrt{2}
@@ -1368,7 +1368,7 @@ The **solution** (see section 18.11.8) of these equations represents and early e
 \frac{d}{dt} ( be^{i\omega_{0} t} ) = \frac{i\omega_{1}}{2} ( e^{i ( \omega + 2 \omega_{0} ) t} + e^{- i ( \omega - 2 \omega_{0} t )} )
 ```
 
-Terms that oscillate rapidly will average to zero. The first term oscillates very rapidly. The second term will only cause significant transitions if $`\omega \approx 2 \omega_{0}`$. Note that this is exactly the condition that<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=272" target="_blank" title="This page in the PDF"><sup>[p. 272]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p273" href="book.pdf#page=273" target="_blank" title="This page in the PDF"><sup>[p. 273]</sup></a></span> requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states ∆$`E = 2 \hbar \omega_{0}`$. The conservation of energy condition must be satisfied well enough to get a significant transition rate. Actually we will find later that for rapid transitions, energy conservation does not have to be exact.
+Terms that oscillate rapidly will average to zero. The first term oscillates very rapidly. The second term will only cause significant transitions if $`\omega \approx 2 \omega_{0}`$. Note that this is exactly the condition that<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=272" target="_blank" title="This page in the PDF"><sup>[p. 272]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p273" href="book.pdf#page=273" target="_blank" title="This page in the PDF"><sup>[p. 273]</sup></a></span> requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states $`\Delta E = 2 \hbar \omega_{0}`$. The conservation of energy condition must be satisfied well enough to get a significant transition rate. Actually we will find later that for rapid transitions, energy conservation does not have to be exact.
 
 So we have proven that we should set the frequency $`\omega`$ of our EM wave according to the energy difference between the two spin states. This allows us to cause transitions to the higher energy state. In NMR, we observe the transitions back to the lower energy state. These emit EM radiation at the same frequency and we can detect it after the stronger input pulse ends (or by more complex methods). We don’t yet know why the higher energy state will spontaneously decay to the lower energy state. To calculate this, we will have to quantize the field. But we already see that the energy terms $`e^{- iEt/ \hbar}`$ of standard wave mechanics will require energy conservation with photon energies of $`E = \hbar \omega`$.
 
@@ -1462,7 +1462,7 @@ A finite rotation can be made by applying the operator for an infinitesimal rota
 R_{z} ( \theta_{z} ) = \lim_{n \to \infty} ( 1 + \frac{i}{\hbar} \frac{\theta_{z}}{n} L_{z} )^{n} = e^{i\theta_{z} L_{z} / \hbar} .
 ```
 
-The last step, converting the limit to an exponential is a known identity. We can verify it by using the log of the quantity. First we expand $`ln ( x )`$ about $`x = 1`$: $`ln ( x ) = ln`$(1) + $`\left( \tfrac{1}{x} \right)_{x = 1} ( x - 1 ) = ( x - 1 ) .`$
+The last step, converting the limit to an exponential is a known identity. We can verify it by using the log of the quantity. First we expand $`ln ( x )`$ about $`x = 1`$: $`ln ( x ) = ln ( 1 ) + \left( \tfrac{1}{x} \right)_{x = 1} ( x - 1 ) = ( x - 1 ) .`$
 
 ```math
 \lim_{n \to \infty} ln ( 1 + \frac{i}{\hbar} \frac{\theta_{z}}{n} L_{z} )^{n} = n ( \frac{i}{\hbar} \frac{\theta_{z}}{n} L_{z} ) = \frac{i}{\hbar} \theta_{z} L_{z}
@@ -1708,7 +1708,7 @@ Now comes the one tricky part of the calculation. The diagonal terms in the Hami
 = \frac{i\omega_{1}}{2} ( e^{i ( \omega + 2 \omega_{0} ) t} + e^{- i ( \omega - 2 \omega_{0} ) t} )
 ```
 
-Terms that oscillate rapidly will average to zero. To get a net change in $`be^{i\omega_{0} t}`$, we need to have $`\omega \approx 2 \omega_{0}`$. Then the first term is important and we can neglect the second which oscillates with a frequency of the order of $`10^{11}`$. Note that this is exactly the condition that requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states ∆$`E = 2 \hbar \omega_{0}`$.
+Terms that oscillate rapidly will average to zero. To get a net change in $`be^{i\omega_{0} t}`$, we need to have $`\omega \approx 2 \omega_{0}`$. Then the first term is important and we can neglect the second which oscillates with a frequency of the order of $`10^{11}`$. Note that this is exactly the condition that requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states $`\Delta E = 2 \hbar \omega_{0}`$.
 
 <div align="right"><a href="book.pdf#page=278" target="_blank" title="This page in the PDF"><sup>[p. 278]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -1750,7 +1750,7 @@ What are the eigen-energies and corresponding eigenstates of the system? (This i
 
 6. Calculate the $`\ell = 1`$ operator for arbitrary rotations about the x-axis. Use the usual $`L_{z}`$ eigenstates as a basis.
 
-7. An electron is in an eigenstate of $`S_{x}`$ with eigenvalue $`\frac{\hbar}{2}`$. What are the amplitudes to find the electron with a) $`S_{z}`$ = +$`\frac{\hbar}{2}`$, b) $`S_{z} = - \tfrac{\hbar}{2} , S_{y}`$ = +$`\tfrac{\hbar}{2} , S_{u}`$ = +$`\frac{\hbar}{2}`$, where the $`u`$-axis is assumed to be in the $`x - y`$ plane rotated by and angle $`\theta`$ from the $`x`$-axis.
+7. An electron is in an eigenstate of $`S_{x}`$ with eigenvalue $`\frac{\hbar}{2}`$. What are the amplitudes to find the electron with a) $`S_{z} = + \tfrac{\hbar}{2}`$, b) $`S_{z} = - \tfrac{\hbar}{2} , S_{y} = + \tfrac{\hbar}{2} , S_{u} = + \tfrac{\hbar}{2}`$, where the $`u`$-axis is assumed to be in the $`x - y`$ plane rotated by and angle $`\theta`$ from the $`x`$-axis.
 
 <div align="right"><a href="book.pdf#page=279" target="_blank" title="This page in the PDF"><sup>[p. 279]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -1820,7 +1820,7 @@ What are the properly normalized states that are eigenfunctions of H and P? What
 
 What is the probability that a measurement of $`L_{x}`$ yields 0? What is the probability that a measurement of $`L_{y}`$ yields $`- \hbar`$?
 
-14. A spin $`\frac{1}{2}`$ object is in an eigenstate of $`S_{z}`$ with eigenvalue $`\frac{\hbar}{2}`$ at t=0. The particle is in a magnetic field $`\mathbf{B}`$ = (0$`,B, 0`$) which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{y}`$. Find the probability to measure $`S_{z} = \tfrac{\hbar}{2}`$ as a function of time.
+14. A spin $`\frac{1}{2}`$ object is in an eigenstate of $`S_{z}`$ with eigenvalue $`\frac{\hbar}{2}`$ at t=0. The particle is in a magnetic field $`\mathbf{B} = ( 0 ,B, 0 )`$ which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{y}`$. Find the probability to measure $`S_{z} = \tfrac{\hbar}{2}`$ as a function of time.
 
 15. A spin 1 particle is placed in an external field in the $`u`$ direction such that the Hamiltonian is given by
 
@@ -1834,7 +1834,7 @@ Find the energy eigenstates and eigenvalues.
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p282" href="book.pdf#page=282" target="_blank" title="This page in the PDF"><sup>[p. 282]</sup></a>
 
-16. A (spin $`\tfrac{1}{2}`$) electron is in an eigenstate of $`S_{y}`$ with eigenvalue $`- \tfrac{\hbar}{2}`$ at $`t = 0`$. The particle is in a magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{z}`$. Find the spin state of the particle as a function of time. Find the probability to measure $`S_{y}`$ = +$`\frac{\hbar}{2}`$ as a function of time.
+16. A (spin $`\tfrac{1}{2}`$) electron is in an eigenstate of $`S_{y}`$ with eigenvalue $`- \tfrac{\hbar}{2}`$ at $`t = 0`$. The particle is in a magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{z}`$. Find the spin state of the particle as a function of time. Find the probability to measure $`S_{y} = + \tfrac{\hbar}{2}`$ as a function of time.
 
 ---
 

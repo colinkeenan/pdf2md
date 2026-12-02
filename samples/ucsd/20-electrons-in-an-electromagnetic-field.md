@@ -1041,7 +1041,7 @@ is given by
 
 Remember the flux satisfies the equations $`\tfrac{\partial ( \psi^{*} \psi )}{\partial t} + \vec{\nabla} \vec{j} = 0`$.
 
-4. Consider the problem of a charged particle in an external magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ with the gauge chosen so that $`\vec{A} = ( - yB, 0 , 0 )`$. What are the constants of the motion? Go as far as you can in solving the equations of motion and obtain the energy spectrum. Can you explain why the same problem in the gauges $`\vec{A} = ( - yB/ 2 ,xB/ 2 , 0 )`$ and $`\vec{A}`$ = (0$`,xB, 0`$) can represent the same physical situation? Why do the solutions look so different?
+4. Consider the problem of a charged particle in an external magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ with the gauge chosen so that $`\vec{A} = ( - yB, 0 , 0 )`$. What are the constants of the motion? Go as far as you can in solving the equations of motion and obtain the energy spectrum. Can you explain why the same problem in the gauges $`\vec{A} = ( - yB/ 2 ,xB/ 2 , 0 )`$ and $`\vec{A} = ( 0 ,xB, 0 )`$ can represent the same physical situation? Why do the solutions look so different?
 
 5. Calculate the top left $`4 \times 4`$ corner of the matrix representation of $`x^{4}`$ for the harmonic oscillator.
 

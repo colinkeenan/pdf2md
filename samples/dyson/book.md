@@ -170,7 +170,7 @@ A^{T} & = & \text{transposed} \\
   - [A. The Magnetic Moment of the Electron](#s-a-the-magnetic-moment-of-the-electron) — [p. 121](#p121)
   - [B. Relativistic Calculation of the Lamb Shift](#s-b-relativistic-calculation-of-the-lamb-shift) — [p. 123](#p123)
     - [Covariant Part of the Calculation](#s-covariant-part-of-the-calculation) — [p. 124](#p124)
-    - [Discussion of the Nature of the Φ-Representation](#s-discussion-of-the-nature-of-the-representation) — [p. 126](#p126)
+    - [Discussion of the Nature of the $`\Phi`$-Representation](#s-discussion-of-the-nature-of-the-phi-representation) — [p. 126](#p126)
     - [Concluding Non-Covariant Part of the Calculation](#s-concluding-non-covariant-part-of-the-calculation) — [p. 127](#p127)
     - [Accuracy of the Lamb Shift Calculation](#s-accuracy-of-the-lamb-shift-calculation) — [p. 130](#p130)
 - [Typist’s Afterword](#09-typist-s-afterword) — [pp. 132–133](#p132)
@@ -317,7 +317,7 @@ The theory can be carried through quite easily, if we make $`\psi`$ describe an 
 
 <a id="fn-1"></a>**1.** “is” substituted for “in” [↩](#fnref-1)
 
-<a id="fn-2"></a>**2.** Both the first and the second editions use ∆ for the Laplacian differential operator; as there are many quantities with ∆ in them to denote a change or shift, the use of $`\nabla^{2}`$ for the Laplacian seems a safer choice. [↩](#fnref-2)
+<a id="fn-2"></a>**2.** Both the first and the second editions use $`\Delta`$ for the Laplacian differential operator; as there are many quantities with $`\Delta`$ in them to denote a change or shift, the use of $`\nabla^{2}`$ for the Laplacian seems a safer choice. [↩](#fnref-2)
 
 <a id="fn-3"></a>**3.** The text symbols “div”, “grad” and “curl” have been replaced throughout by “$`\nabla \boldsymbol{\cdot}`$”, “$`\nabla`$”, and “$`\nabla \times`$”, respectively. For example, the equation (3) originally read [↩](#fnref-3)
 
@@ -912,7 +912,7 @@ These 4 equations determine $`u_{3}`$ and $`u_{4}`$ given $`u_{1}`$ and $`u_{2}`
 E^{2} = m^{2} c^{4} + c^{2} p^{2} \qquad \text{(47)}
 ```
 
-Thus given $`p`$ and $`E`$ = +$`\sqrt{m^{2} c^{4} + c^{2} p^{2}}`$, there are two independent solutions of (46); these are, in nonnormalized form:
+Thus given $`p`$ and $`E = + \sqrt{m^{2} c^{4} + c^{2} p^{2}}`$, there are two independent solutions of (46); these are, in nonnormalized form:
 
 <a id="eq-48"></a>
 
@@ -2065,7 +2065,7 @@ c) Repeat the calculation with particles obeying the <a id="ix-164">Klein-Gordon
 
 <a id="problem-4"></a>_Problem 4:_ A nucleus (O<sup>16</sup>) has an even<sup><a id="fnref-11" href="#fn-11">11</a></sup> $`j = 0`$ ground state and an even $`j = 0`$ excited state at 6 MeV. Calculate the total rate of emission of pairs, and the angular and <a id="ix-101">momentum</a> distributions.
 
-<a id="03-scattering-problems-and-born-approximation--solution"></a>_Solution:_ Let ∆$`E`$ be the excitation energy, $`\rho_{N}`$ and $`\boldsymbol{j}_{N}`$ the charge and current density operators of the nucleus. Then for the transition we are interested in $`\rho_{N}`$ and $`\boldsymbol{j}_{N}`$ are functions of position $`r`$ with the time-variation of the single matrix element given by $`\exp \{- i`$∆$`E/ \hbar \}`$. Also
+<a id="03-scattering-problems-and-born-approximation--solution"></a>_Solution:_ Let $`\Delta E`$ be the excitation energy, $`\rho_{N}`$ and $`\boldsymbol{j}_{N}`$ the charge and current density operators of the nucleus. Then for the transition we are interested in $`\rho_{N}`$ and $`\boldsymbol{j}_{N}`$ are functions of position $`r`$ with the time-variation of the single matrix element given by $`\exp \{- i \Delta E/ \hbar \}`$. Also
 
 <a id="eq-119"></a>
 
@@ -2642,7 +2642,7 @@ The theory is fully described by an invariant function of position called the <a
 \mathscr{L} = \mathscr{L} \left( \phi^{\alpha} ( x ) ,\phi_{\mu}^{\alpha} ( x ) \right) , \qquad \text{(156)}
 ```
 
-a function of $`\phi^{\alpha}`$ and its _first_ derivatives at the point $`x`$. The behaviour of the field is fixed by the <a id="ix-0"><em>Action</em></a> _Principle_. If Ω is any finite or infinite region of space-time, then
+a function of $`\phi^{\alpha}`$ and its _first_ derivatives at the point $`x`$. The behaviour of the field is fixed by the <a id="ix-0"><em>Action</em></a> _Principle_. If $`\Omega`$ is any finite or infinite region of space-time, then
 
 <a id="eq-157"></a>
 
@@ -2650,11 +2650,11 @@ a function of $`\phi^{\alpha}`$ and its _first_ derivatives at the point $`x`$. 
 I ( \Omega ) = \frac{1}{c} \int_{\Omega} \mathscr{L} d^{4} x \qquad \text{(157)}
 ```
 
-is stationary for the physically possible fields $`\phi^{\alpha}`$. Thus the variation $`\varphi^{\alpha} \to \phi^{\alpha} + \delta \phi^{\alpha}`$ produces no change in $`I`$ to first order in $`\delta \phi^{\alpha}`$, if $`\delta \phi^{\alpha}`$ is an arbitrary variation equal to zero on the boundary of Ω.
+is stationary for the physically possible fields $`\phi^{\alpha}`$. Thus the variation $`\varphi^{\alpha} \to \phi^{\alpha} + \delta \phi^{\alpha}`$ produces no change in $`I`$ to first order in $`\delta \phi^{\alpha}`$, if $`\delta \phi^{\alpha}`$ is an arbitrary variation equal to zero on the boundary of $`\Omega`$.
 
 It is always assumed that $`\mathscr{L}`$ is at most quadratic in the $`\phi_{\mu}^{\alpha}`$ and is in various other respects a well-behaved function.
 
-Let Σ be the boundary of Ω, and $`d\sigma`$ an element of 3–dimensional volume on Σ, $`n_{\mu}`$ the outward unit vector normal to $`d\sigma`$, and
+Let $`\Sigma`$ be the boundary of $`\Omega`$, and $`d\sigma`$ an element of 3–dimensional volume on $`\Sigma , n_{\mu}`$ the outward unit vector normal to $`d\sigma`$, and
 
 <a id="eq-158"></a>
 
@@ -2692,9 +2692,9 @@ The quantity
 \pi_{\alpha} = \frac{1}{c} \sum_{\mu} n_{\mu} \frac{\partial \mathscr{L}}{\partial \phi_{\mu}^{\alpha}} \qquad \text{(161)}
 ```
 
-is the momentum conjugate to $`\phi^{\alpha}`$, defined at $`x`$ and with respect to the surface Σ.
+is the momentum conjugate to $`\phi^{\alpha}`$, defined at $`x`$ and with respect to the surface $`\Sigma`$.
 
-A more general type of variation is made by varying not only the $`\phi^{\alpha}`$ but also the boundary of Ω, each point $`x_{\mu}`$ being moved to the position $`( x_{\mu} + \delta x_{\mu} )`$ where $`\delta x_{\mu}`$ is either constant or may vary over the surface. Writing $`{}_{N} \phi^{\alpha}`$ for the new $`\phi^{\alpha}`$ and $`{}_{O} \phi^{\alpha}`$ for the old one, we have
+A more general type of variation is made by varying not only the $`\phi^{\alpha}`$ but also the boundary of $`\Omega`$, each point $`x_{\mu}`$ being moved to the position $`( x_{\mu} + \delta x_{\mu} )`$ where $`\delta x_{\mu}`$ is either constant or may vary over the surface. Writing $`{}_{N} \phi^{\alpha}`$ for the new $`\phi^{\alpha}`$ and $`{}_{O} \phi^{\alpha}`$ for the old one, we have
 
 <a id="eq-162"></a>
 
@@ -2734,7 +2734,7 @@ hence we get finally
 
 with all the new quantities on the RHS.
 
-In the case which is physically of importance, the actual motion is fixed uniquely by specifying the values of the $`\phi^{\alpha}`$ everywhere on two space-time surfaces $`\sigma_{2}`$ and $`\sigma_{1}`$ which are the past and future boundaries of the volume Ω. A space-like surface is one on which every two points are outside each other’s light-cones, so that the fields can be fixed independently at every point.
+In the case which is physically of importance, the actual motion is fixed uniquely by specifying the values of the $`\phi^{\alpha}`$ everywhere on two space-time surfaces $`\sigma_{2}`$ and $`\sigma_{1}`$ which are the past and future boundaries of the volume $`\Omega`$. A space-like surface is one on which every two points are outside each other’s light-cones, so that the fields can be fixed independently at every point.
 
 Special case of non-relativistic theory, both $`\sigma_{1}`$ and $`\sigma_{2}`$ are just space at the time $`t_{1}`$ and $`t_{2}`$, and $`\delta x_{\mu}`$ is $`ic`$ times a displacement of the time by $`\delta t_{1}`$ and $`\delta t_{2}`$. Then we may write $`n_{\mu} = ( 0 , 0 , 0 ,i ) , \pi_{\alpha} = \partial \mathscr{L} /\partial \dot{\phi}^{\alpha}`$, and then for the <a id="ix-147">Hamiltonian</a>
 
@@ -2752,7 +2752,7 @@ and thus
 \delta I ( \Omega ) = \int d\tau \sum_{\alpha} \{ ( \pi_{\alpha} \delta \phi^{\alpha} ) ( t_{1} ) - ( \pi_{\alpha} \delta \phi^{\alpha} ) ( t_{2} ) \}-\{ H ( t_{1} ) \delta t_{1} - H ( t_{2} ) \delta t_{2} \} \qquad \text{(165)}
 ```
 
-The essential feature of this classical theory is that the <a id="ix-1">Action</a> Principle is stated only for variations vanishing on the boundary of Ω. From this one can _deduce_ as in (163) and (165) the effect on $`I`$(Ω) of variations not vanishing on the boundary. This is possible because each state of motion is defined by fixing _as many_ field quantities as can be fixed independently, (e.g. all the fields on two space-like surfaces or all<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=39" target="_blank" title="This page in the PDF"><sup>[p. 33]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p34" href="book.pdf#page=40" target="_blank" title="This page in the PDF"><sup>[p. 34]</sup></a> <sup>FIELD THEORY</sup></span> the fields and their time-derivatives on one surface) and then the whole past and future of the motion is determined by the <a id="ix-77">field</a> equations.
+The essential feature of this classical theory is that the <a id="ix-1">Action</a> Principle is stated only for variations vanishing on the boundary of $`\Omega`$. From this one can _deduce_ as in (163) and (165) the effect on $`I ( \Omega )`$ of variations not vanishing on the boundary. This is possible because each state of motion is defined by fixing _as many_ field quantities as can be fixed independently, (e.g. all the fields on two space-like surfaces or all<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=39" target="_blank" title="This page in the PDF"><sup>[p. 33]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p34" href="book.pdf#page=40" target="_blank" title="This page in the PDF"><sup>[p. 34]</sup></a> <sup>FIELD THEORY</sup></span> the fields and their time-derivatives on one surface) and then the whole past and future of the motion is determined by the <a id="ix-77">field</a> equations.
 
 Field equations can be written in the Hamiltonian form
 
@@ -2834,9 +2834,9 @@ In the quantum theory the $`\phi^{\alpha}`$ are operators defined at each point 
 \begin{aligned} \delta I ( \Omega ) &= 0 \\ I ( \Omega ) &= \frac{1}{c} \int_{\Omega} \mathscr{L} \left( \phi^{\alpha} ,\phi_{\mu}^{\alpha} \right) d^{4} x \end{aligned} \qquad \text{(171)}
 ```
 
-holds for all variations $`\delta \phi^{\alpha}`$ of the operators vanishing on the boundaries of Ω.
+holds for all variations $`\delta \phi^{\alpha}`$ of the operators vanishing on the boundaries of $`\Omega`$.
 
-In the quantum theory, because of complementarity relations, it is not possible to give numerical values to all field operators throughout a physical motion. In fact the state of motion is specified by giving numerical values to the $`\phi^{\alpha}`$ on _one_ space-like surface. The future of the state of motion cannot then be determined from the field equations, which are in general second-order differential equations. Therefore the action principle (171) which was enough for the classical theory is no longer enough. We must make some _additional_ statement about the behaviour of $`\delta I`$ for variations $`\delta \phi^{\alpha}`$ which are not zero on the boundaries of Ω.
+In the quantum theory, because of complementarity relations, it is not possible to give numerical values to all field operators throughout a physical motion. In fact the state of motion is specified by giving numerical values to the $`\phi^{\alpha}`$ on _one_ space-like surface. The future of the state of motion cannot then be determined from the field equations, which are in general second-order differential equations. Therefore the action principle (171) which was enough for the classical theory is no longer enough. We must make some _additional_ statement about the behaviour of $`\delta I`$ for variations $`\delta \phi^{\alpha}`$ which are not zero on the boundaries of $`\Omega`$.
 
 A state of motion is specified by specifying a space-time surface $`\sigma`$ and a set of numerical values $`\phi^{\prime \alpha}`$ for the eigenvalue which the operators $`\phi^{\alpha}`$ on $`\sigma`$ have in this state. The state is denoted by the Dirac <a id="ix-83">ket</a> vector $`| \phi^{\prime \alpha} ,\sigma \rangle`$. This is a special kind of state in which the $`\phi^{\alpha}`$ on $`\sigma`$ have eigenvalues: the general state is a linear combination of $`| \phi^{\prime \alpha} ,\sigma \rangle`$ with various values of $`\phi^{\prime \alpha}`$. The physically observable quantities are expressions such as the matrix element
 
@@ -2866,11 +2866,11 @@ The Feynman method of quantizing the theory consists in writing down an explicit
 \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle = N \sum_{H} \exp \left\{ \frac{i}{\hbar} I_{H} ( \Omega ) \right\} \qquad \text{(174)}
 ```
 
-Here $`H`$ represents a History of the fields between $`\sigma_{2}`$ and $`\sigma_{1}`$, i.e. any set of classical functions $`\phi^{\alpha} ( x )`$ which are defined in the region Ω between $`\sigma_{2}`$ and $`\sigma_{1}`$ and which take the values $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$ and $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2} . I_{H}`$(Ω) is the value of $`I`$(Ω) calculated with these particular functions. The sum $`\sum H`$ is taken over all possible histories, a continuously infinite sum whose exact mathematical definition is not easy to formulate. $`N`$ is a normalization factor independent of the particular states considered, chosen so as to make the sum of the squares of the amplitudes from a given state to all other states equal to 1. This formula is derived by Feynman from very general considerations, applying a Huyghens principle to the solution of wave-mechanics just as it is done in wave-optics. By this one formula the whole theory is quantized and the answer to any<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=41" target="_blank" title="This page in the PDF"><sup>[p. 35]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p36" href="book.pdf#page=42" target="_blank" title="This page in the PDF"><sup>[p. 36]</sup></a> <sup>FIELD THEORY</sup></span> physical problem in principle given. The method applies not only to field theory but to ordinary NR quantum theory too. We do not try to derive or justify the Feynman formula here. We just show that it gives the same results as the usual QM. For a discussion of the difficulties in defining the sum $`\sum H`$, and a method of doing it in simple cases, see C. <a id="ix-215">Morette</a>, _Phys. Rev._ **81** (1951) 848.
+Here $`H`$ represents a History of the fields between $`\sigma_{2}`$ and $`\sigma_{1}`$, i.e. any set of classical functions $`\phi^{\alpha} ( x )`$ which are defined in the region $`\Omega`$ between $`\sigma_{2}`$ and $`\sigma_{1}`$ and which take the values $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$ and $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2} . I_{H} ( \Omega )`$ is the value of $`I ( \Omega )`$ calculated with these particular functions. The sum $`\sum H`$ is taken over all possible histories, a continuously infinite sum whose exact mathematical definition is not easy to formulate. $`N`$ is a normalization factor independent of the particular states considered, chosen so as to make the sum of the squares of the amplitudes from a given state to all other states equal to 1. This formula is derived by Feynman from very general considerations, applying a Huyghens principle to the solution of wave-mechanics just as it is done in wave-optics. By this one formula the whole theory is quantized and the answer to any<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=41" target="_blank" title="This page in the PDF"><sup>[p. 35]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p36" href="book.pdf#page=42" target="_blank" title="This page in the PDF"><sup>[p. 36]</sup></a> <sup>FIELD THEORY</sup></span> physical problem in principle given. The method applies not only to field theory but to ordinary NR quantum theory too. We do not try to derive or justify the Feynman formula here. We just show that it gives the same results as the usual QM. For a discussion of the difficulties in defining the sum $`\sum H`$, and a method of doing it in simple cases, see C. <a id="ix-215">Morette</a>, _Phys. Rev._ **81** (1951) 848.
 
-From formula (174) we derive at once the most general _Correspondence Principle_ giving us back the classical theory in the limit as $`\hbar \to 0`$. For suppose $`\hbar \to 0`$ then the exponential factor in (174) becomes an extremely rapidly oscillating function of $`H`$ for all histories $`H`$ _except_ that one for which $`I`$(Ω) is stationary. Therefore in the limit the sum $`\sum H`$ reduces to the contribution from the classical motion leading from $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2}`$ to $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$, all other contributions interfering destructively. The classical motion is defined by the condition that<sup><a id="fnref-17" href="#fn-17">17</a></sup> its $`\delta I`$(Ω) = 0 for all small variations of the $`\phi^{\alpha}`$ between $`\sigma_{2}`$ and $`\sigma_{1}`$. This passage to the classical theory is precisely analogous to the passage from wave-optics to geometrical optics when the wave-length of light is allowed to tend to zero. The <a id="ix-283">WKB approximation</a> is gotten by taking $`\hbar`$ small but not quite zero.
+From formula (174) we derive at once the most general _Correspondence Principle_ giving us back the classical theory in the limit as $`\hbar \to 0`$. For suppose $`\hbar \to 0`$ then the exponential factor in (174) becomes an extremely rapidly oscillating function of $`H`$ for all histories $`H`$ _except_ that one for which $`I ( \Omega )`$ is stationary. Therefore in the limit the sum $`\sum H`$ reduces to the contribution from the classical motion leading from $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2}`$ to $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$, all other contributions interfering destructively. The classical motion is defined by the condition that<sup><a id="fnref-17" href="#fn-17">17</a></sup> its $`\delta I ( \Omega ) = 0`$ for all small variations of the $`\phi^{\alpha}`$ between $`\sigma_{2}`$ and $`\sigma_{1}`$. This passage to the classical theory is precisely analogous to the passage from wave-optics to geometrical optics when the wave-length of light is allowed to tend to zero. The <a id="ix-283">WKB approximation</a> is gotten by taking $`\hbar`$ small but not quite zero.
 
-To establish a connection between the Feynman method and the ordinary method of <a id="ix-130">quantization</a>, Feynman has to define what he means by an operator in his formulation. This he does as follows: Let $`x`$ be any space-time point inside Ω. Let $`\mathcal{O} ( x )`$ be any field operator defined at $`x`$, for example $`\phi^{\beta} ( x )`$ or $`\phi_{\mu}^{\beta} ( x )`$. Then $`\mathcal{O} ( x )`$ is given a meaning by defining its matrix element between the states $`| \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle`$ and $`| \phi_{1}^{\prime \alpha} ,\sigma_{1} \rangle`$, where $`\sigma_{2}`$ and $`\sigma_{1}`$ are any two surfaces to the past and future of $`x`$. This matrix element is
+To establish a connection between the Feynman method and the ordinary method of <a id="ix-130">quantization</a>, Feynman has to define what he means by an operator in his formulation. This he does as follows: Let $`x`$ be any space-time point inside $`\Omega`$. Let $`\mathcal{O} ( x )`$ be any field operator defined at $`x`$, for example $`\phi^{\beta} ( x )`$ or $`\phi_{\mu}^{\beta} ( x )`$. Then $`\mathcal{O} ( x )`$ is given a meaning by defining its matrix element between the states $`| \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle`$ and $`| \phi_{1}^{\prime \alpha} ,\sigma_{1} \rangle`$, where $`\sigma_{2}`$ and $`\sigma_{1}`$ are any two surfaces to the past and future of $`x`$. This matrix element is
 
 <a id="eq-175"></a>
 
@@ -2900,7 +2900,7 @@ Using (175) this may be written
 \delta \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle = \frac{i}{\hbar} \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \delta I ( \Omega ) | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle . \qquad \text{(177)}
 ```
 
-Here $`\delta I`$(Ω) is the operator obtained by making the three variations on the operator $`I`$(Ω). Formally $`\delta I`$(Ω) is the same as the variation obtained in the classical theory,
+Here $`\delta I ( \Omega )`$ is the operator obtained by making the three variations on the operator $`I ( \Omega )`$. Formally $`\delta I ( \Omega )`$ is the same as the variation obtained in the classical theory,
 
 <a id="eq-178"></a>
 
@@ -2938,7 +2938,7 @@ Schwinger takes equation (177) as the fundamental principle for setting up the q
 
 ### <a id="s-a-the-field-equations"></a>A. The Field Equations
 
-If we take the special case of a variation $`\delta \phi^{\alpha}`$ which vanishes on the boundary of Ω and $`\delta \mathscr{L} = \delta x_{\mu} = 0`$, then $`\langle \phi_{1}^{\alpha \prime} ,\sigma_{1} | \phi_{2}^{\alpha \prime} ,\sigma_{2} \rangle`$ depends only on the operators $`\phi^{\alpha}`$ on $`\sigma_{1}`$ and $`\sigma_{2}`$ and is unaffected by the variation. Therefore for all such variations
+If we take the special case of a variation $`\delta \phi^{\alpha}`$ which vanishes on the boundary of $`\Omega`$ and $`\delta \mathscr{L} = \delta x_{\mu} = 0`$, then $`\langle \phi_{1}^{\alpha \prime} ,\sigma_{1} | \phi_{2}^{\alpha \prime} ,\sigma_{2} \rangle`$ depends only on the operators $`\phi^{\alpha}`$ on $`\sigma_{1}`$ and $`\sigma_{2}`$ and is unaffected by the variation. Therefore for all such variations
 
 <a id="eq-171"></a>
 
@@ -2954,7 +2954,7 @@ If we take the special case of a variation $`\delta \phi^{\alpha}`$ which vanish
 
 That is to say, the classical action principle and the classical field equations are valid for the quantum field operators.
 
-We see that (177) is exactly the kind of generalization we want of the old variation principle (171). It includes the information, necessary for a quantum theory, concerning the effect on $`I`$(Ω) of variations not vanishing at the boundary of Ω.
+We see that (177) is exactly the kind of generalization we want of the old variation principle (171). It includes the information, necessary for a quantum theory, concerning the effect on $`I ( \Omega )`$ of variations not vanishing at the boundary of $`\Omega`$.
 
 ### <a id="s-b-the-schrodinger-equation-for-the-state-function"></a>B. The Schrödinger Equation for the State-function
 
@@ -2964,7 +2964,7 @@ Specialize $`\sigma_{1}`$ and $`\sigma_{2}`$ to be the whole space at the times 
 \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle = \langle \phi_{1}^{\prime \alpha} ,t_{1} | \phi_{2}^{\prime \alpha} ,t_{2} \rangle = \Psi ( \phi_{1}^{\prime \alpha} ,t_{1} )
 ```
 
-is a Schrödinger wave-function giving the probability amplitude for finding the system in the state $`\phi_{1}^{\prime \alpha}`$ at the time $`t_{1}`$, given the initial conditions $`\phi_{2}^{\prime \alpha}`$ at $`t_{2}`$. The development of Ψ $`( \phi_{1}^{\prime \alpha} ,t_{1} )`$ with time $`t_{1}`$ is thus a description of the development of the state of the system with time in the Schrödinger representation.
+is a Schrödinger wave-function giving the probability amplitude for finding the system in the state $`\phi_{1}^{\prime \alpha}`$ at the time $`t_{1}`$, given the initial conditions $`\phi_{2}^{\prime \alpha}`$ at $`t_{2}`$. The development of $`\Psi`$ $`( \phi_{1}^{\prime \alpha} ,t_{1} )`$ with time $`t_{1}`$ is thus a description of the development of the state of the system with time in the Schrödinger representation.
 
 Take in (177) a variation in which $`\delta \phi^{\alpha} = \delta \mathscr{L} = 0`$, the surface $`\sigma_{1}`$ being just moved through the displacement $`\delta t`$ in the time direction. Then using (165) and (164)
 
@@ -3008,7 +3008,7 @@ Suppose that a reference surface $`\sigma_{o}`$ is chosen in the remote past. Le
 \delta I ( \Omega ) = \frac{1}{c} \int_{\Omega} \delta \mathscr{L} d^{4} x + \int_{\sigma} \sum_{\alpha ,\mu} \left\{ \pi_{\alpha} \delta \phi^{\alpha} + \left( \frac{1}{c} n_{\mu} \mathscr{L} - \phi_{\mu}^{\alpha} \pi_{\alpha} \right) \delta x_{\mu} \right\} d\sigma \qquad \text{(182)}
 ```
 
-where Ω is the region bounded by $`\sigma_{o}`$ and $`\sigma`$. Let us now first calculate the variation of (181) arising from the change in the meaning of the states $`| \phi^{\prime \alpha} ,\sigma \rangle`$ and $`| \phi^{\prime \prime \alpha} ,\sigma \rangle`$. The operator $`\mathcal{O}`$ itself is at this point fixed and not affected by the variations in $`\phi^{\alpha} , \sigma`$ and $`\mathscr{L}`$. Then
+where $`\Omega`$ is the region bounded by $`\sigma_{o}`$ and $`\sigma`$. Let us now first calculate the variation of (181) arising from the change in the meaning of the states $`| \phi^{\prime \alpha} ,\sigma \rangle`$ and $`| \phi^{\prime \prime \alpha} ,\sigma \rangle`$. The operator $`\mathcal{O}`$ itself is at this point fixed and not affected by the variations in $`\phi^{\alpha} , \sigma`$ and $`\mathscr{L}`$. Then
 
 <a id="eq-183"></a>
 
@@ -3132,7 +3132,7 @@ Similarly adding
 \delta_{\mathcal{Q}} ( \mathscr{L} ) = \epsilon \delta^{4} ( x - y ) \mathcal{Q} ( y ) \qquad \text{(192)}
 ```
 
-to $`\mathscr{L} ( x )`$ produces at most a change $`\epsilon \delta_{\mathcal{Q}} \phi^{\alpha} ( x )`$ in the $`\phi^{\alpha} ( x )`$. Let $`\epsilon \delta_{\mathcal{R}} \mathcal{Q} ( y )`$ be the change in $`\mathcal{Q} ( y )`$ produced by the addition (191), while $`\epsilon \delta_{\mathcal{Q}} \mathcal{R} ( z )`$ be the change in $`\mathcal{R} ( z )`$ produced by (192). Suppose $`y`$ lies on a surface<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=45" target="_blank" title="This page in the PDF"><sup>[p. 39]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p40" href="book.pdf#page=46" target="_blank" title="This page in the PDF"><sup>[p. 40]</sup></a> <sup>FIELD THEORY</sup></span> $`\sigma`$ lying in the future of $`z`$. Then we take $`\mathcal{Q} ( y )`$ for $`\mathcal{O} ( \sigma )`$ in (186), and $`\delta \mathscr{L}`$ given by (191). The $`\delta I`$(Ω) given by (182) reduces then simply to
+to $`\mathscr{L} ( x )`$ produces at most a change $`\epsilon \delta_{\mathcal{Q}} \phi^{\alpha} ( x )`$ in the $`\phi^{\alpha} ( x )`$. Let $`\epsilon \delta_{\mathcal{R}} \mathcal{Q} ( y )`$ be the change in $`\mathcal{Q} ( y )`$ produced by the addition (191), while $`\epsilon \delta_{\mathcal{Q}} \mathcal{R} ( z )`$ be the change in $`\mathcal{R} ( z )`$ produced by (192). Suppose $`y`$ lies on a surface<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=45" target="_blank" title="This page in the PDF"><sup>[p. 39]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p40" href="book.pdf#page=46" target="_blank" title="This page in the PDF"><sup>[p. 40]</sup></a> <sup>FIELD THEORY</sup></span> $`\sigma`$ lying in the future of $`z`$. Then we take $`\mathcal{Q} ( y )`$ for $`\mathcal{O} ( \sigma )`$ in (186), and $`\delta \mathscr{L}`$ given by (191). The $`\delta I ( \Omega )`$ given by (182) reduces then simply to
 
 ```math
 \delta I ( \Omega ) = \frac{1}{c} \epsilon \mathcal{R} ( z )
@@ -3170,7 +3170,7 @@ Then instead of taking every $`\phi^{\alpha}`$ on a given surface $`\sigma`$ to 
 \{ \psi^{\alpha} ( r,t ) ,\psi^{\beta} ( r^{\prime} ,t ) \} = 0 \quad \{ \mathcal{P} , \mathcal{R} \} = \mathcal{P} \mathcal{R} + \mathcal{R} \mathcal{P} \qquad \text{(195)}
 ```
 
-The bilinear combination will still commute, like the $`\phi^{\alpha}`$’s did before. The $`\psi^{\alpha}`$ commute as before with any field quantities on $`\sigma`$ other than the $`\psi`$ and $`\overline{\psi}`$. Schwinger then assumes (177) to hold precisely as before, except that in calculating $`\delta I`$(Ω) according to (178), the variation $`\delta \psi^{\alpha}`$ _anticommutes_ with all operators $`\psi^{\alpha}`$ and $`\overline{\psi}^{\beta}`$. In these theories it turns out that the momentum $`\pi_{\alpha}`$ conjugate to $`\psi^{\alpha}`$ is just a linear combination of $`\overline{\psi}`$, because the Lagrangian is only linear in the derivatives of $`\psi`$. With the anticommuting fields the field equations (179) are deduced as before, also the Schrödinger equation (180), the commutation rules being given by (186) and (187). But now in order to make (187) valid, since $`\delta \psi^{\beta}`$ anticommutes with the $`\psi`$ and $`\pi`$ operators,<sup><a id="fnref-21" href="#fn-21">21</a></sup> the canonical commutation law must be written
+The bilinear combination will still commute, like the $`\phi^{\alpha}`$’s did before. The $`\psi^{\alpha}`$ commute as before with any field quantities on $`\sigma`$ other than the $`\psi`$ and $`\overline{\psi}`$. Schwinger then assumes (177) to hold precisely as before, except that in calculating $`\delta I ( \Omega )`$ according to (178), the variation $`\delta \psi^{\alpha}`$ _anticommutes_ with all operators $`\psi^{\alpha}`$ and $`\overline{\psi}^{\beta}`$. In these theories it turns out that the momentum $`\pi_{\alpha}`$ conjugate to $`\psi^{\alpha}`$ is just a linear combination of $`\overline{\psi}`$, because the Lagrangian is only linear in the derivatives of $`\psi`$. With the anticommuting fields the field equations (179) are deduced as before, also the Schrödinger equation (180), the commutation rules being given by (186) and (187). But now in order to make (187) valid, since $`\delta \psi^{\beta}`$ anticommutes with the $`\psi`$ and $`\pi`$ operators,<sup><a id="fnref-21" href="#fn-21">21</a></sup> the canonical commutation law must be written
 
 <a id="eq-196"></a>
 
@@ -3188,11 +3188,11 @@ The interpretation of the operators, and the justification for the Schwinger pri
 
 <a id="fn-16"></a>**16.** These three articles may be found in Schwinger, _Selected Papers on Quantum Electrodynamics_. [↩](#fnref-16)
 
-<a id="fn-17"></a>**17.** Deleted “for”; the original statement read “condition that for its $`\delta I`$(Ω) = 0” [↩](#fnref-17)
+<a id="fn-17"></a>**17.** Deleted “for”; the original statement read “condition that for its $`\delta I ( \Omega ) = 0`$” [↩](#fnref-17)
 
 <a id="fn-18"></a>**18.** Eq. (185) lacked a label in v.2. The discussion beginning at Eq. (182) and continuing to Eq. (186) is unusually different between the editions. What is here follows Moravcsik’s v.2 with the addition of the phrase “the matrix element” at Eq. (185). [↩](#fnref-18)
 
-<a id="fn-19"></a>**19.** A $`\delta`$ was missing: the equation read $`i \hbar \mathcal{O} = \boldsymbol{[} \delta I`$(Ω)$`, \mathcal{O} ( \sigma ) \boldsymbol{]}`$. [↩](#fnref-19)
+<a id="fn-19"></a>**19.** A $`\delta`$ was missing: the equation read $`i \hbar \mathcal{O} = \boldsymbol{[} \delta I ( \Omega ) , \mathcal{O} ( \sigma ) \boldsymbol{]}`$. [↩](#fnref-19)
 
 <a id="fn-20"></a>**20.** The notation originally used for anticommutators was $`AB + BA = [ A,B ]_{+}`$.The more familiar $`\{ A,B \}`$ has been used instead. [↩](#fnref-20)
 
@@ -3440,7 +3440,7 @@ Let us analyze the potential $`A_{\mu}`$ into Fourier components
 A_{\mu} ( x ) = B \int d^{3} k | \boldsymbol{k} |^{- 1 / 2} \{ a_{k\mu} \exp ( ik \cdot x ) + \tilde{a}_{k\mu} \exp ( - ik \cdot x ) \} \qquad \text{(211)}
 ```
 
-where the factor $`| \boldsymbol{k} |^{- 1 / 2}`$ appears only as a matter of convenience; the actual Fourier coefficients are then $`| \boldsymbol{k} |^{- 1 / 2} a_{k\mu}`$ and $`| \boldsymbol{k} |^{- 1 / 2} \tilde{a}_{k\mu}`$. The integration is over all 4-vectors $`( k )`$ with $`k_{0}`$ = +$`| \boldsymbol{k} | . B`$ is a normalization factor to be determined later. The $`a_{k\mu}`$ and $`\tilde{a}_{k\mu}`$ are operators independent of $`x`$.
+where the factor $`| \boldsymbol{k} |^{- 1 / 2}`$ appears only as a matter of convenience; the actual Fourier coefficients are then $`| \boldsymbol{k} |^{- 1 / 2} a_{k\mu}`$ and $`| \boldsymbol{k} |^{- 1 / 2} \tilde{a}_{k\mu}`$. The integration is over all 4-vectors $`( k )`$ with $`k_{0} = + | \boldsymbol{k} | . B`$ is a normalization factor to be determined later. The $`a_{k\mu}`$ and $`\tilde{a}_{k\mu}`$ are operators independent of $`x`$.
 
 Since $`A_{1} ,A_{2} ,A_{3}`$ and $`A_{0}`$ are Hermitian,
 
@@ -3514,7 +3514,7 @@ This is the fundamental property of the quantized field operators, that they cha
 
 We call $`a_{k\mu}`$ the _absorption_ operator for the field oscillator with propagation vector $`k`$ and polarization direction $`\mu`$. Likewise $`\tilde{a}_{k\mu}`$ the _emission_ operator.
 
-We have thus 4 directions of polarization for a photon of given momentum. There are not all observed in electromagnetic radiation. Free radiation can only consist of transverse waves, and has only 2 possible polarizations. This is because the physically allowable states Ψ are restricted by a supplementary condition
+We have thus 4 directions of polarization for a photon of given momentum. There are not all observed in electromagnetic radiation. Free radiation can only consist of transverse waves, and has only 2 possible polarizations. This is because the physically allowable states $`\Psi`$ are restricted by a supplementary condition
 
 <a id="eq-217"></a>
 
@@ -3564,13 +3564,13 @@ As a result of this work of Gupta and Bleuler, the supplementary conditions do n
 
 The theory is gauge-invariant. That is to say, adding a gradient<sup><a id="fnref-24" href="#fn-24">24</a></sup> $`\Lambda_{\mu} = \partial \Lambda /\partial x_{\mu}`$ to the potentials does not change the fields by anything which is physically observable. Therefore all states which differ only by such an addition to the potentials are physically identical.
 
-If Ψ is any state then
+If $`\Psi`$ is any state then
 
 ```math
 \Psi^{\prime} = \left( 1 + \lambda \sum_{\mu} k_{\mu} \tilde{a}_{k\mu} \right) \Psi
 ```
 
-is a state obtained from Ψ by emitting a pseudo-photon with potentials proportional to $`\partial \Lambda /\partial x_{\mu}`$. Hence $`\Psi^{\prime}`$ should be indistinguishable from Ψ.
+is a state obtained from $`\Psi`$ by emitting a pseudo-photon with potentials proportional to $`\partial \Lambda /\partial x_{\mu}`$. Hence $`\Psi^{\prime}`$ should be indistinguishable from $`\Psi`$.
 
 Now if $`\Psi_{2}`$ is any state whatever satisfying the supplementary condition (216a) the matrix element
 
@@ -3580,7 +3580,7 @@ Now if $`\Psi_{2}`$ is any state whatever satisfying the supplementary condition
 \begin{aligned} ( \Psi^{\prime *} , \Psi_{1} ) &= \left( \Psi^{*} \left( 1 + \lambda \sum_{\mu} k_{\mu}^{*} \tilde{a}_{k\mu}^{*} \right) , \Psi_{2} \right) \\ &= \left( \Psi^{*} , \left( 1 + \lambda \sum_{\mu} k_{\mu} a_{k\mu}^{*} \right) \Psi_{2} \right) = ( \Psi^{*} , \Psi_{2} ) \end{aligned} \qquad \text{(216b)}
 ```
 
-Hence the matrix elements of $`\Psi^{\prime}`$ and Ψ to any physical state $`\Psi_{2}`$ whatever are equal, and so the results of the theory are all independent of whether the state Ψ is represented by the vector Ψ or by $`\Psi^{\prime}`$. This is enough to show that the theory is properly gauge-invariant, in spite of the fact that states are specified by the potentials which are not themselves gauge-invariant.
+Hence the matrix elements of $`\Psi^{\prime}`$ and $`\Psi`$ to any physical state $`\Psi_{2}`$ whatever are equal, and so the results of the theory are all independent of whether the state $`\Psi`$ is represented by the vector $`\Psi`$ or by $`\Psi^{\prime}`$. This is enough to show that the theory is properly gauge-invariant, in spite of the fact that states are specified by the potentials which are not themselves gauge-invariant.
 
 ### <a id="s-the-vacuum-state"></a>The Vacuum State
 
@@ -3762,7 +3762,7 @@ To use the matrix representations, we have only to define an operator $`\eta`$ b
 \eta \Phi = ( - 1 ) \Phi \qquad \text{(220b)}
 ```
 
-where Φ is any state in which there is a definite number $`N`$ of photons polarized in the 4-direction. Then the physical scalar product is given in terms of the explicit matrix representations by
+where $`\Phi`$ is any state in which there is a definite number $`N`$ of photons polarized in the 4-direction. Then the physical scalar product is given in terms of the explicit matrix representations by
 
 <a id="eq-220c"></a>
 
@@ -3816,7 +3816,7 @@ Write $`\tilde{j}_{\lambda A} ( x^{\prime} )`$ for the matrix element<sup><a id=
 j_{\lambda A}^{*} ( x^{\prime} ) = \eta_{\lambda} \tilde{j}_{\lambda A} ( x^{\prime} ) , \quad A_{\lambda}^{*} ( x^{\prime} ) = \eta_{\lambda} A_{\lambda} ( x^{\prime} )
 ```
 
-with $`\eta_{\lambda}`$ = +1$`,\lambda = 1 , 2 , 3 ; \eta_{4} = - 1 .`$
+with $`\eta_{\lambda} = + 1 ,\lambda = 1 , 2 , 3 ; \eta_{4} = - 1 .`$
 
 Hence
 
@@ -3858,7 +3858,7 @@ and so
 
 where 1 and 2 are the two directions of transverse polarization. This shows how the third and fourth polarization directions do not appear in real <a id="ix-240">emission</a> problems. The same result would be obtained if we used the indefinite metric explicitly, i.e.take the sum in (231) over the 4 polarization states $`\mu = 1 , 2 , 3 , 4 ,`$ with the $`\mu = 4`$ given a minus sign arising from the $`\eta`$ in (220c). But it is always simpler to work directly with the covariant formalism, than to bother with the non-physical photon states and then have to use $`\eta`$ to get the right answers.
 
-Finally, the emission probability in direction of polarization 1 and in direction of propagation given by the solid angle $`d`$Ω is, using (232), (232a), and $`\delta ( | \boldsymbol{k} |^{2} - q^{2} ) = \frac{1}{2 q} \delta ( | \boldsymbol{k} |- q )`$ for $`q> 0`$
+Finally, the emission probability in direction of polarization 1 and in direction of propagation given by the solid angle $`d \Omega`$ is, using (232), (232a), and $`\delta ( | \boldsymbol{k} |^{2} - q^{2} ) = \frac{1}{2 q} \delta ( | \boldsymbol{k} |- q )`$ for $`q> 0`$
 
 <a id="eq-233"></a>
 
@@ -3918,7 +3918,7 @@ To derive $`H`$ from the Lagrangian is also possible but much more tedious. From
 N_{k\lambda} = \tilde{a}_{k\lambda} a_{k\lambda} \quad ( \text{ not summed } )
 ```
 
-is an operator just representing the number of quanta in the frequency $`k`$ and polarization $`\lambda`$. It follows at once from the commutation rules (213), from the singular $`\delta`$-function factor which comes from the continuous spectrum, $`N_{k\lambda}`$ being in fact the number of quanta per unit frequency range, that $`\int N_{k\lambda} d^{3} \boldsymbol{k}`$ integrated over _any_ region of momentum-space has the integer eigenvalues 0, 1, 2, $`\dots`$. This is so, because the state with<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=55" target="_blank" title="This page in the PDF"><sup>[p. 49]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p50" href="book.pdf#page=56" target="_blank" title="This page in the PDF"><sup>[p. 50]</sup></a> <sup>EXAMPLES OF QUANTIZED FIELD THEORIES</sup></span> $`n_{i}`$ particles with <a id="ix-210">momentum</a> $`k_{i}`$ is Ψ = $`\prod_{i = 1}^{\ell} ( \tilde{a}_{k_{i} \lambda} )^{n_{i}} \Psi_{o}`$. Then taking $`\int_{\Omega} N_{k\lambda} d^{3} \boldsymbol{k}`$ over Ω including the momenta $`k_{1} ,k_{2} ,\dots ,k_{j}`$ we get
+is an operator just representing the number of quanta in the frequency $`k`$ and polarization $`\lambda`$. It follows at once from the commutation rules (213), from the singular $`\delta`$-function factor which comes from the continuous spectrum, $`N_{k\lambda}`$ being in fact the number of quanta per unit frequency range, that $`\int N_{k\lambda} d^{3} \boldsymbol{k}`$ integrated over _any_ region of momentum-space has the integer eigenvalues 0, 1, 2, $`\dots`$. This is so, because the state with<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=55" target="_blank" title="This page in the PDF"><sup>[p. 49]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p50" href="book.pdf#page=56" target="_blank" title="This page in the PDF"><sup>[p. 50]</sup></a> <sup>EXAMPLES OF QUANTIZED FIELD THEORIES</sup></span> $`n_{i}`$ particles with <a id="ix-210">momentum</a> $`k_{i}`$ is $`\Psi = \prod_{i = 1}^{\ell} ( \tilde{a}_{k_{i} \lambda} )^{n_{i}} \Psi_{o}`$. Then taking $`\int_{\Omega} N_{k\lambda} d^{3} \boldsymbol{k}`$ over $`\Omega`$ including the momenta $`k_{1} ,k_{2} ,\dots ,k_{j}`$ we get
 
 ```math
 \int_{\Omega} N_{k\lambda} d^{3} \boldsymbol{k} \Psi = \int_{\Omega} \tilde{a}_{k\lambda} a_{k\lambda} \prod_{i = 1}^{\ell} ( \tilde{a}_{k_{i} \lambda} )^{n_{i}} \Psi_{o} d^{3} \boldsymbol{k}
@@ -4064,11 +4064,11 @@ We take $`R = ( \hbar /mc )`$, the electron Compton wave-length since it is at t
 
 Actually $`\frac{\alpha^{3}}{3 \pi}`$ Ry = 136 Mc in frequency units. This gives an effect of the right sign and order of magnitude. Method due to Welton <a id="refback-14-1"></a>[[14]](#ref-14).
 
-The size of the log is wrong because the low-frequency cut-off was badly done. We find ∆$`E \sim 1600`$ Mc instead of the correct value of 1060 Mc. But physically the origin of the shift is correctly described in this way.
+The size of the log is wrong because the low-frequency cut-off was badly done. We find $`\Delta E \sim 1600`$ Mc instead of the correct value of 1060 Mc. But physically the origin of the shift is correctly described in this way.
 
 ## <a id="s-ia-theory-of-line-shift-and-line-width"></a>Ia. Theory of Line Shift and Line Width
 
-To make a better treatment of the effect of the radiation interaction on energy-levels, we must try to solve more exactly the equation of motion for the system atom plus radiation field. The effect of the field is shown not only in a shift of energy levels, but also in a finite _width_ of the levels due to real radiation. Roughly, if the state has a life-time $`T`$ for decay by radiation, the width Γ of the level, or the mean variation in energy of the emitted photons, is given by the uncertainty principle Γ $`\approx \hbar /T`$. The line-shift and line-width are effects of the same kind and cannot be correctly treated except in combination.
+To make a better treatment of the effect of the radiation interaction on energy-levels, we must try to solve more exactly the equation of motion for the system atom plus radiation field. The effect of the field is shown not only in a shift of energy levels, but also in a finite _width_ of the levels due to real radiation. Roughly, if the state has a life-time $`T`$ for decay by radiation, the width $`\Gamma`$ of the level, or the mean variation in energy of the emitted photons, is given by the uncertainty principle $`\Gamma \approx \hbar /T`$. The line-shift and line-width are effects of the same kind and cannot be correctly treated except in combination.
 
 So we make a theory now which treats the atom non-relativistically, but takes account properly of the radiation interaction. This means, we repeat the calculation of spontaneous emission by an atom, but now including the reaction of the radiation on the atom instead of taking the atom as given by a fixed charge-current oscillator.
 
@@ -4080,7 +4080,7 @@ For this sort of calculation it is always convenient to work in a special repres
 
 ### <a id="s-the-interaction-representation"></a>The Interaction Representation
 
-In the Schrödinger representation the wave-function Ψ satisfies the equation of motion
+In the Schrödinger representation the wave-function $`\Psi`$ satisfies the equation of motion
 
 <a id="eq-241"></a>
 
@@ -4106,7 +4106,7 @@ H_{I}^{S} = - \frac{1}{c} \int \sum_{\mu} j_{\mu}^{S} ( r ) A_{\mu}^{S} ( r ) d^
 
 because $`j_{\mu}^{S} ( r ) = ie \overline{\psi} \gamma_{\mu} \psi`$, and in this case $`\mathscr{H} = \sum_{\mu} \pi_{\mu} A_{\mu} - \mathscr{L} = - \mathscr{L}`$ because $`\pi_{\mu} = \partial \mathscr{L} /\partial \dot{A}_{\mu}`$, and $`\mathscr{L}_{I}`$ does not contain $`\dot{A}_{\mu}`$. All the operators in (242), (243) are time-independent<sup><a id="fnref-38" href="#fn-38">38</a></sup>, Schrödinger representation operators, and so are the given the label $`S`$.
 
-Now we choose a new wave function Φ$`( t )`$ which is given in terms of Ψ by
+Now we choose a new wave function $`\Phi ( t )`$ which is given in terms of $`\Psi`$ by
 
 <a id="eq-244"></a>
 
@@ -4114,7 +4114,7 @@ Now we choose a new wave function Φ$`( t )`$ which is given in terms of Ψ by
 \Psi ( t ) = \exp \left\{ - \frac{i}{\hbar} ( H_{A} + H_{M} ) t \right\} \Phi ( t ) \qquad \text{(244)}
 ```
 
-This Φ$`( t )`$ will be a constant for any state representing the atom and the Maxwell field without interaction. Thus the time-variation of Φ$`( t )`$ in an actual state describes _just_ the effect of the interaction in perturbing the atomic states. From (241) and (244), the time-variation of Φ is given by the Schrödinger equation
+This $`\Phi ( t )`$ will be a constant for any state representing the atom and the Maxwell field without interaction. Thus the time-variation of $`\Phi ( t )`$ in an actual state describes _just_ the effect of the interaction in perturbing the atomic states. From (241) and (244), the time-variation of $`\Phi`$ is given by the Schrödinger equation
 
 <a id="eq-245"></a>
 
@@ -4168,7 +4168,7 @@ i. e., the time variation of $`A_{\mu} ( r,t )`$ is the same as that of $`A_{\mu
 
 Consider the solution of Eq. (245) in which the atom is given initially in a stationary unperturbed state $`O`$ with energy $`E_{o}`$, the Maxwell <a id="ix-189">field</a> being in the vacuum state, with no photons present. Let $`\Phi_{o}`$ be the interaction representation <a id="ix-267">wave-function</a> representing the atom in state $`O`$ and the Maxwell field in the vacuum state, without interaction. $`\Phi_{o}`$ is independent of time.
 
-The initial condition Φ$`( t ) = \Phi_{o}`$ at time $`t = t_{o}`$ is a physically unreal one. It would mean putting the atom into existence at time 0 without any radiation field being excited at this time. This we cannot do physically. In fact the initial condition for an atom in an excited state will depend on how it got into the excited state. This cannot be formulated in a simple way: one needs a complicated model in order to describe the initial excitation of the atom.
+The initial condition $`\Phi ( t ) = \Phi_{o}`$ at time $`t = t_{o}`$ is a physically unreal one. It would mean putting the atom into existence at time 0 without any radiation field being excited at this time. This we cannot do physically. In fact the initial condition for an atom in an excited state will depend on how it got into the excited state. This cannot be formulated in a simple way: one needs a complicated model in order to describe the initial excitation of the atom.
 
 We are interested in calculating the variation with time of $`( \Phi_{o}^{*} \Phi ( t ) )`$, the probability amplitude for finding the atom still in the unperturbed state $`\Phi_{o}`$ at time $`t`$. By (245) we have
 
@@ -4284,7 +4284,7 @@ We write
 \frac{1}{a} \frac{da}{dt} = - \frac{1}{2} \Gamma - \frac{i}{\hbar} \Delta E \qquad \text{(260)}
 ```
 
-Then ∆$`E`$ and Γ are real constants given by
+Then $`\Delta E`$ and $`\Gamma`$ are real constants given by
 
 <a id="eq-261"></a>
 
@@ -4298,7 +4298,7 @@ Then ∆$`E`$ and Γ are real constants given by
 \Gamma = \frac{1}{8 \pi^{2} c} \int \frac{d^{3} \boldsymbol{k}}{| \boldsymbol{k} |} \sum_{n,\mu} | j_{\mu}^{k} ( n, 0 ) |^{2} \delta ( E_{n} - E_{0} + \hbar c | \boldsymbol{k} | ) \qquad \text{(262)}
 ```
 
-These are independent of $`t`$. Therefore the <a id="ix-8">amplitude</a> of the state $`\Phi_{o}`$ in the wave-function Φ$`( t )`$ is given for all $`t \gg t_{o}`$ by
+These are independent of $`t`$. Therefore the <a id="ix-8">amplitude</a> of the state $`\Phi_{o}`$ in the wave-function $`\Phi ( t )`$ is given for all $`t \gg t_{o}`$ by
 
 <a id="eq-263"></a>
 
@@ -4306,7 +4306,7 @@ These are independent of $`t`$. Therefore the <a id="ix-8">amplitude</a> of the 
 a ( t ) = ( \Phi_{o}^{*} \Phi ( t ) ) = \exp \left\{ - \frac{i}{\hbar} \Delta E ( t - t_{o} ) - \frac{1}{2} \Gamma ( t - t_{o} ) \right\} \qquad \text{(263)}
 ```
 
-The state $`\Phi_{o}`$, as a result of the perturbation by the radiation <a id="ix-196">field</a>, has its energy shifted by ∆$`E`$, and decays exponentially like
+The state $`\Phi_{o}`$, as a result of the perturbation by the radiation <a id="ix-196">field</a>, has its energy shifted by $`\Delta E`$, and decays exponentially like
 
 ```math
 | a ( t ) |^{2} = e^{- \Gamma ( t - t_{o} )} \quad ( 2 6 3 / a )
@@ -4316,9 +4316,9 @@ The state $`\Phi_{o}`$, as a result of the perturbation by the radiation <a id="
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p56" href="book.pdf#page=62" target="_blank" title="This page in the PDF"><sup>[p. 56]</sup></a> <sup>EXAMPLES OF QUANTIZED FIELD THEORIES</sup>
 
-Comparing (232) and (262), we see that Γ is exactly the total probability per unit time of radiation from the state $`o`$ to all other states $`n`$, calculated neglecting radiation reaction. This gives the physical interpretation for the decay law (263/a). When the denominators in (261) have zeroes, the integration over $`| \boldsymbol{k} |`$ is to be taken as a Cauchy principal value. The energy shift ∆$`E`$ is exactly what would be obtained from elementary second-order perturbation theory, if the difficulties arising from vanishing denominators were just ignored.
+Comparing (232) and (262), we see that $`\Gamma`$ is exactly the total probability per unit time of radiation from the state $`o`$ to all other states $`n`$, calculated neglecting radiation reaction. This gives the physical interpretation for the decay law (263/a). When the denominators in (261) have zeroes, the integration over $`| \boldsymbol{k} |`$ is to be taken as a Cauchy principal value. The energy shift $`\Delta E`$ is exactly what would be obtained from elementary second-order perturbation theory, if the difficulties arising from vanishing denominators were just ignored.
 
-We calculate now the spectrum of radiation emitted in the transition from the level $`o`$ to the level $`n`$, including effects of the level shifts ∆$`E_{o}`$ and ∆$`E_{n}`$ and the widths $`\Gamma_{o}`$ and $`\Gamma_{n}`$. Let $`b_{nk}`$ be the amplitude at time $`t`$, of the state in which the atom is in state $`n`$ and the photon is present with propagation vector $`k`$. The equation of motion for $`b_{nk}`$, including effects of radiation out of the state $`n`$, is
+We calculate now the spectrum of radiation emitted in the transition from the level $`o`$ to the level $`n`$, including effects of the level shifts $`\Delta E_{o}`$ and $`\Delta E_{n}`$ and the widths $`\Gamma_{o}`$ and $`\Gamma_{n}`$. Let $`b_{nk}`$ be the amplitude at time $`t`$, of the state in which the atom is in state $`n`$ and the photon is present with propagation vector $`k`$. The equation of motion for $`b_{nk}`$, including effects of radiation out of the state $`n`$, is
 
 <a id="eq-264"></a>
 
@@ -4731,7 +4731,7 @@ Then we have
 \begin{aligned} \left( \Box^{2} - \mu^{2} \right) \Delta_{R} ( x ) &= \left( \Box^{2} - \mu^{2} \right) \Delta_{A} ( x ) = - \delta^{4} ( x ) \\ \left( \Box^{2} - \mu^{2} \right) \Delta ( x ) &= 0 \quad \Delta ( x ) = ( \Delta_{A} - \Delta_{R} ) ( x ) \end{aligned} \qquad \text{(302)}
 ```
 
-with the boundary conditions as before. And the ∆-functions are exact analogues of the $`D`$-functions, the $`D`$-functions being the special case $`\mu = 0`$. Instead of (207) we have by making the formal substitution $`k^{2} \to k^{2} + \mu^{2}`$
+with the boundary conditions as before. And the $`\Delta`$-functions are exact analogues of the $`D`$-functions, the $`D`$-functions being the special case $`\mu = 0`$. Instead of (207) we have by making the formal substitution $`k^{2} \to k^{2} + \mu^{2}`$
 
 <a id="eq-303"></a>
 
@@ -4759,7 +4759,7 @@ Hence using (301) and the notation (110)
 S ( x ) = \frac{1}{( 2 \pi )^{3}} \int e^{ik \cdot x} ( {k\!\!\!/} + i\mu ) \delta ( k^{2} + \mu^{2} ) \epsilon ( k ) d^{4} k \qquad \text{(305)}
 ```
 
-Note the projection operator $`\Lambda_{+}`$ appearing here, as defined by (115) with the <a id="ix-211">momentum</a> $`p = \hbar k`$. Thus the $`S`$-function distinguishes automatically between the electron states $`k_{0}`$ = +$`\sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$ and the positron states $`k_{0} = - \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$
+Note the projection operator $`\Lambda_{+}`$ appearing here, as defined by (115) with the <a id="ix-211">momentum</a> $`p = \hbar k`$. Thus the $`S`$-function distinguishes automatically between the electron states $`k_{0} = + \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$ and the positron states $`k_{0} = - \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$
 
 ### <a id="s-fourier-analysis-of-operators-2"></a>Fourier Analysis of Operators
 
@@ -4771,7 +4771,7 @@ We analyze $`\psi_{\alpha}`$ into Fourier components, written in a quite general
 \psi_{\alpha} ( x ) = Q \int d^{3} \boldsymbol{k} \left( \frac{\mu^{2}}{| \boldsymbol{k} |^{2} + \mu^{2}} \right)^{1 / 4} \left\{ \sum_{u^{+}} u_{\alpha} e^{i \boldsymbol{k} \cdot \boldsymbol{x}} b_{ku} + \sum_{u^{-}} u_{\alpha} e^{- i \boldsymbol{k} \cdot \boldsymbol{x}} b_{ku} \right\} \qquad \text{(306)}
 ```
 
-where, as in (211), the factor $`\left( \mu^{2} / ( | \boldsymbol{k} |^{2} + \mu^{2} ) \right)^{1 / 4}`$ only makes the notation simpler. The integration is over all 4-vectors $`k`$ with $`k_{0}`$ = +$`\sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$. For each $`k`$, the sum $`\sum u^{+}`$ is over the two spin-states $`u`$ satisfying, by (111), the equation
+where, as in (211), the factor $`\left( \mu^{2} / ( | \boldsymbol{k} |^{2} + \mu^{2} ) \right)^{1 / 4}`$ only makes the notation simpler. The integration is over all 4-vectors $`k`$ with $`k_{0} = + \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$. For each $`k`$, the sum $`\sum u^{+}`$ is over the two spin-states $`u`$ satisfying, by (111), the equation
 
 <a id="eq-307"></a>
 
@@ -5005,7 +5005,7 @@ Take any creation operator $`b_{ku}^{*}`$. As a special case of (310) we have id
 b_{ku}^{*} b_{ku}^{*} = 0 \qquad \text{(323)}
 ```
 
-Given any state Ψ, the result of creating _two_ electrons with frequency $`k`$ and spin $`u`$ in that state is $`b_{ku}^{*} b_{ku}^{*}`$Ψ = 0. Thus there are no states in which two electrons have the same momentum and spin. So we have the Pauli exclusion principle valid for both electrons and positrons. Also, an electron and a positron do not exclude each other.
+Given any state $`\Psi`$, the result of creating _two_ electrons with frequency $`k`$ and spin $`u`$ in that state is $`b_{ku}^{*} b_{ku}^{*} \Psi = 0`$. Thus there are no states in which two electrons have the same momentum and spin. So we have the Pauli exclusion principle valid for both electrons and positrons. Also, an electron and a positron do not exclude each other.
 
 It is a very great success of the general <a id="ix-192">field</a> theory, that it has given us the Pauli principle automatically, not by special hypothesis as in the old particle theory of electrons.<sup><a id="fnref-45" href="#fn-45">45</a></sup>
 
@@ -5358,7 +5358,7 @@ For example, consider an atom with 2 electrons in states $`\psi_{1}`$ and $`\psi
 \Psi = b_{1}^{*} b_{2}^{*} \Psi_{o} \qquad \text{(354)}
 ```
 
-where $`\Psi_{o}`$ is the vacuum state. In (354) there is no arbitrariness; an interchange of the indices 1 and 2 will only change Ψ into $`-`$Ψ which means no physical change. Now consider a 2-particle interaction operator
+where $`\Psi_{o}`$ is the vacuum state. In (354) there is no arbitrariness; an interchange of the indices 1 and 2 will only change $`\Psi`$ into $`- \Psi`$ which means no physical change. Now consider a 2-particle interaction operator
 
 <a id="eq-355"></a>
 
@@ -5366,7 +5366,7 @@ where $`\Psi_{o}`$ is the vacuum state. In (354) there is no arbitrariness; an i
 V = \tfrac{1}{2} \int \int d^{3} \boldsymbol{r}_{1} d^{3} \boldsymbol{r}_{2} \{ \psi^{*} ( r_{1} ) \psi ( r_{1} ) \} V ( r_{1} - r_{2} ) \{ \psi^{*} ( r_{2} ) \psi ( r_{2} ) \} \qquad \text{(355)}
 ```
 
-For example, $`V`$ may be the Coulomb potential between two electrons, which is not included in the Lagrangian (331). The $`\frac{1}{2}`$ is put in so as to count each pair of points $`r_{1} , r_{2}`$ only once. We calculate the matrix element of $`V`$ for a transition from Ψ to a state
+For example, $`V`$ may be the Coulomb potential between two electrons, which is not included in the Lagrangian (331). The $`\frac{1}{2}`$ is put in so as to count each pair of points $`r_{1} , r_{2}`$ only once. We calculate the matrix element of $`V`$ for a transition from $`\Psi`$ to a state
 
 ```math
 \Psi^{\prime} = b_{3}^{*} b_{4}^{*} \Psi_{o}
@@ -5674,7 +5674,7 @@ This equation (382) is a guiding equation telling us that a certain divergent ex
 J_{\nu} = 8 ( q^{2} e_{\nu} - e \cdot qq_{\nu} ) \int_{0}^{1} dz ( z - z^{2} ) \int_{C} \frac{dk}{\{ k^{2} + \mu^{2} + ( z - z^{2} ) q^{2} \}^{2}} \qquad \text{(383)}
 ```
 
-For any positive Λ the integral
+For any positive $`\Lambda`$ the integral
 
 <a id="eq-384"></a>
 
@@ -5690,7 +5690,7 @@ is convergent and can be evaluated by integrating for $`k_{0}`$ up the imaginary
 I_{\Lambda} = i \int \int \int \int \frac{dk_{1} dk_{2} dk_{3} dk_{0}}{( k_{1}^{2} + k_{2}^{2} + k_{3}^{2} + k_{0}^{2} + \Lambda )^{3}} = 2 \pi^{2} i \int_{0}^{\infty} \frac{k^{3} dk}{( k^{2} + \Lambda )^{3}} = \pi^{2} i \int_{0}^{\infty} \frac{xdx}{( x + \Lambda )^{3}} = \frac{\pi^{2} i}{2 \Lambda} \qquad \text{(385)}
 ```
 
-Hence integrating with respect to Λ
+Hence integrating with respect to $`\Lambda`$
 
 <a id="eq-386"></a>
 
@@ -5714,7 +5714,7 @@ is logarithmically divergent for large $`k`$. Its value is
 
 where $`R`$ is the logarithmic factor and is independent of $`q`$.
 
-Using (386) and (387) in (383), with Λ = $`\mu^{2} + ( z - z^{2} ) q^{2}`$, we get
+Using (386) and (387) in (383), with $`\Lambda = \mu^{2} + ( z - z^{2} ) q^{2}`$, we get
 
 <a id="eq-388"></a>
 
@@ -5786,7 +5786,7 @@ and thus by comparison
 \omega = \frac{2 \pi^{p/ 2}}{\Gamma ( p/ 2 )}
 ```
 
-For $`p = 4`$, we have Γ(2) = 1, $`\omega = 2 \pi^{2}`$. For $`p = 3`$, we have Γ$`( \tfrac{3}{2} ) = \frac{\pi}{2} \sqrt{, \omega} = \frac{2 \pi^{3 / 2}}{\sqrt{\pi} / 2} = 4 \pi`$, etc.
+For $`p = 4`$, we have $`\Gamma`$(2) = 1, $`\omega = 2 \pi^{2}`$. For $`p = 3`$, we have $`\Gamma ( \tfrac{3}{2} ) = \frac{\pi}{2} \sqrt{, \omega} = \frac{2 \pi^{3 / 2}}{\sqrt{\pi} / 2} = 4 \pi`$, etc.
 
 ### <a id="s-physical-meaning-of-the-vacuum-polarization"></a>Physical Meaning of the Vacuum Polarization
 
@@ -6038,7 +6038,7 @@ There are two different interaction representations which we can use. The first 
 \Box^{2} A_{\nu} = 0 \qquad \text{(414)}
 ```
 
-The wave-function Φ$`( t )`$ in the BIR satisfies the Schrödinger equation
+The wave-function $`\Phi ( t )`$ in the BIR satisfies the Schrödinger equation
 
 <a id="eq-415"></a>
 
@@ -6197,7 +6197,7 @@ The matrix element $`M`$ is
 M = ( \Phi_{B}^{*} U \Phi_{A} ) \qquad \text{(419)}
 ```
 
-Here $`U \Phi_{A}`$ is the state which is obtained at $`t`$ = +$`\infty`$ by solving the <a id="ix-265">equation</a> of motion (417) with the initial condition Φ = $`\Phi_{A}`$ at $`t = -\infty . U`$ can easily be written down as a perturbation expansion in the operators $`H^{e}`$ and $`H_{R}`$,
+Here $`U \Phi_{A}`$ is the state which is obtained at $`t = + \infty`$ by solving the <a id="ix-265">equation</a> of motion (417) with the initial condition $`\Phi = \Phi_{A}`$ at $`t = -\infty . U`$ can easily be written down as a perturbation expansion in the operators $`H^{e}`$ and $`H_{R}`$,
 
 <a id="eq-420"></a>
 
@@ -6321,7 +6321,7 @@ The momentum representation of $`D_{F}`$ is
 D_{F} ( x ) = \frac{- 2 i}{( 2 \pi )^{4}} \int_{F} e^{ik \cdot x} \frac{d^{4} k}{k^{2}} \qquad \text{(430)}
 ```
 
-The contour of integration here is along the real axis, below the pole at $`k_{0} = -| \boldsymbol{k} |`$ and above the pole at $`k_{0}`$ = +$`| \boldsymbol{k} |`$, in the $`k_{0}`$ plane:
+The contour of integration here is along the real axis, below the pole at $`k_{0} = -| \boldsymbol{k} |`$ and above the pole at $`k_{0} = + | \boldsymbol{k} |`$, in the $`k_{0}`$ plane:
 
 ![Figure 6 (p. 83)](images/fig-p089-1.png)
 
@@ -6593,7 +6593,7 @@ The total transition probability is thus
 w = c | K |^{2} \frac{1}{( 2 \pi )^{2}} \left( \frac{mc^{2}}{E^{\prime}} \frac{\hbar c}{2 k_{0}^{\prime}} \right) \frac{dk_{1}^{\prime} dk_{2}^{\prime} dk_{3}^{\prime}}{d ( p_{0}^{\prime} + k_{0}^{\prime} )} \qquad \text{(458)}
 ```
 
-We write this as a probability for scattering the _photon_ with frequency $`k_{0}^{\prime}`$ into a unit solid angle $`d`$Ω. Then using momentum conservation, we have
+We write this as a probability for scattering the _photon_ with frequency $`k_{0}^{\prime}`$ into a unit solid angle $`d \Omega`$. Then using momentum conservation, we have
 
 <a id="eq-459"></a>
 
@@ -6609,7 +6609,7 @@ Hence finally
 w = c | K |^{2} \frac{1}{( 2 \pi )^{2}} \frac{\hbar c}{2 k_{0}} k_{0}^{\prime 2} d \Omega \qquad \text{(460)}
 ```
 
-The differential cross-section for scattering the photon of frequency $`k_{0}`$ into solid angle $`d`$Ω is then
+The differential cross-section for scattering the photon of frequency $`k_{0}`$ into solid angle $`d \Omega`$ is then
 
 ```math
 \sigma = \frac{wV_{1} V_{2}}{c}
@@ -6925,7 +6925,7 @@ As in (453) we have
 K = \frac{e^{2}}{2 \hbar^{2} c^{2} \mu^{2}} \overline{u}^{\prime} ( {e\!\!\!/} {k\!\!\!/}^{\prime} {e\!\!\!/}^{\prime} + {e\!\!\!/}^{\prime} {k\!\!\!/} {e\!\!\!/} ) u \qquad \text{(473)}
 ```
 
-The decay probability per unit volume per unit time into a solid angle $`d`$Ω for _one_ of the photons is
+The decay probability per unit volume per unit time into a solid angle $`d \Omega`$ for _one_ of the photons is
 
 ```math
 w = c | K |^{2} \frac{1}{( 2 \pi )^{2}} \left( \frac{\hbar c}{2 \mu} \right)^{2} \frac{dk_{1} dk_{2} dk_{3}}{d ( k_{0} + k_{0}^{\prime} )}
@@ -7164,7 +7164,7 @@ For the <a id="ix-21">cross-section</a> calculation see again Heitler, $`§ 2 0 
 
 # General Theory of Free Particle Scattering
 
-We have shown how (421) leads to matrix elements for standard scattering processes, from which cross-sections can be calculated. In each case we used only the term $`n = 2`$ in (421), which happened to be the lowest term giving a contribution to these processes. The higher terms $`n = 4 , 6 ,\dots`$ will also give contributions to the matrix elements for these processes, contributions which are collectively called “radiative corrections”. It turns out that the results without radiative corrections agree with the experimental scattering cross-sections in all cases. The experiments are never accurate to better than a few percent, and the radiative corrections are always smaller than the lowest-order terms by at least one power of $`( e^{2} / 4 \pi \hbar c )`$ = ($`1 / 137`$). Thus the study of the radiative corrections for scattering processes will not lead to any directly observable effects.
+We have shown how (421) leads to matrix elements for standard scattering processes, from which cross-sections can be calculated. In each case we used only the term $`n = 2`$ in (421), which happened to be the lowest term giving a contribution to these processes. The higher terms $`n = 4 , 6 ,\dots`$ will also give contributions to the matrix elements for these processes, contributions which are collectively called “radiative corrections”. It turns out that the results without radiative corrections agree with the experimental scattering cross-sections in all cases. The experiments are never accurate to better than a few percent, and the radiative corrections are always smaller than the lowest-order terms by at least one power of $`( e^{2} / 4 \pi \hbar c ) = ( 1 / 137 )`$. Thus the study of the radiative corrections for scattering processes will not lead to any directly observable effects.
 
 Nevertheless we shall work out a method of calculating the high-order terms of (421). This method turns out to be simplest and easiest to explain when we are discussing scattering problems. Incidentally we shall see what the radiative corrections to scattering look like, and we shall learn something about the nature of radiative corrections in general. Finally at the end we shall be able to use the method of calculation in order to find the radiative corrections to the motion of an electron in a hydrogen atom, which is the case in which these small effects can be accurately observed, but where the pure scattering theory is not directly applicable.
 
@@ -7376,7 +7376,7 @@ this being a number and not an operator. Therefore (506) gives $`\sum \mathcal{O
 \mathcal{O} = N ( \mathcal{O} ) + \Sigma \qquad \text{(508)}
 ```
 
-where Σ is a sum of terms of the form (505). The theorem is true for each term (505) and so is true for Σ. The theorem is trivially true for $`N ( \mathcal{O} )`$, because $`\langle \mathcal{P} \mathcal{Q} \rangle_{o} = 0`$ for every pair of factors $`\mathcal{P} , \mathcal{Q}`$ in the order in which they occur in $`N ( \mathcal{O} )`$, and so all normal constituents (504) of $`N ( \mathcal{O} )`$ are zero except the constituent $`N ( \mathcal{O} )`$ itself. Therefore the theorem holds for every $`\mathcal{O}`$ given by (508), and this completes the proof.
+where $`\Sigma`$ is a sum of terms of the form (505). The theorem is true for each term (505) and so is true for $`\Sigma`$. The theorem is trivially true for $`N ( \mathcal{O} )`$, because $`\langle \mathcal{P} \mathcal{Q} \rangle_{o} = 0`$ for every pair of factors $`\mathcal{P} , \mathcal{Q}`$ in the order in which they occur in $`N ( \mathcal{O} )`$, and so all normal constituents (504) of $`N ( \mathcal{O} )`$ are zero except the constituent $`N ( \mathcal{O} )`$ itself. Therefore the theorem holds for every $`\mathcal{O}`$ given by (508), and this completes the proof.
 
 <div align="right"><a href="book.pdf#page=103" target="_blank" title="This page in the PDF"><sup>[p. 97]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -7598,7 +7598,7 @@ appearing in (519). Since $`( p,u )`$ are the <a id="ix-208">momentum</a> and sp
 p^{2} + \mu^{2} = 0 , \quad ( {p\!\!\!/} - i\mu ) u = 0 \qquad \text{(521)}
 ```
 
-when we evaluate Σ$`( p )`$ in (519). So using (376), (585) and following the same method that was used in evaluating (377)<sup><a id="fnref-74" href="#fn-74">74</a></sup>
+when we evaluate $`\Sigma ( p )`$ in (519). So using (376), (585) and following the same method that was used in evaluating (377)<sup><a id="fnref-74" href="#fn-74">74</a></sup>
 
 <a id="eq-522"></a>
 
@@ -7614,7 +7614,7 @@ where we changed the origin of the $`k`$ integration by the replacement $`k \to 
 \Sigma ( p ) = 2 \int_{0}^{1} dzi\mu ( 1 + z ) \{ 2 i\pi^{2} ( R - \log z ) \} = - \pi^{2} \mu [ 6 R + 5 ] = - 6 \pi^{2} \mu R^{\prime} \qquad \text{(523)}
 ```
 
-Thus Σ$`( p )`$ is a logarithmically divergent constant, depending only on the electron mass and independent of the state of the electron. The difference $`5 / 6`$ between $`R`$ and $`R^{\prime}`$ is of course not significant. Substituting (523) into (519) gives the value of $`M_{2}`$
+Thus $`\Sigma ( p )`$ is a logarithmically divergent constant, depending only on the electron mass and independent of the state of the electron. The difference $`5 / 6`$ between $`R`$ and $`R^{\prime}`$ is of course not significant. Substituting (523) into (519) gives the value of $`M_{2}`$
 
 <a id="eq-524"></a>
 
@@ -7806,7 +7806,7 @@ and
 e_{\mu} = e_{\mu} ( q ) \qquad \text{(545)}
 ```
 
-The operator $`U_{1}`$ gives transitions from a one-electron state only to states consisting of an electron and a photon. This is just the bremsstrahlung process, scattering of the electron with real photon emission, and the matrix element for it is given by (484). In any scattering experiment, this process will of course go on at the same time as the scattering without radiation. Experimentally, the scattering with photon emission will only be separable from the radiationless scattering if the emitted photon has an energy greater than some limit ∆$`E`$, roughly equal to the energy resolution with which the energy of the electron can be measured. The scattering with emission of soft quanta (low frequency, $`k^{\prime}`$ small) will always be included in the radiationless scattering cross-section. Therefore we shall be interested in the value of $`M_{1}`$ for a final state consisting of the electron $`( p^{\prime} u^{\prime} )`$ and a photon with potentials (440), in the case where $`k^{\prime}`$ is so small as to be negligible in comparison with $`p , p^{\prime}`$ and $`q`$. In this case (484) gives
+The operator $`U_{1}`$ gives transitions from a one-electron state only to states consisting of an electron and a photon. This is just the bremsstrahlung process, scattering of the electron with real photon emission, and the matrix element for it is given by (484). In any scattering experiment, this process will of course go on at the same time as the scattering without radiation. Experimentally, the scattering with photon emission will only be separable from the radiationless scattering if the emitted photon has an energy greater than some limit $`\Delta E`$, roughly equal to the energy resolution with which the energy of the electron can be measured. The scattering with emission of soft quanta (low frequency, $`k^{\prime}`$ small) will always be included in the radiationless scattering cross-section. Therefore we shall be interested in the value of $`M_{1}`$ for a final state consisting of the electron $`( p^{\prime} u^{\prime} )`$ and a photon with potentials (440), in the case where $`k^{\prime}`$ is so small as to be negligible in comparison with $`p , p^{\prime}`$ and $`q`$. In this case (484) gives
 
 <a id="eq-546"></a>
 
@@ -7938,9 +7938,9 @@ M_{2 2} = \frac{e^{3}}{8 \hbar^{2} c^{2}} \int \int \int dxdx_{1} dx_{2} \sum_{\
 = - \frac{ie^{3}}{( 2 \pi )^{4} \hbar^{2} c^{2}} \left( \overline{u}^{\prime} {e\!\!\!/} \frac{1}{{p\!\!\!/} - i\mu} \Sigma ( p ) u \right) \qquad \text{(558)}
 ```
 
-with Σ$`( p )`$ given by(520).
+with $`\Sigma ( p )`$ given by(520).
 
-Before discussing Σ$`( p )`$ we must look at the factor $`\frac{1}{{p\!\!\!/} - i\mu}`$ which appears in (558). This factor is
+Before discussing $`\Sigma ( p )`$ we must look at the factor $`\frac{1}{{p\!\!\!/} - i\mu}`$ which appears in (558). This factor is
 
 <a id="eq-559"></a>
 
@@ -8000,9 +8000,9 @@ In (564) the inadmissible factor (559) is replaced by something finite and mathe
 \frac{1}{{p\!\!\!/} + {\epsilon\!\!\!/} + {\epsilon\!\!\!/}^{\prime} - i\mu} = \frac{{p\!\!\!/} + {\epsilon\!\!\!/} + {\epsilon\!\!\!/}^{\prime} + i\mu}{2 p \cdot ( \epsilon + \epsilon^{\prime} ) + ( \epsilon + \epsilon^{\prime} )^{2}} \sim - \frac{{p\!\!\!/} + i\mu}{2 p_{0} ( \epsilon_{0} + \epsilon_{0}^{\prime} )} \qquad \text{(565)}
 ```
 
-Hence when evaluating Σ$`( p + \epsilon )`$ we need retain only terms of order zero and one in $`\epsilon_{0}`$; the terms of order two and higher are negligible, because even when multiplied by (565) they tend to zero as $`T \to \infty`$.
+Hence when evaluating $`\Sigma ( p + \epsilon )`$ we need retain only terms of order zero and one in $`\epsilon_{0}`$; the terms of order two and higher are negligible, because even when multiplied by (565) they tend to zero as $`T \to \infty`$.
 
-Keeping only terms of order zero and one in $`\epsilon`$, Σ$`( p + \epsilon )`$ becomes
+Keeping only terms of order zero and one in $`\epsilon , \Sigma ( p + \epsilon )`$ becomes
 
 <a id="eq-566"></a>
 
@@ -8026,7 +8026,7 @@ Here we have used the identity
 
 which is valid for any two operators $`A`$ and $`B`$, commuting or not, if the series on the RHS converges in some sense. This can be seen at once by multiplying through by $`A + B`$; then the condition becomes $`( B/A )^{n} \to 0`$ in some sense.
 
-In (564) we may use the conditions (521), and these give for Σ$`( p )`$ the constant value (523). The integral $`I_{\alpha} ( p )`$ is like Σ$`( p )`$ logarithmically divergent for large $`k`$, and it is also logarithmically divergent for small $`k`$, which Σ$`( p )`$ is not. We shall not attempt to evaluate $`I_{\alpha} ( p )`$ mathematically. From general principles of covariance we can say what is its form as a function of $`p`$. For general $`p`$ not satisfying (521), $`I_{\alpha} ( p )`$ is a Dirac matrix transforming like a vector under Lorentz transformations, and therefore must be of the form
+In (564) we may use the conditions (521), and these give for $`\Sigma ( p )`$ the constant value (523). The integral $`I_{\alpha} ( p )`$ is like $`\Sigma ( p )`$ logarithmically divergent for large $`k`$, and it is also logarithmically divergent for small $`k`$, which $`\Sigma ( p )`$ is not. We shall not attempt to evaluate $`I_{\alpha} ( p )`$ mathematically. From general principles of covariance we can say what is its form as a function of $`p`$. For general $`p`$ not satisfying (521), $`I_{\alpha} ( p )`$ is a Dirac matrix transforming like a vector under Lorentz transformations, and therefore must be of the form
 
 <a id="eq-569"></a>
 
@@ -8364,7 +8364,7 @@ were present as usual, while all oscillations not satisfying (601) were simply a
 \Delta E = \hbar cr \qquad \text{(602)}
 ```
 
-In the modified Maxwell theory the $`D_{F}`$ function will still be given by the integral (431), the $`k_{1} ,k_{2} ,k_{3}`$ integrations being limited by (601), and the $`k_{0}`$ integration being taken as usual along the whole real axis from $`-\infty`$ to +$`\infty`$. Let $`\Lambda^{r} ( p,p^{\prime} )`$ and $`\Lambda_{c}^{r} ( p,p^{\prime} )`$ be the integrals which replace Λ$`( p,p^{\prime} )`$ and $`\Lambda_{c} ( p,p^{\prime} )`$ when the Maxwell field is modified. We calculate the differences (Λ $`- \Lambda^{r}`$) and $`( \Lambda_{c} - \Lambda_{c}^{r} )`$, considering these integrals only in the limit of small $`r`$, neglecting all terms which tend to zero with $`r`$. This means that we may neglect terms containing either $`k`$ or $`x`$ as a factor in the numerator of integrals such as (591) or (594).
+In the modified Maxwell theory the $`D_{F}`$ function will still be given by the integral (431), the $`k_{1} ,k_{2} ,k_{3}`$ integrations being limited by (601), and the $`k_{0}`$ integration being taken as usual along the whole real axis from $`-\infty`$ to +$`\infty`$. Let $`\Lambda^{r} ( p,p^{\prime} )`$ and $`\Lambda_{c}^{r} ( p,p^{\prime} )`$ be the integrals which replace $`\Lambda ( p,p^{\prime} )`$ and $`\Lambda_{c} ( p,p^{\prime} )`$ when the Maxwell field is modified. We calculate the differences $`( \Lambda - \Lambda^{r} )`$ and $`( \Lambda_{c} - \Lambda_{c}^{r} )`$, considering these integrals only in the limit of small $`r`$, neglecting all terms which tend to zero with $`r`$. This means that we may neglect terms containing either $`k`$ or $`x`$ as a factor in the numerator of integrals such as (591) or (594).
 
 In (583) there is just one factor $`D_{F}`$. Thus $`\Lambda^{r} ( p,p^{\prime} )`$ is obtained from (584) simply by restricting the $`k_{1} ,k_{2} ,k_{3}`$ integration by (601). We can now follow the reduction of (584) to the form (594), except that we do not shift the origin of the $`k`$-integration through $`( xp_{y} )`$ since this would disturb the <a id="ix-145">condition</a> (601). Dropping terms in the numerator having $`k`$ or $`x`$ as a factor, this gives the result
 
@@ -8500,7 +8500,7 @@ M_{2} + M_{2}^{\prime} = - \frac{\alpha}{3 \pi} \left\{ \log \frac{\mu}{2 r} + \
 
 ## <a id="s-treatment-of-low-frequency-photons-the-infra-red-catastrophe"></a>The Treatment of Low-Frequency Photons. The Infra-Red Catastrophe.
 
-The second-order correction (617) to the scattering matrix element $`M_{0}`$ has been made convergent by only taking into account the effects of photons with energy greater than ∆$`E`$ according to (603). When ∆$`E \to 0`$ the correction diverges logarithmically, and this divergence must now be interpreted.
+The second-order correction (617) to the scattering matrix element $`M_{0}`$ has been made convergent by only taking into account the effects of photons with energy greater than $`\Delta E`$ according to (603). When $`\Delta E \to 0`$ the correction diverges logarithmically, and this divergence must now be interpreted.
 
 In the approximation where $`| \boldsymbol{p} |^{2}`$ and $`| \boldsymbol{p}^{\prime} |^{2}`$ are small compared with $`\mu^{2}`$, (546) gives
 
@@ -8550,7 +8550,7 @@ neglecting terms of fourth order in the radiation interaction. If we consider in
 
 So the contributions to (617) from low-frequency virtual photons serve only to compensate exactly the probability for scattering with emission of low-frequency real photons. The non-radiative probability is decreased by the effects of low-frequency virtual photons, so that the total scattering probability, radiative plus non-radiative, is essentially independent of the presence of very low-frequency photons. The total scattering probability is thus a finite quantity free from any infra-red divergence.
 
-To describe correctly the radiative corrections to scattering it is essential to specify the critical energy ∆$`E`$ below which real photons will not be detected. Ideally we suppose that in each scattering event a photon of energy greater than ∆$`E`$ is detected with 100% efficiency, a photon of energy less than ∆$`E`$ with zero efficiency. Then the total observed probability for non-radiative scattering is given by (621), with $`M_{2} + M_{2}^{\prime}`$ given by (617) and
+To describe correctly the radiative corrections to scattering it is essential to specify the critical energy $`\Delta E`$ below which real photons will not be detected. Ideally we suppose that in each scattering event a photon of energy greater than $`\Delta E`$ is detected with 100% efficiency, a photon of energy less than $`\Delta E`$ with zero efficiency. Then the total observed probability for non-radiative scattering is given by (621), with $`M_{2} + M_{2}^{\prime}`$ given by (617) and
 
 <a id="eq-623"></a>
 
@@ -8645,7 +8645,7 @@ Non-radiative scattering occurs only between states for which
 q_{0} = 0 , \quad | \boldsymbol{p} | = | \boldsymbol{p}^{\prime} | \qquad \text{(627)}
 ```
 
-The cross-section for scattering between the states (542), per element of solid angle $`d`$Ω in the direction of $`p^{\prime}`$, is without radiative corrections
+The cross-section for scattering between the states (542), per element of solid angle $`d \Omega`$ in the direction of $`p^{\prime}`$, is without radiative corrections
 
 <a id="eq-628"></a>
 
@@ -8717,7 +8717,7 @@ The second-order radiative correction to $`M_{0}`$ is given by (617), which in t
 M_{2} + M_{2}^{\prime} = - \frac{\alpha}{3 \pi} \left\{ \log \frac{\mu}{2 r} + \tfrac{1 1}{2 4} - \tfrac{1}{5} \right\} \frac{q^{2}}{\mu^{2}} M_{0} - \frac{\alpha}{2} \frac{e}{\hbar c\mu} ( u^{\prime *} {q\!\!\!/} u ) V ( \boldsymbol{q} ) \delta ( q_{0} ) \qquad \text{(632)}
 ```
 
-This gives a second order correction to the cross-section $`\sigma_{0}`$ according to (621). The total non-radiative cross-section, for <a id="ix-242">scattering</a> without the emission of a photon of energy greater than ∆$`E`$, becomes
+This gives a second order correction to the cross-section $`\sigma_{0}`$ according to (621). The total non-radiative cross-section, for <a id="ix-242">scattering</a> without the emission of a photon of energy greater than $`\Delta E`$, becomes
 
 <a id="eq-633"></a>
 
@@ -8769,7 +8769,7 @@ To remove the dependence of (637) on $`r`$ we must consider the cross-section fo
 
 and therefore for all possible photons the momentum $`\hbar | \boldsymbol{k}^{\prime} |`$ will be very small compared with the electron momentum $`\hbar | \boldsymbol{p} |`$.<sup><a id="fnref-83" href="#fn-83">83</a></sup> Thus the recoil of the electron, arising from the momentum carried off by the photon,<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=125" target="_blank" title="This page in the PDF"><sup>[p. 119]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p120" href="book.pdf#page=126" target="_blank" title="This page in the PDF"><sup>[p. 120]</sup></a> <sup>SCATTERING BY A STATIC POTENTIAL</sup></span> can always be neglected. The matrix element and probability for radiative scattering will be given by (618) and (620), even when the photon takes away a large fraction of the kinetic energy of the electron.
 
-We imagine a scattering experiment in which only the direction of the emerging electron is measured and not its energy. Then the radiative <a id="ix-53">cross-section</a> $`\overline{\sigma}_{R}`$ will measure the total probability of scattering the electron into a <a id="ix-15">solid</a> angle $`d`$Ω with emission of a photon having any frequency between the lower limit $`r`$ and the upper limit $`k_{\max}`$ given by (638). The observed cross-section will be
+We imagine a scattering experiment in which only the direction of the emerging electron is measured and not its energy. Then the radiative <a id="ix-53">cross-section</a> $`\overline{\sigma}_{R}`$ will measure the total probability of scattering the electron into a <a id="ix-15">solid</a> angle $`d \Omega`$ with emission of a photon having any frequency between the lower limit $`r`$ and the upper limit $`k_{\max}`$ given by (638). The observed cross-section will be
 
 <a id="eq-639"></a>
 
@@ -8777,7 +8777,7 @@ We imagine a scattering experiment in which only the direction of the emerging e
 \sigma_{T} = \overline{\sigma}_{N} + \overline{\sigma}_{R} \qquad \text{(639)}
 ```
 
-with the same low-frequency cut-off $`r`$ in both $`\overline{\sigma}_{N}`$ and $`\overline{\sigma}_{R}`$. Thus $`\sigma_{T}`$ gives the cross-section for scattering into a given solid angle $`d`$Ω with or without photon emission. Being directly observed, $`\sigma_{T}`$ must be divergence-free and independent of $`r`$.
+with the same low-frequency cut-off $`r`$ in both $`\overline{\sigma}_{N}`$ and $`\overline{\sigma}_{R}`$. Thus $`\sigma_{T}`$ gives the cross-section for scattering into a given solid angle $`d \Omega`$ with or without photon emission. Being directly observed, $`\sigma_{T}`$ must be divergence-free and independent of $`r`$.
 
 In the radiative scattering process we may take the final momentum of the electron to be $`\lambda \hbar p^{\prime}`$ where $`0 <\lambda < 1`$ and $`p^{\prime}`$ satisfies (627). Instead of (627) the conservation of energy now gives by (638)
 
@@ -8803,7 +8803,7 @@ This corresponds to a differential cross-section
 \sigma_{R} ( k^{\prime} ) = \frac{2 \alpha}{3 \pi} \frac{dk^{\prime}}{k^{\prime}} \frac{| \boldsymbol{p} - \lambda \boldsymbol{p}^{\prime} |^{2}}{\mu^{2}} \lambda \left( \frac{eE}{2 \pi \hbar^{2} c^{2}} \right)^{2} | V ( p - \lambda p^{\prime} ) |^{2} d \Omega \qquad \text{(642)}
 ```
 
-for scattering into the solid angle $`d`$Ω, neglecting now the term in $`\beta`$ which appeared in (631) since (642) is itself of order $`\alpha \beta^{2}`$ and higher terms are neglected. The factor $`\lambda`$ comes in from $`\frac{p_{\text{ final }}}{p^{\prime}}`$ . According to (640)
+for scattering into the solid angle $`d \Omega`$, neglecting now the term in $`\beta`$ which appeared in (631) since (642) is itself of order $`\alpha \beta^{2}`$ and higher terms are neglected. The factor $`\lambda`$ comes in from $`\frac{p_{\text{ final }}}{p^{\prime}}`$ . According to (640)
 
 <a id="eq-643"></a>
 
@@ -8837,7 +8837,7 @@ Now we can combine (637) and (644) to give by (639) and (629)
 \begin{aligned} \sigma_{T} &= \left( 1 - \frac{2 \alpha}{3 \pi} \left( \log \frac{mc^{2}}{2 T} + \tfrac{5}{6} - \tfrac{1}{5} \right) 4 \beta^{2} \sin^{2} \frac{\theta}{2} \right) \overline{\sigma}_{0} \\ & \quad + \frac{2 \alpha}{3 \pi} \left( \frac{e}{2 \pi \hbar c} \right)^{2} d \Omega \times \int_{0}^{1} \frac{2 \lambda d\lambda}{1 - \lambda^{2}} \left\{ \lambda | \boldsymbol{p} - \lambda \boldsymbol{p}^{\prime} |^{2} | V ( p - \lambda p^{\prime} ) |^{2} -| \boldsymbol{p} - \boldsymbol{p}^{\prime} |^{2} | V ( p - p^{\prime} ) |^{2} \right\} \end{aligned} \qquad \text{(646)}
 ```
 
-Here we used the following trick: the integral over $`\lambda`$ blows up at $`\lambda = 1`$. Therefore we subtract from the numerator its value at $`\lambda = 1`$, which makes the integral behave decently and permits us to change the upper limit from $`\lambda_{m}`$ to 1, for small ∆$`E`$’s. We also have to add then the integrand with the numerator having $`\lambda = 1`$; this gives then a logarithmic term which combines with (637) to give the first part of (646).
+Here we used the following trick: the integral over $`\lambda`$ blows up at $`\lambda = 1`$. Therefore we subtract from the numerator its value at $`\lambda = 1`$, which makes the integral behave decently and permits us to change the upper limit from $`\lambda_{m}`$ to 1, for small $`\Delta E`$’s. We also have to add then the integrand with the numerator having $`\lambda = 1`$; this gives then a logarithmic term which combines with (637) to give the first part of (646).
 
 <div align="right"><a href="book.pdf#page=126" target="_blank" title="This page in the PDF"><sup>[p. 120]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -8865,7 +8865,7 @@ which is much smaller if $`v`$ is not relativistic. Thus the correction _cannot 
 
 The exact formulae in both non-relativistic and relativistic cases have been published by J. Schwinger, _Phys. Rev._ **76** (1949) 790.
 
-An experimental test in the relativistic range is just on the limits of the possible. See Lyman, Hanson and Scott, _Phys. Rev._ **84** (1951) 626. Scattering of 15 MeV electrons by nuclei were measured with very good energy-resolution, ∆$`E/E`$ being 1 - 3 %. In this case it was _only_ the <a id="ix-51">non-radiative</a> <a id="ix-55">cross-section</a> $`\overline{\sigma}_{N}`$ that was observed, and so the radiative correction given by the relativistic form of (637) becomes quite large. In fact the radiative correction in $`\overline{\sigma}_{N}`$ in the relativistic range becomes of the order
+An experimental test in the relativistic range is just on the limits of the possible. See Lyman, Hanson and Scott, _Phys. Rev._ **84** (1951) 626. Scattering of 15 MeV electrons by nuclei were measured with very good energy-resolution, $`\Delta E/E`$ being 1 - 3 %. In this case it was _only_ the <a id="ix-51">non-radiative</a> <a id="ix-55">cross-section</a> $`\overline{\sigma}_{N}`$ that was observed, and so the radiative correction given by the relativistic form of (637) becomes quite large. In fact the radiative correction in $`\overline{\sigma}_{N}`$ in the relativistic range becomes of the order
 
 <a id="eq-649"></a>
 
@@ -8873,9 +8873,9 @@ An experimental test in the relativistic range is just on the limits of the poss
 \alpha \left\{ \log \frac{\Delta E}{E} \right\} \left\{ \log \frac{E}{mc^{2}} \right\} \qquad \text{(649)}
 ```
 
-according to Schwinger, _Phys. Rev._ **76**, 813, Eq. (2.105) (with misprint $`K`$ for $`k`$, in my notation $`\mu`$.) In the conditions of the experiment of Lyman-Hanson-Scott (649) becomes of the order 5% and was clearly observed, the experimental errors being $`\sim 2`$%. However, (649) arises mainly from the low-energy virtual photons, with energies going down to ∆$`E`$. What is observed is just the decrease in the non-radiative cross-section due to the competition of radiative scattering with energy-loss in the range [∆$`E,E`$]. Thus the measurement of (649) by LHS is actually only a very inaccurate measurement of the cross-section for bremsstrahlung, which could be observed much more accurately by observing the photons which are really emitted.
+according to Schwinger, _Phys. Rev._ **76**, 813, Eq. (2.105) (with misprint $`K`$ for $`k`$, in my notation $`\mu`$.) In the conditions of the experiment of Lyman-Hanson-Scott (649) becomes of the order 5% and was clearly observed, the experimental errors being $`\sim 2`$%. However, (649) arises mainly from the low-energy virtual photons, with energies going down to $`\Delta E`$. What is observed is just the decrease in the non-radiative cross-section due to the competition of radiative scattering with energy-loss in the range $`[ \Delta E,E ]`$. Thus the measurement of (649) by LHS is actually only a very inaccurate measurement of the cross-section for bremsstrahlung, which could be observed much more accurately by observing the photons which are really emitted.
 
-The theoretically interesting part of the radiative corrections is the part which is not just the effect of real bremsstrahlung. This part is given by the terms in $`\overline{\sigma}_{N}`$ which are of order 1 compared with the log(∆$`E/E`$) appearing in (649). For example, we would have to observe with sufficient accuracy to see the terms $`( \tfrac{5}{6} - \tfrac{1}{5} )`$ in (637) if we wished to verify the theoretical radiative corrections at low velocities. In the relativistic range the “genuine” radiative corrections are of order
+The theoretically interesting part of the radiative corrections is the part which is not just the effect of real bremsstrahlung. This part is given by the terms in $`\overline{\sigma}_{N}`$ which are of order 1 compared with the $`\log ( \Delta E/E )`$ appearing in (649). For example, we would have to observe with sufficient accuracy to see the terms $`( \tfrac{5}{6} - \tfrac{1}{5} )`$ in (637) if we wished to verify the theoretical radiative corrections at low velocities. In the relativistic range the “genuine” radiative corrections are of order
 
 <a id="eq-650"></a>
 
@@ -8965,7 +8965,7 @@ the integral being over all space-time. Using (542) for the initial and final el
 U_{M} = i \frac{\delta M}{2 \hbar c} \sum_{\mu ,\nu} ( \overline{u}^{\prime} \sigma_{\mu \nu} u ) ( q_{\mu} e_{\nu} - q_{\nu} e_{\mu} ) = i \frac{\delta M}{2 \hbar c} \left[ \overline{u}^{\prime} ( {q\!\!\!/} {e\!\!\!/} - {e\!\!\!/} {q\!\!\!/} ) u \right] \qquad \text{(658)}
 ```
 
-where we used $`\gamma_{k} \gamma_{\ell} = i\sigma_{m} ,k,\ell ,m`$ = (1$`, 2 , 3`$) cyclically permuted. Since we have also assumed (588) we may write simply
+where we used $`\gamma_{k} \gamma_{\ell} = i\sigma_{m} ,k,\ell ,m = ( 1 , 2 , 3 )`$ cyclically permuted. Since we have also assumed (588) we may write simply
 
 <a id="eq-659"></a>
 
@@ -9027,7 +9027,7 @@ with $`H^{I}`$ given by (532) including the mass-renormalization term $`H_{S}`$.
 \Psi ( t ) = \Omega_{1} \Phi ( t ) \qquad \text{(662)}
 ```
 
-where Ω$`{}_{1} ( t )`$ is defined as in (492), only with $`e \overline{\psi} {A\!\!\!/} \psi`$ replaced by $`[ e \overline{\psi} {A\!\!\!/} \psi + i\delta mc^{2} \overline{\psi} \psi ]`$, and the function $`g_{A} ( t )`$ is as before supposed to tend to the limiting form $`g_{A} ( t ) \to 1`$ at the end of the calculation. The operator Ω$`{}_{1} ( t )`$ satisfies
+where $`\Omega_{1} ( t )`$ is defined as in (492), only with $`e \overline{\psi} {A\!\!\!/} \psi`$ replaced by $`[ e \overline{\psi} {A\!\!\!/} \psi + i\delta mc^{2} \overline{\psi} \psi ]`$, and the function $`g_{A} ( t )`$ is as before supposed to tend to the limiting form $`g_{A} ( t ) \to 1`$ at the end of the calculation. The operator $`\Omega_{1} ( t )`$ satisfies
 
 <a id="eq-663"></a>
 
@@ -9061,7 +9061,7 @@ Let us write
 H_{F} ( t ) = \Omega_{2} ( t ) H^{e} ( t ) \Omega_{1} ( t ) \qquad \text{(666)}
 ```
 
-with Ω$`2`$ given by (490). Then
+with $`\Omega_{2}`$ given by (490). Then
 
 <a id="eq-667"></a>
 
@@ -9077,7 +9077,7 @@ where $`S`$, given by (495), is the scattering matrix defined in the absence of 
 H_{T} ( t ) = H_{F} ( t ) \qquad \text{(668)}
 ```
 
-Now $`H_{F} ( t )`$ is just the term involving $`H^{e} ( t )`$ in the series expansion (421). In fact we have, by direct multiplication of the series for Ω$`1`$ and Ω$`2`$,
+Now $`H_{F} ( t )`$ is just the term involving $`H^{e} ( t )`$ in the series expansion (421). In fact we have, by direct multiplication of the series for $`\Omega_{1}`$ and $`\Omega_{2}`$,
 
 <a id="eq-669"></a>
 
@@ -9243,13 +9243,13 @@ H_{T 1} = \frac{e}{\hbar \mu} \int \psi^{*} ( Z \cdot \partial V ) \psi d^{3} \b
 
 This completes the evaluation of $`H_{T}`$.
 
-### <a id="s-discussion-of-the-nature-of-the-representation"></a>Discussion and the Nature of the $`\Phi`$-Representation
+### <a id="s-discussion-of-the-nature-of-the-phi-representation"></a>Discussion and the Nature of the $`\Phi`$-Representation
 
-To understand the effect of the <a id="ix-149">transformation</a> (662), we observe that if Ψ$`( t )`$ is the state of one real electron in the absence of an external field, then Φ$`( t )`$ will be independent of $`t`$ and will represent one “bare” electron with the same momentum as the real electron. In an actual hydrogen atom, we may consider the state $`\Psi ( t )`$ to a very good approximation as a superposition of states of a single real free electron; then Φ$`( t )`$ is a superposition of states of a single bare electron with the same distribution of momenta. Thus by the transformation from Ψ to Φ we have eliminated the radiation field surrounding the electron, all remaining effects of this radiation field being contained in the operator $`H_{T}`$.
+To understand the effect of the <a id="ix-149">transformation</a> (662), we observe that if $`\Psi ( t )`$ is the state of one real electron in the absence of an external field, then $`\Phi ( t )`$ will be independent of $`t`$ and will represent one “bare” electron with the same momentum as the real electron. In an actual hydrogen atom, we may consider the state $`\Psi ( t )`$ to a very good approximation as a superposition of states of a single real free electron; then $`\Phi ( t )`$ is a superposition of states of a single bare electron with the same distribution of momenta. Thus by the transformation from $`\Psi`$ to $`\Phi`$ we have eliminated the radiation field surrounding the electron, all remaining effects of this radiation field being contained in the operator $`H_{T}`$.
 
-It is essential at this point to make sure that in the Φ representation the field-operators are still free-particle operators, with the correct equations of motion for operators in the FIR. Thus the transformation<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=132" target="_blank" title="This page in the PDF"><sup>[p. 126]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p127" href="book.pdf#page=133" target="_blank" title="This page in the PDF"><sup>[p. 127]</sup></a> <sup>SCATTERING BY A STATIC POTENTIAL</sup></span> (662) is only a transformation from one set of variables to another within the FIR, and does not take us out of the FIR. This point was never explained properly by Schwinger in his papers, although he no doubt understood it himself.
+It is essential at this point to make sure that in the $`\Phi`$ representation the field-operators are still free-particle operators, with the correct equations of motion for operators in the FIR. Thus the transformation<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=132" target="_blank" title="This page in the PDF"><sup>[p. 126]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p127" href="book.pdf#page=133" target="_blank" title="This page in the PDF"><sup>[p. 127]</sup></a> <sup>SCATTERING BY A STATIC POTENTIAL</sup></span> (662) is only a transformation from one set of variables to another within the FIR, and does not take us out of the FIR. This point was never explained properly by Schwinger in his papers, although he no doubt understood it himself.
 
-Let then $`Q ( x )`$ be a field-operator of the Ψ representation. Being a FIR operator, $`Q ( x )`$ satisfies
+Let then $`Q ( x )`$ be a field-operator of the $`\Psi`$ representation. Being a FIR operator, $`Q ( x )`$ satisfies
 
 <a id="eq-685"></a>
 
@@ -9257,7 +9257,7 @@ Let then $`Q ( x )`$ be a field-operator of the Ψ representation. Being a FIR o
 i \hbar \frac{dQ}{dt} = \boldsymbol{[} Q,H_{0} \boldsymbol{]} \qquad \text{(685)}
 ```
 
-where $`H_{0}`$ is the Hamiltonian of the <a id="ix-87">Dirac</a> and Maxwell fields without interaction. In the Φ representation the corresponding field-operator is
+where $`H_{0}`$ is the Hamiltonian of the <a id="ix-87">Dirac</a> and Maxwell fields without interaction. In the $`\Phi`$ representation the corresponding field-operator is
 
 <a id="eq-686"></a>
 
@@ -9265,7 +9265,7 @@ where $`H_{0}`$ is the Hamiltonian of the <a id="ix-87">Dirac</a> and Maxwell fi
 Q^{\prime} ( x ) = ( \Omega_{1} ( t ) )^{- 1} Q ( x ) \Omega_{1} ( t ) \qquad \text{(686)}
 ```
 
-Now Ω$`{}_{1} ( t )`$ is given by (492) where we now take the limit $`g_{A} = 1`$. The operators appearing in (492) are all FIR operators satisfying equations of motion of the form (685). When the integrations in (492) are carried out, the integrated terms will still have the same time variation given by (685), except for those terms which correspond to transitions in which energy is conserved. The energy-conserving matrix elements will have an explicit linear dependence on $`t`$ after integration, which is not in accordance with (685). Therefore we conclude that the equation of motion
+Now $`\Omega_{1} ( t )`$ is given by (492) where we now take the limit $`g_{A} = 1`$. The operators appearing in (492) are all FIR operators satisfying equations of motion of the form (685). When the integrations in (492) are carried out, the integrated terms will still have the same time variation given by (685), except for those terms which correspond to transitions in which energy is conserved. The energy-conserving matrix elements will have an explicit linear dependence on $`t`$ after integration, which is not in accordance with (685). Therefore we conclude that the equation of motion
 
 <a id="eq-687"></a>
 
@@ -9273,9 +9273,9 @@ Now Ω$`{}_{1} ( t )`$ is given by (492) where we now take the limit $`g_{A} = 
 i \hbar \frac{d \Omega_{1}}{dt} = \boldsymbol{[} \Omega_{1} ,H_{0} \boldsymbol{]} \qquad \text{(687)}
 ```
 
-is valid for all matrix elements of Ω$`1`$ which are not diagonal in the FIR. The same equation of motion is satisfied by (Ω$`{}_{1} ( t ) )^{- 1}`$ with the same condition. Now we have seen that Ω$`{}_{1} ( t )`$ has no matrix elements diagonal in $`H_{0}`$ which give transitions either from or into one-particle states. Hence (687) holds for all matrix elements in which either initial or final state is a one-particle state.
+is valid for all matrix elements of $`\Omega_{1}`$ which are not diagonal in the FIR. The same equation of motion is satisfied by $`( \Omega_{1} ( t ) )^{- 1}`$ with the same condition. Now we have seen that $`\Omega_{1} ( t )`$ has no matrix elements diagonal in $`H_{0}`$ which give transitions either from or into one-particle states. Hence (687) holds for all matrix elements in which either initial or final state is a one-particle state.
 
-Combining (687) and the corresponding equation for (Ω$`{}_{1} )^{- 1}`$ with (685) and (686), we have
+Combining (687) and the corresponding equation for $`( \Omega_{1} )^{- 1}`$ with (685) and (686), we have
 
 <a id="eq-688"></a>
 
@@ -9283,13 +9283,13 @@ Combining (687) and the corresponding equation for (Ω$`{}_{1} )^{- 1}`$ with (
 i \hbar \frac{dQ^{\prime}}{dt} = \boldsymbol{[} Q^{\prime} ,H_{0} \boldsymbol{]} \qquad \text{(688)}
 ```
 
-This equation (688) is valid for all matrix elements between one-particle states. Thus we can conclude that so long as we confine attention to a one-electron system, (688) is satisfied by all field operators of the Φ representation, and so the Φ representation is still within the FIR.
+This equation (688) is valid for all matrix elements between one-particle states. Thus we can conclude that so long as we confine attention to a one-electron system, (688) is satisfied by all field operators of the $`\Phi`$ representation, and so the $`\Phi`$ representation is still within the FIR.
 
-When we consider systems containing more than one particle, then Ω$`{}_{1} ( t )`$ will have an explicit dependence on time in addition to (687). Then the Φ representation would no longer belong to the FIR. And this is physically reasonable, because in many-electron systems it is not in general possible to transform away the radiation interaction completely, the radiation interaction by itself giving rise to real effects such as Møller scattering which we should not wish to transform away.
+When we consider systems containing more than one particle, then $`\Omega_{1} ( t )`$ will have an explicit dependence on time in addition to (687). Then the $`\Phi`$ representation would no longer belong to the FIR. And this is physically reasonable, because in many-electron systems it is not in general possible to transform away the radiation interaction completely, the radiation interaction by itself giving rise to real effects such as Møller scattering which we should not wish to transform away.
 
 ### <a id="s-concluding-non-covariant-part-of-the-calculation"></a>Concluding Non-Covariant Part of the Calculation
 
-Having established that the Φ-representation in which (664) holds is the FIR, we now proceed at once to transform to the BIR in which we shall finish the calculation of the <a id="ix-172">Lamb shift</a>. To transform to the BIR, we write
+Having established that the $`\Phi`$-representation in which (664) holds is the FIR, we now proceed at once to transform to the BIR in which we shall finish the calculation of the <a id="ix-172">Lamb shift</a>. To transform to the BIR, we write
 
 <a id="eq-689"></a>
 
@@ -9313,7 +9313,7 @@ where $`H_{T 1}`$ and $`H_{T 2}`$ are given by (684) and (676), only now the $`\
 
 To solve (690) we may now use precisely the method that we used for solving (245) in the non-relativistic treatment. There are only two differences, (i) we have now the extra term $`H_{T 2}`$, and (ii) the form of $`H_{T 1}`$ is different form (247).
 
-Since we are working only to second order in the radiation interaction and $`H_{T 2}`$ is already of that order, $`H_{T 2}`$ is to be treated only as a first-order perturbation. Then $`H_{T 2}`$ will have no effect on the line-width Γ, and will contribute to the line-shift ∆$`E`$ just the expectation-value of (676) in the state $`\psi_{0}`$ of the atom, namely
+Since we are working only to second order in the radiation interaction and $`H_{T 2}`$ is already of that order, $`H_{T 2}`$ is to be treated only as a first-order perturbation. Then $`H_{T 2}`$ will have no effect on the line-width $`\Gamma`$, and will contribute to the line-shift $`\Delta E`$ just the expectation-value of (676) in the state $`\psi_{0}`$ of the atom, namely
 
 <a id="eq-691"></a>
 
@@ -9365,7 +9365,7 @@ the difference between (692) and (693) becomes
 J_{\mu}^{k} ( nm ) - j_{\mu}^{k} ( nm ) = \frac{ie}{\hbar \mu | \boldsymbol{k} |} \left\{ \int \psi_{n}^{*} \frac{\partial \psi}{\partial x_{\mu}} d^{3} \boldsymbol{r} \right\} ( E_{m} - E_{n} - hc | \boldsymbol{k} | ) \qquad \text{(695)}
 ```
 
-where we used $`\boldsymbol{[} p^{2} ,p_{\mu} \boldsymbol{]} = 0`$ and $`\int p_{\mu} \psi_{n}^{*} p^{2} \psi_{m} d^{3} \boldsymbol{r} = - \int \psi_{n}^{*} p_{\mu} p^{2} \psi_{m} d^{3} \boldsymbol{r}`$. This difference vanishes for transitions in which energy is conserved. Hence the value of Γ given by (262) is unaffected by the change from $`j`$ to $`J`$. The value Γ calculated previously is still valid in the relativistic theory, except for very small effects from magnetic radiation which we have neglected.
+where we used $`\boldsymbol{[} p^{2} ,p_{\mu} \boldsymbol{]} = 0`$ and $`\int p_{\mu} \psi_{n}^{*} p^{2} \psi_{m} d^{3} \boldsymbol{r} = - \int \psi_{n}^{*} p_{\mu} p^{2} \psi_{m} d^{3} \boldsymbol{r}`$. This difference vanishes for transitions in which energy is conserved. Hence the value of $`\Gamma`$ given by (262) is unaffected by the change from $`j`$ to $`J`$. The value $`\Gamma`$ calculated previously is still valid in the relativistic theory, except for very small effects from magnetic radiation which we have neglected.
 
 Using (695) we have the simple relation between $`j_{\mu}`$ and $`J_{\mu}`$,
 
@@ -9797,7 +9797,7 @@ University of Chicago loki@uchicago.edu
 - Feynman
   - $`D_{F}`$, [84–85](#p84)
   - $`S_{F}`$, [87](#p87)
-  - ∆$`F`$, [87](#p87)
+  - $`\Delta_{F}`$, [87](#p87)
   - $`i\epsilon`$ prescription, [116](#p116)
 
 </td>
@@ -9807,7 +9807,7 @@ University of Chicago loki@uchicago.edu
   - definition of operators, [38](#ix-126)
   - graph, [100](#ix-127), [101](#ix-128), [113](#p113)
   - integration formula, [75](#p75)
-  - propagator, _see_ Feynman, $`D_{F} ,S_{F} ,`$ ∆$`F`$
+  - propagator, _see_ Feynman, $`D_{F} ,S_{F} , \Delta_{F}`$
   - quantization, [35](#ix-129), [36](#ix-130), [40](#ix-131), [98](#ix-132), [102](#ix-133)
   - rules, [102–104](#ix-134), [108](#p108), [113](#p113)
 - Feynman, Richard P., [1](#ix-135), [2](#ix-136), [34](#ix-137), [82](#ix-138), [133](#p133)

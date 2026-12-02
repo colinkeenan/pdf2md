@@ -157,7 +157,7 @@ The terms for large $`y`$ which go like $`y^{\ell + k + 2}`$ and some of the ter
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p245" href="book.pdf#page=245" target="_blank" title="This page in the PDF"><sup>[p. 245]</sup></a>
 
-Now as usual, the coefficient for each power of $`y`$ must be zero for this sum to be zero for all $`y`$. Before shifting terms, we must examine the first few terms of this sum to learn about conditions on $`a_{0}`$ and $`a_{1}`$. The first term in the sum runs the risk of giving us a power of $`y`$ which cannot be canceled by the second term if $`k< 2`$. For $`k = 0`$, there is no problem because the term is zero. For $`k = 1`$ the term is (2$`\ell + 2`$)$`y^{\ell - 1}`$ which cannot be made zero unless
+Now as usual, the coefficient for each power of $`y`$ must be zero for this sum to be zero for all $`y`$. Before shifting terms, we must examine the first few terms of this sum to learn about conditions on $`a_{0}`$ and $`a_{1}`$. The first term in the sum runs the risk of giving us a power of $`y`$ which cannot be canceled by the second term if $`k< 2`$. For $`k = 0`$, there is no problem because the term is zero. For $`k = 1`$ the term is $`( 2 \ell + 2 ) y^{\ell - 1}`$ which cannot be made zero unless
 
 ```math
 a_{1} = 0 .

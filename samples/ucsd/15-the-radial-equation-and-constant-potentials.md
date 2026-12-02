@@ -360,7 +360,7 @@ R_{\ell} ( r ) \to - \frac{1}{2 ikr} \left( e^{- i ( kr - \ell \pi / 2 )} - e^{2
 
 The $`\delta_{\ell} ( k )`$ is called the **phase shift** for the partial wave of angular momentum $`\ell`$. We can compute the **differential cross section** for scattering
 
-$`\frac{d\sigma}{d}`$Ω $`\equiv`$ scattered flux intoincident flux $`d`$Ω<br>
+$`\frac{d\sigma}{d \Omega} \equiv`$ scattered flux intoincident flux $`d \Omega`$<br>
 in terms of the phase shifts.
 
 ```math

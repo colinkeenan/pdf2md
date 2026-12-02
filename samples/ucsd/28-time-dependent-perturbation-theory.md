@@ -285,9 +285,9 @@ For simplicity of analysis lets consider the characteristics of the function
 g ( \Delta \equiv \omega_{ni} + \omega ) = \left[ \frac{4 \sin^{2} ( ( \omega_{ni} + \omega ) t/ 2 )}{( \omega_{ni} + \omega )^{2} t^{2}} \right] \equiv \frac{4 \sin^{2} ( \Delta t/ 2 )}{\Delta^{2} t^{2}}
 ```
 
-for values of $`t>> \tfrac{1}{\Delta}`$. (Note that we have divided our function to be investigated by $`t^{2}`$. For ∆ = 0, $`g`$(∆) = 1 while for all other values for ∆, $`g`$(∆) approaches zero for large $`t`$. This is clearly some form of a delta function.
+for values of $`t>> \tfrac{1}{\Delta}`$. (Note that we have divided our function to be investigated by $`t^{2}`$. For $`\Delta = 0`$, $`g ( \Delta ) = 1`$ while for all other values for $`\Delta , g ( \Delta )`$ approaches zero for large $`t`$. This is clearly some form of a delta function.
 
-To find out exactly what delta function it is, we need to integrate over ∆.
+To find out exactly what delta function it is, we need to integrate over $`\Delta`$.
 
 ```math
 \int_{-\infty}^{\infty} d \Delta f ( \Delta ) g ( \Delta ) = f ( \Delta = 0 ) \int_{-\infty}^{\infty} d \Delta g ( \Delta )

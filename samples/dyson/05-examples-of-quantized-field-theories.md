@@ -234,7 +234,7 @@ Let us analyze the potential $`A_{\mu}`$ into Fourier components
 A_{\mu} ( x ) = B \int d^{3} k | \boldsymbol{k} |^{- 1 / 2} \{ a_{k\mu} \exp ( ik \cdot x ) + \tilde{a}_{k\mu} \exp ( - ik \cdot x ) \} \qquad \text{(211)}
 ```
 
-where the factor $`| \boldsymbol{k} |^{- 1 / 2}`$ appears only as a matter of convenience; the actual Fourier coefficients are then $`| \boldsymbol{k} |^{- 1 / 2} a_{k\mu}`$ and $`| \boldsymbol{k} |^{- 1 / 2} \tilde{a}_{k\mu}`$. The integration is over all 4-vectors $`( k )`$ with $`k_{0}`$ = +$`| \boldsymbol{k} | . B`$ is a normalization factor to be determined later. The $`a_{k\mu}`$ and $`\tilde{a}_{k\mu}`$ are operators independent of $`x`$.
+where the factor $`| \boldsymbol{k} |^{- 1 / 2}`$ appears only as a matter of convenience; the actual Fourier coefficients are then $`| \boldsymbol{k} |^{- 1 / 2} a_{k\mu}`$ and $`| \boldsymbol{k} |^{- 1 / 2} \tilde{a}_{k\mu}`$. The integration is over all 4-vectors $`( k )`$ with $`k_{0} = + | \boldsymbol{k} | . B`$ is a normalization factor to be determined later. The $`a_{k\mu}`$ and $`\tilde{a}_{k\mu}`$ are operators independent of $`x`$.
 
 Since $`A_{1} ,A_{2} ,A_{3}`$ and $`A_{0}`$ are Hermitian,
 
@@ -308,7 +308,7 @@ This is the fundamental property of the quantized field operators, that they cha
 
 We call $`a_{k\mu}`$ the _absorption_ operator for the field oscillator with propagation vector $`k`$ and polarization direction $`\mu`$. Likewise $`\tilde{a}_{k\mu}`$ the _emission_ operator.
 
-We have thus 4 directions of polarization for a photon of given momentum. There are not all observed in electromagnetic radiation. Free radiation can only consist of transverse waves, and has only 2 possible polarizations. This is because the physically allowable states Ψ are restricted by a supplementary condition
+We have thus 4 directions of polarization for a photon of given momentum. There are not all observed in electromagnetic radiation. Free radiation can only consist of transverse waves, and has only 2 possible polarizations. This is because the physically allowable states $`\Psi`$ are restricted by a supplementary condition
 
 <a id="eq-217"></a>
 
@@ -358,13 +358,13 @@ As a result of this work of Gupta and Bleuler, the supplementary conditions do n
 
 The theory is gauge-invariant. That is to say, adding a gradient<sup><a id="fnref-24" href="#fn-24">24</a></sup> $`\Lambda_{\mu} = \partial \Lambda /\partial x_{\mu}`$ to the potentials does not change the fields by anything which is physically observable. Therefore all states which differ only by such an addition to the potentials are physically identical.
 
-If Ψ is any state then
+If $`\Psi`$ is any state then
 
 ```math
 \Psi^{\prime} = \left( 1 + \lambda \sum_{\mu} k_{\mu} \tilde{a}_{k\mu} \right) \Psi
 ```
 
-is a state obtained from Ψ by emitting a pseudo-photon with potentials proportional to $`\partial \Lambda /\partial x_{\mu}`$. Hence $`\Psi^{\prime}`$ should be indistinguishable from Ψ.
+is a state obtained from $`\Psi`$ by emitting a pseudo-photon with potentials proportional to $`\partial \Lambda /\partial x_{\mu}`$. Hence $`\Psi^{\prime}`$ should be indistinguishable from $`\Psi`$.
 
 Now if $`\Psi_{2}`$ is any state whatever satisfying the supplementary condition (216a) the matrix element
 
@@ -374,7 +374,7 @@ Now if $`\Psi_{2}`$ is any state whatever satisfying the supplementary condition
 \begin{aligned} ( \Psi^{\prime *} , \Psi_{1} ) &= \left( \Psi^{*} \left( 1 + \lambda \sum_{\mu} k_{\mu}^{*} \tilde{a}_{k\mu}^{*} \right) , \Psi_{2} \right) \\ &= \left( \Psi^{*} , \left( 1 + \lambda \sum_{\mu} k_{\mu} a_{k\mu}^{*} \right) \Psi_{2} \right) = ( \Psi^{*} , \Psi_{2} ) \end{aligned} \qquad \text{(216b)}
 ```
 
-Hence the matrix elements of $`\Psi^{\prime}`$ and Ψ to any physical state $`\Psi_{2}`$ whatever are equal, and so the results of the theory are all independent of whether the state Ψ is represented by the vector Ψ or by $`\Psi^{\prime}`$. This is enough to show that the theory is properly gauge-invariant, in spite of the fact that states are specified by the potentials which are not themselves gauge-invariant.
+Hence the matrix elements of $`\Psi^{\prime}`$ and $`\Psi`$ to any physical state $`\Psi_{2}`$ whatever are equal, and so the results of the theory are all independent of whether the state $`\Psi`$ is represented by the vector $`\Psi`$ or by $`\Psi^{\prime}`$. This is enough to show that the theory is properly gauge-invariant, in spite of the fact that states are specified by the potentials which are not themselves gauge-invariant.
 
 ### <a id="s-the-vacuum-state"></a>The Vacuum State
 
@@ -556,7 +556,7 @@ To use the matrix representations, we have only to define an operator $`\eta`$ b
 \eta \Phi = ( - 1 ) \Phi \qquad \text{(220b)}
 ```
 
-where Φ is any state in which there is a definite number $`N`$ of photons polarized in the 4-direction. Then the physical scalar product is given in terms of the explicit matrix representations by
+where $`\Phi`$ is any state in which there is a definite number $`N`$ of photons polarized in the 4-direction. Then the physical scalar product is given in terms of the explicit matrix representations by
 
 <a id="eq-220c"></a>
 
@@ -610,7 +610,7 @@ Write $`\tilde{j}_{\lambda A} ( x^{\prime} )`$ for the matrix element<sup><a id=
 j_{\lambda A}^{*} ( x^{\prime} ) = \eta_{\lambda} \tilde{j}_{\lambda A} ( x^{\prime} ) , \quad A_{\lambda}^{*} ( x^{\prime} ) = \eta_{\lambda} A_{\lambda} ( x^{\prime} )
 ```
 
-with $`\eta_{\lambda}`$ = +1$`,\lambda = 1 , 2 , 3 ; \eta_{4} = - 1 .`$
+with $`\eta_{\lambda} = + 1 ,\lambda = 1 , 2 , 3 ; \eta_{4} = - 1 .`$
 
 Hence
 
@@ -652,7 +652,7 @@ and so
 
 where 1 and 2 are the two directions of transverse polarization. This shows how the third and fourth polarization directions do not appear in real <a id="ix-240">emission</a> problems. The same result would be obtained if we used the indefinite metric explicitly, i.e.take the sum in (231) over the 4 polarization states $`\mu = 1 , 2 , 3 , 4 ,`$ with the $`\mu = 4`$ given a minus sign arising from the $`\eta`$ in (220c). But it is always simpler to work directly with the covariant formalism, than to bother with the non-physical photon states and then have to use $`\eta`$ to get the right answers.
 
-Finally, the emission probability in direction of polarization 1 and in direction of propagation given by the solid angle $`d`$Ω is, using (232), (232a), and $`\delta ( | \boldsymbol{k} |^{2} - q^{2} ) = \frac{1}{2 q} \delta ( | \boldsymbol{k} |- q )`$ for $`q> 0`$
+Finally, the emission probability in direction of polarization 1 and in direction of propagation given by the solid angle $`d \Omega`$ is, using (232), (232a), and $`\delta ( | \boldsymbol{k} |^{2} - q^{2} ) = \frac{1}{2 q} \delta ( | \boldsymbol{k} |- q )`$ for $`q> 0`$
 
 <a id="eq-233"></a>
 
@@ -712,7 +712,7 @@ To derive $`H`$ from the Lagrangian is also possible but much more tedious. From
 N_{k\lambda} = \tilde{a}_{k\lambda} a_{k\lambda} \quad ( \text{ not summed } )
 ```
 
-is an operator just representing the number of quanta in the frequency $`k`$ and polarization $`\lambda`$. It follows at once from the commutation rules (213), from the singular $`\delta`$-function factor which comes from the continuous spectrum, $`N_{k\lambda}`$ being in fact the number of quanta per unit frequency range, that $`\int N_{k\lambda} d^{3} \boldsymbol{k}`$ integrated over _any_ region of momentum-space has the integer eigenvalues 0, 1, 2, $`\dots`$. This is so, because the state with<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=55" target="_blank" title="This page in the PDF"><sup>[p. 49]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p50" href="book.pdf#page=56" target="_blank" title="This page in the PDF"><sup>[p. 50]</sup></a> <sup>EXAMPLES OF QUANTIZED FIELD THEORIES</sup></span> $`n_{i}`$ particles with <a id="ix-210">momentum</a> $`k_{i}`$ is Ψ = $`\prod_{i = 1}^{\ell} ( \tilde{a}_{k_{i} \lambda} )^{n_{i}} \Psi_{o}`$. Then taking $`\int_{\Omega} N_{k\lambda} d^{3} \boldsymbol{k}`$ over Ω including the momenta $`k_{1} ,k_{2} ,\dots ,k_{j}`$ we get
+is an operator just representing the number of quanta in the frequency $`k`$ and polarization $`\lambda`$. It follows at once from the commutation rules (213), from the singular $`\delta`$-function factor which comes from the continuous spectrum, $`N_{k\lambda}`$ being in fact the number of quanta per unit frequency range, that $`\int N_{k\lambda} d^{3} \boldsymbol{k}`$ integrated over _any_ region of momentum-space has the integer eigenvalues 0, 1, 2, $`\dots`$. This is so, because the state with<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=55" target="_blank" title="This page in the PDF"><sup>[p. 49]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p50" href="book.pdf#page=56" target="_blank" title="This page in the PDF"><sup>[p. 50]</sup></a> <sup>EXAMPLES OF QUANTIZED FIELD THEORIES</sup></span> $`n_{i}`$ particles with <a id="ix-210">momentum</a> $`k_{i}`$ is $`\Psi = \prod_{i = 1}^{\ell} ( \tilde{a}_{k_{i} \lambda} )^{n_{i}} \Psi_{o}`$. Then taking $`\int_{\Omega} N_{k\lambda} d^{3} \boldsymbol{k}`$ over $`\Omega`$ including the momenta $`k_{1} ,k_{2} ,\dots ,k_{j}`$ we get
 
 ```math
 \int_{\Omega} N_{k\lambda} d^{3} \boldsymbol{k} \Psi = \int_{\Omega} \tilde{a}_{k\lambda} a_{k\lambda} \prod_{i = 1}^{\ell} ( \tilde{a}_{k_{i} \lambda} )^{n_{i}} \Psi_{o} d^{3} \boldsymbol{k}
@@ -858,11 +858,11 @@ We take $`R = ( \hbar /mc )`$, the electron Compton wave-length since it is at t
 
 Actually $`\frac{\alpha^{3}}{3 \pi}`$ Ry = 136 Mc in frequency units. This gives an effect of the right sign and order of magnitude. Method due to Welton <a id="refback-14-1"></a>[[14]](#ref-14).
 
-The size of the log is wrong because the low-frequency cut-off was badly done. We find ∆$`E \sim 1600`$ Mc instead of the correct value of 1060 Mc. But physically the origin of the shift is correctly described in this way.
+The size of the log is wrong because the low-frequency cut-off was badly done. We find $`\Delta E \sim 1600`$ Mc instead of the correct value of 1060 Mc. But physically the origin of the shift is correctly described in this way.
 
 ## <a id="s-ia-theory-of-line-shift-and-line-width"></a>Ia. Theory of Line Shift and Line Width
 
-To make a better treatment of the effect of the radiation interaction on energy-levels, we must try to solve more exactly the equation of motion for the system atom plus radiation field. The effect of the field is shown not only in a shift of energy levels, but also in a finite _width_ of the levels due to real radiation. Roughly, if the state has a life-time $`T`$ for decay by radiation, the width Γ of the level, or the mean variation in energy of the emitted photons, is given by the uncertainty principle Γ $`\approx \hbar /T`$. The line-shift and line-width are effects of the same kind and cannot be correctly treated except in combination.
+To make a better treatment of the effect of the radiation interaction on energy-levels, we must try to solve more exactly the equation of motion for the system atom plus radiation field. The effect of the field is shown not only in a shift of energy levels, but also in a finite _width_ of the levels due to real radiation. Roughly, if the state has a life-time $`T`$ for decay by radiation, the width $`\Gamma`$ of the level, or the mean variation in energy of the emitted photons, is given by the uncertainty principle $`\Gamma \approx \hbar /T`$. The line-shift and line-width are effects of the same kind and cannot be correctly treated except in combination.
 
 So we make a theory now which treats the atom non-relativistically, but takes account properly of the radiation interaction. This means, we repeat the calculation of spontaneous emission by an atom, but now including the reaction of the radiation on the atom instead of taking the atom as given by a fixed charge-current oscillator.
 
@@ -874,7 +874,7 @@ For this sort of calculation it is always convenient to work in a special repres
 
 ### <a id="s-the-interaction-representation"></a>The Interaction Representation
 
-In the Schrödinger representation the wave-function Ψ satisfies the equation of motion
+In the Schrödinger representation the wave-function $`\Psi`$ satisfies the equation of motion
 
 <a id="eq-241"></a>
 
@@ -900,7 +900,7 @@ H_{I}^{S} = - \frac{1}{c} \int \sum_{\mu} j_{\mu}^{S} ( r ) A_{\mu}^{S} ( r ) d^
 
 because $`j_{\mu}^{S} ( r ) = ie \overline{\psi} \gamma_{\mu} \psi`$, and in this case $`\mathscr{H} = \sum_{\mu} \pi_{\mu} A_{\mu} - \mathscr{L} = - \mathscr{L}`$ because $`\pi_{\mu} = \partial \mathscr{L} /\partial \dot{A}_{\mu}`$, and $`\mathscr{L}_{I}`$ does not contain $`\dot{A}_{\mu}`$. All the operators in (242), (243) are time-independent<sup><a id="fnref-38" href="#fn-38">38</a></sup>, Schrödinger representation operators, and so are the given the label $`S`$.
 
-Now we choose a new wave function Φ$`( t )`$ which is given in terms of Ψ by
+Now we choose a new wave function $`\Phi ( t )`$ which is given in terms of $`\Psi`$ by
 
 <a id="eq-244"></a>
 
@@ -908,7 +908,7 @@ Now we choose a new wave function Φ$`( t )`$ which is given in terms of Ψ by
 \Psi ( t ) = \exp \left\{ - \frac{i}{\hbar} ( H_{A} + H_{M} ) t \right\} \Phi ( t ) \qquad \text{(244)}
 ```
 
-This Φ$`( t )`$ will be a constant for any state representing the atom and the Maxwell field without interaction. Thus the time-variation of Φ$`( t )`$ in an actual state describes _just_ the effect of the interaction in perturbing the atomic states. From (241) and (244), the time-variation of Φ is given by the Schrödinger equation
+This $`\Phi ( t )`$ will be a constant for any state representing the atom and the Maxwell field without interaction. Thus the time-variation of $`\Phi ( t )`$ in an actual state describes _just_ the effect of the interaction in perturbing the atomic states. From (241) and (244), the time-variation of $`\Phi`$ is given by the Schrödinger equation
 
 <a id="eq-245"></a>
 
@@ -962,7 +962,7 @@ i. e., the time variation of $`A_{\mu} ( r,t )`$ is the same as that of $`A_{\mu
 
 Consider the solution of Eq. (245) in which the atom is given initially in a stationary unperturbed state $`O`$ with energy $`E_{o}`$, the Maxwell <a id="ix-189">field</a> being in the vacuum state, with no photons present. Let $`\Phi_{o}`$ be the interaction representation <a id="ix-267">wave-function</a> representing the atom in state $`O`$ and the Maxwell field in the vacuum state, without interaction. $`\Phi_{o}`$ is independent of time.
 
-The initial condition Φ$`( t ) = \Phi_{o}`$ at time $`t = t_{o}`$ is a physically unreal one. It would mean putting the atom into existence at time 0 without any radiation field being excited at this time. This we cannot do physically. In fact the initial condition for an atom in an excited state will depend on how it got into the excited state. This cannot be formulated in a simple way: one needs a complicated model in order to describe the initial excitation of the atom.
+The initial condition $`\Phi ( t ) = \Phi_{o}`$ at time $`t = t_{o}`$ is a physically unreal one. It would mean putting the atom into existence at time 0 without any radiation field being excited at this time. This we cannot do physically. In fact the initial condition for an atom in an excited state will depend on how it got into the excited state. This cannot be formulated in a simple way: one needs a complicated model in order to describe the initial excitation of the atom.
 
 We are interested in calculating the variation with time of $`( \Phi_{o}^{*} \Phi ( t ) )`$, the probability amplitude for finding the atom still in the unperturbed state $`\Phi_{o}`$ at time $`t`$. By (245) we have
 
@@ -1078,7 +1078,7 @@ We write
 \frac{1}{a} \frac{da}{dt} = - \frac{1}{2} \Gamma - \frac{i}{\hbar} \Delta E \qquad \text{(260)}
 ```
 
-Then ∆$`E`$ and Γ are real constants given by
+Then $`\Delta E`$ and $`\Gamma`$ are real constants given by
 
 <a id="eq-261"></a>
 
@@ -1092,7 +1092,7 @@ Then ∆$`E`$ and Γ are real constants given by
 \Gamma = \frac{1}{8 \pi^{2} c} \int \frac{d^{3} \boldsymbol{k}}{| \boldsymbol{k} |} \sum_{n,\mu} | j_{\mu}^{k} ( n, 0 ) |^{2} \delta ( E_{n} - E_{0} + \hbar c | \boldsymbol{k} | ) \qquad \text{(262)}
 ```
 
-These are independent of $`t`$. Therefore the <a id="ix-8">amplitude</a> of the state $`\Phi_{o}`$ in the wave-function Φ$`( t )`$ is given for all $`t \gg t_{o}`$ by
+These are independent of $`t`$. Therefore the <a id="ix-8">amplitude</a> of the state $`\Phi_{o}`$ in the wave-function $`\Phi ( t )`$ is given for all $`t \gg t_{o}`$ by
 
 <a id="eq-263"></a>
 
@@ -1100,7 +1100,7 @@ These are independent of $`t`$. Therefore the <a id="ix-8">amplitude</a> of the 
 a ( t ) = ( \Phi_{o}^{*} \Phi ( t ) ) = \exp \left\{ - \frac{i}{\hbar} \Delta E ( t - t_{o} ) - \frac{1}{2} \Gamma ( t - t_{o} ) \right\} \qquad \text{(263)}
 ```
 
-The state $`\Phi_{o}`$, as a result of the perturbation by the radiation <a id="ix-196">field</a>, has its energy shifted by ∆$`E`$, and decays exponentially like
+The state $`\Phi_{o}`$, as a result of the perturbation by the radiation <a id="ix-196">field</a>, has its energy shifted by $`\Delta E`$, and decays exponentially like
 
 ```math
 | a ( t ) |^{2} = e^{- \Gamma ( t - t_{o} )} \quad ( 2 6 3 / a )
@@ -1110,9 +1110,9 @@ The state $`\Phi_{o}`$, as a result of the perturbation by the radiation <a id="
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p56" href="book.pdf#page=62" target="_blank" title="This page in the PDF"><sup>[p. 56]</sup></a> <sup>EXAMPLES OF QUANTIZED FIELD THEORIES</sup>
 
-Comparing (232) and (262), we see that Γ is exactly the total probability per unit time of radiation from the state $`o`$ to all other states $`n`$, calculated neglecting radiation reaction. This gives the physical interpretation for the decay law (263/a). When the denominators in (261) have zeroes, the integration over $`| \boldsymbol{k} |`$ is to be taken as a Cauchy principal value. The energy shift ∆$`E`$ is exactly what would be obtained from elementary second-order perturbation theory, if the difficulties arising from vanishing denominators were just ignored.
+Comparing (232) and (262), we see that $`\Gamma`$ is exactly the total probability per unit time of radiation from the state $`o`$ to all other states $`n`$, calculated neglecting radiation reaction. This gives the physical interpretation for the decay law (263/a). When the denominators in (261) have zeroes, the integration over $`| \boldsymbol{k} |`$ is to be taken as a Cauchy principal value. The energy shift $`\Delta E`$ is exactly what would be obtained from elementary second-order perturbation theory, if the difficulties arising from vanishing denominators were just ignored.
 
-We calculate now the spectrum of radiation emitted in the transition from the level $`o`$ to the level $`n`$, including effects of the level shifts ∆$`E_{o}`$ and ∆$`E_{n}`$ and the widths $`\Gamma_{o}`$ and $`\Gamma_{n}`$. Let $`b_{nk}`$ be the amplitude at time $`t`$, of the state in which the atom is in state $`n`$ and the photon is present with propagation vector $`k`$. The equation of motion for $`b_{nk}`$, including effects of radiation out of the state $`n`$, is
+We calculate now the spectrum of radiation emitted in the transition from the level $`o`$ to the level $`n`$, including effects of the level shifts $`\Delta E_{o}`$ and $`\Delta E_{n}`$ and the widths $`\Gamma_{o}`$ and $`\Gamma_{n}`$. Let $`b_{nk}`$ be the amplitude at time $`t`$, of the state in which the atom is in state $`n`$ and the photon is present with propagation vector $`k`$. The equation of motion for $`b_{nk}`$, including effects of radiation out of the state $`n`$, is
 
 <a id="eq-264"></a>
 
@@ -1525,7 +1525,7 @@ Then we have
 \begin{aligned} \left( \Box^{2} - \mu^{2} \right) \Delta_{R} ( x ) &= \left( \Box^{2} - \mu^{2} \right) \Delta_{A} ( x ) = - \delta^{4} ( x ) \\ \left( \Box^{2} - \mu^{2} \right) \Delta ( x ) &= 0 \quad \Delta ( x ) = ( \Delta_{A} - \Delta_{R} ) ( x ) \end{aligned} \qquad \text{(302)}
 ```
 
-with the boundary conditions as before. And the ∆-functions are exact analogues of the $`D`$-functions, the $`D`$-functions being the special case $`\mu = 0`$. Instead of (207) we have by making the formal substitution $`k^{2} \to k^{2} + \mu^{2}`$
+with the boundary conditions as before. And the $`\Delta`$-functions are exact analogues of the $`D`$-functions, the $`D`$-functions being the special case $`\mu = 0`$. Instead of (207) we have by making the formal substitution $`k^{2} \to k^{2} + \mu^{2}`$
 
 <a id="eq-303"></a>
 
@@ -1553,7 +1553,7 @@ Hence using (301) and the notation (110)
 S ( x ) = \frac{1}{( 2 \pi )^{3}} \int e^{ik \cdot x} ( {k\!\!\!/} + i\mu ) \delta ( k^{2} + \mu^{2} ) \epsilon ( k ) d^{4} k \qquad \text{(305)}
 ```
 
-Note the projection operator $`\Lambda_{+}`$ appearing here, as defined by (115) with the <a id="ix-211">momentum</a> $`p = \hbar k`$. Thus the $`S`$-function distinguishes automatically between the electron states $`k_{0}`$ = +$`\sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$ and the positron states $`k_{0} = - \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$
+Note the projection operator $`\Lambda_{+}`$ appearing here, as defined by (115) with the <a id="ix-211">momentum</a> $`p = \hbar k`$. Thus the $`S`$-function distinguishes automatically between the electron states $`k_{0} = + \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$ and the positron states $`k_{0} = - \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$
 
 ### <a id="s-fourier-analysis-of-operators-2"></a>Fourier Analysis of Operators
 
@@ -1565,7 +1565,7 @@ We analyze $`\psi_{\alpha}`$ into Fourier components, written in a quite general
 \psi_{\alpha} ( x ) = Q \int d^{3} \boldsymbol{k} \left( \frac{\mu^{2}}{| \boldsymbol{k} |^{2} + \mu^{2}} \right)^{1 / 4} \left\{ \sum_{u^{+}} u_{\alpha} e^{i \boldsymbol{k} \cdot \boldsymbol{x}} b_{ku} + \sum_{u^{-}} u_{\alpha} e^{- i \boldsymbol{k} \cdot \boldsymbol{x}} b_{ku} \right\} \qquad \text{(306)}
 ```
 
-where, as in (211), the factor $`\left( \mu^{2} / ( | \boldsymbol{k} |^{2} + \mu^{2} ) \right)^{1 / 4}`$ only makes the notation simpler. The integration is over all 4-vectors $`k`$ with $`k_{0}`$ = +$`\sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$. For each $`k`$, the sum $`\sum u^{+}`$ is over the two spin-states $`u`$ satisfying, by (111), the equation
+where, as in (211), the factor $`\left( \mu^{2} / ( | \boldsymbol{k} |^{2} + \mu^{2} ) \right)^{1 / 4}`$ only makes the notation simpler. The integration is over all 4-vectors $`k`$ with $`k_{0} = + \sqrt{| \boldsymbol{k} |^{2} + \mu^{2}}`$. For each $`k`$, the sum $`\sum u^{+}`$ is over the two spin-states $`u`$ satisfying, by (111), the equation
 
 <a id="eq-307"></a>
 
@@ -1799,7 +1799,7 @@ Take any creation operator $`b_{ku}^{*}`$. As a special case of (310) we have id
 b_{ku}^{*} b_{ku}^{*} = 0 \qquad \text{(323)}
 ```
 
-Given any state Ψ, the result of creating _two_ electrons with frequency $`k`$ and spin $`u`$ in that state is $`b_{ku}^{*} b_{ku}^{*}`$Ψ = 0. Thus there are no states in which two electrons have the same momentum and spin. So we have the Pauli exclusion principle valid for both electrons and positrons. Also, an electron and a positron do not exclude each other.
+Given any state $`\Psi`$, the result of creating _two_ electrons with frequency $`k`$ and spin $`u`$ in that state is $`b_{ku}^{*} b_{ku}^{*} \Psi = 0`$. Thus there are no states in which two electrons have the same momentum and spin. So we have the Pauli exclusion principle valid for both electrons and positrons. Also, an electron and a positron do not exclude each other.
 
 It is a very great success of the general <a id="ix-192">field</a> theory, that it has given us the Pauli principle automatically, not by special hypothesis as in the old particle theory of electrons.<sup><a id="fnref-45" href="#fn-45">45</a></sup>
 
@@ -2152,7 +2152,7 @@ For example, consider an atom with 2 electrons in states $`\psi_{1}`$ and $`\psi
 \Psi = b_{1}^{*} b_{2}^{*} \Psi_{o} \qquad \text{(354)}
 ```
 
-where $`\Psi_{o}`$ is the vacuum state. In (354) there is no arbitrariness; an interchange of the indices 1 and 2 will only change Ψ into $`-`$Ψ which means no physical change. Now consider a 2-particle interaction operator
+where $`\Psi_{o}`$ is the vacuum state. In (354) there is no arbitrariness; an interchange of the indices 1 and 2 will only change $`\Psi`$ into $`- \Psi`$ which means no physical change. Now consider a 2-particle interaction operator
 
 <a id="eq-355"></a>
 
@@ -2160,7 +2160,7 @@ where $`\Psi_{o}`$ is the vacuum state. In (354) there is no arbitrariness; an i
 V = \tfrac{1}{2} \int \int d^{3} \boldsymbol{r}_{1} d^{3} \boldsymbol{r}_{2} \{ \psi^{*} ( r_{1} ) \psi ( r_{1} ) \} V ( r_{1} - r_{2} ) \{ \psi^{*} ( r_{2} ) \psi ( r_{2} ) \} \qquad \text{(355)}
 ```
 
-For example, $`V`$ may be the Coulomb potential between two electrons, which is not included in the Lagrangian (331). The $`\frac{1}{2}`$ is put in so as to count each pair of points $`r_{1} , r_{2}`$ only once. We calculate the matrix element of $`V`$ for a transition from Ψ to a state
+For example, $`V`$ may be the Coulomb potential between two electrons, which is not included in the Lagrangian (331). The $`\frac{1}{2}`$ is put in so as to count each pair of points $`r_{1} , r_{2}`$ only once. We calculate the matrix element of $`V`$ for a transition from $`\Psi`$ to a state
 
 ```math
 \Psi^{\prime} = b_{3}^{*} b_{4}^{*} \Psi_{o}
@@ -2468,7 +2468,7 @@ This equation (382) is a guiding equation telling us that a certain divergent ex
 J_{\nu} = 8 ( q^{2} e_{\nu} - e \cdot qq_{\nu} ) \int_{0}^{1} dz ( z - z^{2} ) \int_{C} \frac{dk}{\{ k^{2} + \mu^{2} + ( z - z^{2} ) q^{2} \}^{2}} \qquad \text{(383)}
 ```
 
-For any positive Λ the integral
+For any positive $`\Lambda`$ the integral
 
 <a id="eq-384"></a>
 
@@ -2484,7 +2484,7 @@ is convergent and can be evaluated by integrating for $`k_{0}`$ up the imaginary
 I_{\Lambda} = i \int \int \int \int \frac{dk_{1} dk_{2} dk_{3} dk_{0}}{( k_{1}^{2} + k_{2}^{2} + k_{3}^{2} + k_{0}^{2} + \Lambda )^{3}} = 2 \pi^{2} i \int_{0}^{\infty} \frac{k^{3} dk}{( k^{2} + \Lambda )^{3}} = \pi^{2} i \int_{0}^{\infty} \frac{xdx}{( x + \Lambda )^{3}} = \frac{\pi^{2} i}{2 \Lambda} \qquad \text{(385)}
 ```
 
-Hence integrating with respect to Λ
+Hence integrating with respect to $`\Lambda`$
 
 <a id="eq-386"></a>
 
@@ -2508,7 +2508,7 @@ is logarithmically divergent for large $`k`$. Its value is
 
 where $`R`$ is the logarithmic factor and is independent of $`q`$.
 
-Using (386) and (387) in (383), with Λ = $`\mu^{2} + ( z - z^{2} ) q^{2}`$, we get
+Using (386) and (387) in (383), with $`\Lambda = \mu^{2} + ( z - z^{2} ) q^{2}`$, we get
 
 <a id="eq-388"></a>
 
@@ -2580,7 +2580,7 @@ and thus by comparison
 \omega = \frac{2 \pi^{p/ 2}}{\Gamma ( p/ 2 )}
 ```
 
-For $`p = 4`$, we have Γ(2) = 1, $`\omega = 2 \pi^{2}`$. For $`p = 3`$, we have Γ$`( \tfrac{3}{2} ) = \frac{\pi}{2} \sqrt{, \omega} = \frac{2 \pi^{3 / 2}}{\sqrt{\pi} / 2} = 4 \pi`$, etc.
+For $`p = 4`$, we have $`\Gamma`$(2) = 1, $`\omega = 2 \pi^{2}`$. For $`p = 3`$, we have $`\Gamma ( \tfrac{3}{2} ) = \frac{\pi}{2} \sqrt{, \omega} = \frac{2 \pi^{3 / 2}}{\sqrt{\pi} / 2} = 4 \pi`$, etc.
 
 ### <a id="s-physical-meaning-of-the-vacuum-polarization"></a>Physical Meaning of the Vacuum Polarization
 
@@ -2832,7 +2832,7 @@ There are two different interaction representations which we can use. The first 
 \Box^{2} A_{\nu} = 0 \qquad \text{(414)}
 ```
 
-The wave-function Φ$`( t )`$ in the BIR satisfies the Schrödinger equation
+The wave-function $`\Phi ( t )`$ in the BIR satisfies the Schrödinger equation
 
 <a id="eq-415"></a>
 

@@ -225,7 +225,7 @@ pub fn is_math_font(family: &str) -> bool {
     if doubled_font(family) {
         return true;
     }
-    const PREFIXES: &[&str] = &["CMMI", "CMSY", "CMEX", "MSAM", "MSBM", "EUFM", "EUEX", "RSFS", "MTMI", "MTSY", "MTEX"];
+    const PREFIXES: &[&str] = &["CMMI", "CMSY", "CMEX", "MSAM", "MSBM", "EUFM", "EUEX", "RSFS", "MTMI", "MTSY", "MTEX", "LASY"];
     const CONTAINS: &[&str] = &["MATH", "SYMBOL", "STIX", "EULER"];
     let f = family.to_uppercase();
     PREFIXES.iter().any(|p| f.starts_with(p)) || CONTAINS.iter().any(|c| f.contains(c))

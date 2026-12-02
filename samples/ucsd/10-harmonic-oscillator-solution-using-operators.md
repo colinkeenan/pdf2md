@@ -323,7 +323,7 @@ This will allow for any computation.
 \* See Example 10.6.2: The expectation value of $`p`$ for any energy eigenstate is zero.\*<br>
 \* See Example 10.6.3: The expectation value of $`x`$ in the state $`\tfrac{1}{\sqrt{2}} ( u_{0} + u_{1} ) . *`$<br>
 \* See Example 10.6.4: The expectation value of $`\tfrac{1}{2} m\omega^{2} x^{2}`$ for any energy eigenstate is $`\tfrac{1}{2} \left( n + \tfrac{1}{2} \right) \hbar \omega . *`$ \* See Example 10.6.5: The expectation value of $`\frac{p^{2}}{2 m}`$ for any energy eigenstate is $`\tfrac{1}{2} \left( n + \tfrac{1}{2} \right) \hbar \omega . *`$<br>
-\* See Example 10.6.6: The expectation value of $`p`$ as a function of time for the state $`\psi ( t = 0 )`$ =
+\* See Example 10.6.6: The expectation value of $`p`$ as a function of time for the state $`\psi ( t = 0 ) =`$
 
 ```math
 \tfrac{1}{\sqrt{2}} ( u_{1} + u_{2} ) \text{ is } - \sqrt{m \hbar \omega} \sin ( \omega t ) . *
@@ -555,7 +555,7 @@ p = \sqrt{\frac{m \hbar \omega}{2}} \frac{A - A^{\dagger}}{i}
 = - i \sqrt{\frac{m \hbar \omega}{2}} ( \sqrt{m} \delta_{n ( m - 1 )} - \sqrt{m + 1} \delta_{n ( m + 1 )} )
 ```
 
-3. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product ∆$`p`$∆$`x`$?
+3. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product $`\Delta p \Delta x`$?
 
 <a id="answer-2"></a>**Answer**<br>
 Its easy to see that $`\bar{x} = 0`$ either from the integral or using operators. I’ll use operators to compute the rest.

@@ -254,7 +254,7 @@ We will argue based on adding vectors... that there will be two total angular mo
 
 For angular momentum quantum number $`\ell`$, there are (2$`\ell + 1`$) different m states, while for spin we have 2 states $`\chi_{\pm}`$. Hence the composite system has 2(2$`\ell + 1`$) states total.
 
-Max $`j_{z} = \ell + \tfrac{1}{2}`$ so we have a state with $`j = \ell + \tfrac{1}{2}`$. This makes up (2$`j + 1`$) = (2$`\ell + 2`$) states, leaving
+Max $`j_{z} = \ell + \tfrac{1}{2}`$ so we have a state with $`j = \ell + \tfrac{1}{2}`$. This makes up (2$`j + 1 ) = ( 2 \ell + 2`$) states, leaving
 
 ```math
 ( 4 \ell + 2 ) - ( 2 \ell + 2 ) = 2 \ell = \left( 2 \left( \ell - \frac{1}{2} \right) + 1 \right)
@@ -710,7 +710,7 @@ Similarly
 
 ## <a id="s-21-8-5-counting-the-states-for-ell-1-ell-2-leq-j-leq-ell-1-ell-2"></a>21.8.5 Counting the States for $`| \ell_{1} - \ell_{2} |\leq j \leq \ell_{1} + \ell_{2}`$.
 
-If we add $`\ell_{1}`$ to $`\ell_{2}`$ there are (2$`\ell_{1} + 1`$)(2$`\ell_{2} + 1`$) product states. Lets add up the number of states of total $`\ell`$. To keep things simple we assume we ordered things so $`\ell_{1} \geq \ell_{2}`$.
+If we add $`\ell_{1}`$ to $`\ell_{2}`$ there are (2$`\ell_{1} + 1 ) ( 2 \ell_{2} + 1`$) product states. Lets add up the number of states of total $`\ell`$. To keep things simple we assume we ordered things so $`\ell_{1} \geq \ell_{2}`$.
 
 ```math
 \sum_{\ell = \ell_{1} - \ell_{2}}^{\ell_{1} + \ell_{2}} ( 2 \ell + 1 ) = \sum_{n = 0}^{2 \ell_{2}} ( 2 ( \ell_{1} - \ell_{2} + n ) + 1 ) = ( 2 \ell_{2} + 1 ) ( 2 \ell_{1} - 2 \ell_{2} + 1 ) + 2 \sum_{n = 0}^{2 \ell_{2}} n
@@ -770,11 +770,11 @@ This is what we expect.
 
 7. Two identical spin 1 particles are bound together into a state with orbital angular momentum $`l`$. What are the allowed states of total spin (s) for $`l = 2`$, for $`l = 1`$, and for $`l = 0`$? List all the allowed states giving, for each state, the values of the quantum numbers for total angular momentum $`( j )`$, orbital angular momentum $`( l )`$ and spin angular momentum $`( s )`$ if $`l`$ is 2 or less. You need not list all the different $`m_{j}`$ values.
 
-8. List all the allowed states of total spin and total z-component of spin for 2 identical spin 1 particles. What $`\ell`$ values are allowed for each of these states? Explicitly write down the (2$`s + 1`$) states for the highest $`s`$ in terms of $`\chi_{+}^{( 1 )} ,\chi_{+}^{( 2 )} ,\chi_{0}^{( 1 )} ,\chi_{0}^{( 2 )} ,\chi_{-}^{( 1 )}`$ , and $`\chi_{-}^{( 2 )}`$ .
+8. List all the allowed states of total spin and total z-component of spin for 2 identical spin 1 particles. What $`\ell`$ values are allowed for each of these states? Explicitly write down the $`( 2 s + 1 )`$ states for the highest $`s`$ in terms of $`\chi_{+}^{( 1 )} ,\chi_{+}^{( 2 )} ,\chi_{0}^{( 1 )} ,\chi_{0}^{( 2 )} ,\chi_{-}^{( 1 )}`$ , and $`\chi_{-}^{( 2 )}`$ .
 
 9. Two different spin $`\frac{1}{2}`$ particles have a Hamiltonian given by $`H = E_{0} + \tfrac{A}{\hbar^{2}} \vec{S}_{1} \cdot \vec{S}_{2} + \tfrac{B}{\hbar} ( S_{1 z} + S_{2 z} )`$. Find the allowed energies and the energy eigenstates in terms of the four basis states $`|`$ + +$`\rangle`$, $`| + - \rangle , |- + \rangle`$, and $`| - - \rangle`$.
 
-10. A spin 1 particle is in an $`\ell = 2`$ state. Find the allowed values of the total angular momentum quantum number, $`j`$. Write out the $`| j,m_{j} \rangle`$ states for the largest allowed $`j`$ value, in terms of the $`| m_{l} ,m_{s} \rangle`$ basis. (That is give one state for every $`m_{j}`$ value.) If the particle is prepared in the state $`| m_{l} = 0 ,m_{s} = 0 \rangle`$, what is the probability to measure $`J^{2} = 12 \hbar^{2}`$?
+10. A spin 1 particle is in an $`\ell = 2`$ state. Find the allowed values of the total angular momentum quantum number, $`j`$. Write out the $`| j,m_{j} \rangle`$ states for the largest allowed $`j`$ value, in terms of the $`| m_{l} ,m_{s} \rangle`$ basis. (That is give one state for every $`m_{j}`$ value.) If the particle is prepared in the state $`| m_{l} = 0 ,m_{s} = 0 \rangle`$, what is the probability to measure $`J^{2} = 1 2 \hbar^{2}`$?
 
 11. Two different spin $`\frac{1}{2}`$ particles have a Hamiltonian given by $`H = E_{0} + A \vec{S}_{1} \cdot \vec{S}_{2} + B ( S_{1 z} + S_{2 z} )`$. Find the allowed energies and the energy eigenstates in terms of the four product states $`\chi_{+}^{( 1 )} \chi_{+}^{( 2 )}`$ , $`\chi_{+}^{( 1 )} \chi_{-}^{( 2 )}`$ , $`\chi_{-}^{( 1 )} \chi_{+}^{( 2 )}`$ , and $`\chi_{-}^{( 1 )} \chi_{-}^{( 2 )}`$ .
 

@@ -117,9 +117,9 @@ We have achieved our goal of finding **states that represent one free particle**
 
 # <a id="s-5-3-the-heisenberg-uncertainty-principle"></a>5.3 The Heisenberg Uncertainty Principle
 
-The wave packets we tried above satisfy an **uncertainty principle which is a property of waves**. That is ∆$`k`$∆$`x \geq \tfrac{1}{2}`$.
+The wave packets we tried above satisfy an **uncertainty principle which is a property of waves**. That is $`\Delta k \Delta x \geq \tfrac{1}{2}`$.
 
-For the “square” packet the full width in $`k`$ is ∆$`k = a`$. The width in $`x`$ is a little hard to define, but, lets use the first node in the probability found at $`\tfrac{ax}{2} = \pi`$ or $`x = \tfrac{2 \pi}{a}`$. So the width is twice this or ∆$`x = \tfrac{4 \pi}{a}`$. This gives us
+For the “square” packet the full width in $`k`$ is $`\Delta k = a`$. The width in $`x`$ is a little hard to define, but, lets use the first node in the probability found at $`\tfrac{ax}{2} = \pi`$ or $`x = \tfrac{2 \pi}{a}`$. So the width is twice this or $`\Delta x = \tfrac{4 \pi}{a}`$. This gives us
 
 ```math
 \Delta k \Delta x = 4 \pi
@@ -819,7 +819,7 @@ In a similar fashion to the previous section, $`E_{\gamma} \geq \tfrac{\hbar c}{
 
 The binding energy per nucleon is a few MeV, so, we will also blow nuclei apart to look carefully inside them. We again can just use lots of nuclei to allow us to learn about internal nuclear structure.<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=113" target="_blank" title="This page in the PDF"><sup>[p. 113]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p114" href="book.pdf#page=114" target="_blank" title="This page in the PDF"><sup>[p. 114]</sup></a></span> **5.7.6 Estimate the Hydrogen Ground State Energy**
 
-The reason the Hydrogen atom (and other atoms) is so large is the essentially uncertainty principle. If the electron were confined to a smaller volume, ∆$`p`$ would increase, causing $`p`$ to increase on average. The energy would increase not decrease.
+The reason the Hydrogen atom (and other atoms) is so large is the essentially uncertainty principle. If the electron were confined to a smaller volume, $`\Delta p`$ would increase, causing $`p`$ to increase on average. The energy would increase not decrease.
 
 We can use the uncertainty principle to estimate the minimum energy for Hydrogen. This is not a perfect calculation but it is more correct than the Bohr model. The idea is that the radius must be larger than the spread in position, and the momentum must be larger than the spread in momentum.
 

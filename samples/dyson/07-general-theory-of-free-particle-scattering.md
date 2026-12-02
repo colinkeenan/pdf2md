@@ -7,7 +7,7 @@
 
 # General Theory of Free Particle Scattering
 
-We have shown how (421) leads to matrix elements for standard scattering processes, from which cross-sections can be calculated. In each case we used only the term $`n = 2`$ in (421), which happened to be the lowest term giving a contribution to these processes. The higher terms $`n = 4 , 6 ,\dots`$ will also give contributions to the matrix elements for these processes, contributions which are collectively called “radiative corrections”. It turns out that the results without radiative corrections agree with the experimental scattering cross-sections in all cases. The experiments are never accurate to better than a few percent, and the radiative corrections are always smaller than the lowest-order terms by at least one power of $`( e^{2} / 4 \pi \hbar c )`$ = ($`1 / 137`$). Thus the study of the radiative corrections for scattering processes will not lead to any directly observable effects.
+We have shown how (421) leads to matrix elements for standard scattering processes, from which cross-sections can be calculated. In each case we used only the term $`n = 2`$ in (421), which happened to be the lowest term giving a contribution to these processes. The higher terms $`n = 4 , 6 ,\dots`$ will also give contributions to the matrix elements for these processes, contributions which are collectively called “radiative corrections”. It turns out that the results without radiative corrections agree with the experimental scattering cross-sections in all cases. The experiments are never accurate to better than a few percent, and the radiative corrections are always smaller than the lowest-order terms by at least one power of $`( e^{2} / 4 \pi \hbar c ) = ( 1 / 137 )`$. Thus the study of the radiative corrections for scattering processes will not lead to any directly observable effects.
 
 Nevertheless we shall work out a method of calculating the high-order terms of (421). This method turns out to be simplest and easiest to explain when we are discussing scattering problems. Incidentally we shall see what the radiative corrections to scattering look like, and we shall learn something about the nature of radiative corrections in general. Finally at the end we shall be able to use the method of calculation in order to find the radiative corrections to the motion of an electron in a hydrogen atom, which is the case in which these small effects can be accurately observed, but where the pure scattering theory is not directly applicable.
 
@@ -219,7 +219,7 @@ this being a number and not an operator. Therefore (506) gives $`\sum \mathcal{O
 \mathcal{O} = N ( \mathcal{O} ) + \Sigma \qquad \text{(508)}
 ```
 
-where Σ is a sum of terms of the form (505). The theorem is true for each term (505) and so is true for Σ. The theorem is trivially true for $`N ( \mathcal{O} )`$, because $`\langle \mathcal{P} \mathcal{Q} \rangle_{o} = 0`$ for every pair of factors $`\mathcal{P} , \mathcal{Q}`$ in the order in which they occur in $`N ( \mathcal{O} )`$, and so all normal constituents (504) of $`N ( \mathcal{O} )`$ are zero except the constituent $`N ( \mathcal{O} )`$ itself. Therefore the theorem holds for every $`\mathcal{O}`$ given by (508), and this completes the proof.
+where $`\Sigma`$ is a sum of terms of the form (505). The theorem is true for each term (505) and so is true for $`\Sigma`$. The theorem is trivially true for $`N ( \mathcal{O} )`$, because $`\langle \mathcal{P} \mathcal{Q} \rangle_{o} = 0`$ for every pair of factors $`\mathcal{P} , \mathcal{Q}`$ in the order in which they occur in $`N ( \mathcal{O} )`$, and so all normal constituents (504) of $`N ( \mathcal{O} )`$ are zero except the constituent $`N ( \mathcal{O} )`$ itself. Therefore the theorem holds for every $`\mathcal{O}`$ given by (508), and this completes the proof.
 
 <div align="right"><a href="book.pdf#page=103" target="_blank" title="This page in the PDF"><sup>[p. 97]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -441,7 +441,7 @@ appearing in (519). Since $`( p,u )`$ are the <a id="ix-208">momentum</a> and sp
 p^{2} + \mu^{2} = 0 , \quad ( {p\!\!\!/} - i\mu ) u = 0 \qquad \text{(521)}
 ```
 
-when we evaluate Σ$`( p )`$ in (519). So using (376), (585) and following the same method that was used in evaluating (377)<sup><a id="fnref-74" href="#fn-74">74</a></sup>
+when we evaluate $`\Sigma ( p )`$ in (519). So using (376), (585) and following the same method that was used in evaluating (377)<sup><a id="fnref-74" href="#fn-74">74</a></sup>
 
 <a id="eq-522"></a>
 
@@ -457,7 +457,7 @@ where we changed the origin of the $`k`$ integration by the replacement $`k \to 
 \Sigma ( p ) = 2 \int_{0}^{1} dzi\mu ( 1 + z ) \{ 2 i\pi^{2} ( R - \log z ) \} = - \pi^{2} \mu [ 6 R + 5 ] = - 6 \pi^{2} \mu R^{\prime} \qquad \text{(523)}
 ```
 
-Thus Σ$`( p )`$ is a logarithmically divergent constant, depending only on the electron mass and independent of the state of the electron. The difference $`5 / 6`$ between $`R`$ and $`R^{\prime}`$ is of course not significant. Substituting (523) into (519) gives the value of $`M_{2}`$
+Thus $`\Sigma ( p )`$ is a logarithmically divergent constant, depending only on the electron mass and independent of the state of the electron. The difference $`5 / 6`$ between $`R`$ and $`R^{\prime}`$ is of course not significant. Substituting (523) into (519) gives the value of $`M_{2}`$
 
 <a id="eq-524"></a>
 
@@ -649,7 +649,7 @@ and
 e_{\mu} = e_{\mu} ( q ) \qquad \text{(545)}
 ```
 
-The operator $`U_{1}`$ gives transitions from a one-electron state only to states consisting of an electron and a photon. This is just the bremsstrahlung process, scattering of the electron with real photon emission, and the matrix element for it is given by (484). In any scattering experiment, this process will of course go on at the same time as the scattering without radiation. Experimentally, the scattering with photon emission will only be separable from the radiationless scattering if the emitted photon has an energy greater than some limit ∆$`E`$, roughly equal to the energy resolution with which the energy of the electron can be measured. The scattering with emission of soft quanta (low frequency, $`k^{\prime}`$ small) will always be included in the radiationless scattering cross-section. Therefore we shall be interested in the value of $`M_{1}`$ for a final state consisting of the electron $`( p^{\prime} u^{\prime} )`$ and a photon with potentials (440), in the case where $`k^{\prime}`$ is so small as to be negligible in comparison with $`p , p^{\prime}`$ and $`q`$. In this case (484) gives
+The operator $`U_{1}`$ gives transitions from a one-electron state only to states consisting of an electron and a photon. This is just the bremsstrahlung process, scattering of the electron with real photon emission, and the matrix element for it is given by (484). In any scattering experiment, this process will of course go on at the same time as the scattering without radiation. Experimentally, the scattering with photon emission will only be separable from the radiationless scattering if the emitted photon has an energy greater than some limit $`\Delta E`$, roughly equal to the energy resolution with which the energy of the electron can be measured. The scattering with emission of soft quanta (low frequency, $`k^{\prime}`$ small) will always be included in the radiationless scattering cross-section. Therefore we shall be interested in the value of $`M_{1}`$ for a final state consisting of the electron $`( p^{\prime} u^{\prime} )`$ and a photon with potentials (440), in the case where $`k^{\prime}`$ is so small as to be negligible in comparison with $`p , p^{\prime}`$ and $`q`$. In this case (484) gives
 
 <a id="eq-546"></a>
 
@@ -781,9 +781,9 @@ M_{2 2} = \frac{e^{3}}{8 \hbar^{2} c^{2}} \int \int \int dxdx_{1} dx_{2} \sum_{\
 = - \frac{ie^{3}}{( 2 \pi )^{4} \hbar^{2} c^{2}} \left( \overline{u}^{\prime} {e\!\!\!/} \frac{1}{{p\!\!\!/} - i\mu} \Sigma ( p ) u \right) \qquad \text{(558)}
 ```
 
-with Σ$`( p )`$ given by(520).
+with $`\Sigma ( p )`$ given by(520).
 
-Before discussing Σ$`( p )`$ we must look at the factor $`\frac{1}{{p\!\!\!/} - i\mu}`$ which appears in (558). This factor is
+Before discussing $`\Sigma ( p )`$ we must look at the factor $`\frac{1}{{p\!\!\!/} - i\mu}`$ which appears in (558). This factor is
 
 <a id="eq-559"></a>
 
@@ -843,9 +843,9 @@ In (564) the inadmissible factor (559) is replaced by something finite and mathe
 \frac{1}{{p\!\!\!/} + {\epsilon\!\!\!/} + {\epsilon\!\!\!/}^{\prime} - i\mu} = \frac{{p\!\!\!/} + {\epsilon\!\!\!/} + {\epsilon\!\!\!/}^{\prime} + i\mu}{2 p \cdot ( \epsilon + \epsilon^{\prime} ) + ( \epsilon + \epsilon^{\prime} )^{2}} \sim - \frac{{p\!\!\!/} + i\mu}{2 p_{0} ( \epsilon_{0} + \epsilon_{0}^{\prime} )} \qquad \text{(565)}
 ```
 
-Hence when evaluating Σ$`( p + \epsilon )`$ we need retain only terms of order zero and one in $`\epsilon_{0}`$; the terms of order two and higher are negligible, because even when multiplied by (565) they tend to zero as $`T \to \infty`$.
+Hence when evaluating $`\Sigma ( p + \epsilon )`$ we need retain only terms of order zero and one in $`\epsilon_{0}`$; the terms of order two and higher are negligible, because even when multiplied by (565) they tend to zero as $`T \to \infty`$.
 
-Keeping only terms of order zero and one in $`\epsilon`$, Σ$`( p + \epsilon )`$ becomes
+Keeping only terms of order zero and one in $`\epsilon , \Sigma ( p + \epsilon )`$ becomes
 
 <a id="eq-566"></a>
 
@@ -869,7 +869,7 @@ Here we have used the identity
 
 which is valid for any two operators $`A`$ and $`B`$, commuting or not, if the series on the RHS converges in some sense. This can be seen at once by multiplying through by $`A + B`$; then the condition becomes $`( B/A )^{n} \to 0`$ in some sense.
 
-In (564) we may use the conditions (521), and these give for Σ$`( p )`$ the constant value (523). The integral $`I_{\alpha} ( p )`$ is like Σ$`( p )`$ logarithmically divergent for large $`k`$, and it is also logarithmically divergent for small $`k`$, which Σ$`( p )`$ is not. We shall not attempt to evaluate $`I_{\alpha} ( p )`$ mathematically. From general principles of covariance we can say what is its form as a function of $`p`$. For general $`p`$ not satisfying (521), $`I_{\alpha} ( p )`$ is a Dirac matrix transforming like a vector under Lorentz transformations, and therefore must be of the form
+In (564) we may use the conditions (521), and these give for $`\Sigma ( p )`$ the constant value (523). The integral $`I_{\alpha} ( p )`$ is like $`\Sigma ( p )`$ logarithmically divergent for large $`k`$, and it is also logarithmically divergent for small $`k`$, which $`\Sigma ( p )`$ is not. We shall not attempt to evaluate $`I_{\alpha} ( p )`$ mathematically. From general principles of covariance we can say what is its form as a function of $`p`$. For general $`p`$ not satisfying (521), $`I_{\alpha} ( p )`$ is a Dirac matrix transforming like a vector under Lorentz transformations, and therefore must be of the form
 
 <a id="eq-569"></a>
 
@@ -1207,7 +1207,7 @@ were present as usual, while all oscillations not satisfying (601) were simply a
 \Delta E = \hbar cr \qquad \text{(602)}
 ```
 
-In the modified Maxwell theory the $`D_{F}`$ function will still be given by the integral (431), the $`k_{1} ,k_{2} ,k_{3}`$ integrations being limited by (601), and the $`k_{0}`$ integration being taken as usual along the whole real axis from $`-\infty`$ to +$`\infty`$. Let $`\Lambda^{r} ( p,p^{\prime} )`$ and $`\Lambda_{c}^{r} ( p,p^{\prime} )`$ be the integrals which replace Λ$`( p,p^{\prime} )`$ and $`\Lambda_{c} ( p,p^{\prime} )`$ when the Maxwell field is modified. We calculate the differences (Λ $`- \Lambda^{r}`$) and $`( \Lambda_{c} - \Lambda_{c}^{r} )`$, considering these integrals only in the limit of small $`r`$, neglecting all terms which tend to zero with $`r`$. This means that we may neglect terms containing either $`k`$ or $`x`$ as a factor in the numerator of integrals such as (591) or (594).
+In the modified Maxwell theory the $`D_{F}`$ function will still be given by the integral (431), the $`k_{1} ,k_{2} ,k_{3}`$ integrations being limited by (601), and the $`k_{0}`$ integration being taken as usual along the whole real axis from $`-\infty`$ to +$`\infty`$. Let $`\Lambda^{r} ( p,p^{\prime} )`$ and $`\Lambda_{c}^{r} ( p,p^{\prime} )`$ be the integrals which replace $`\Lambda ( p,p^{\prime} )`$ and $`\Lambda_{c} ( p,p^{\prime} )`$ when the Maxwell field is modified. We calculate the differences $`( \Lambda - \Lambda^{r} )`$ and $`( \Lambda_{c} - \Lambda_{c}^{r} )`$, considering these integrals only in the limit of small $`r`$, neglecting all terms which tend to zero with $`r`$. This means that we may neglect terms containing either $`k`$ or $`x`$ as a factor in the numerator of integrals such as (591) or (594).
 
 In (583) there is just one factor $`D_{F}`$. Thus $`\Lambda^{r} ( p,p^{\prime} )`$ is obtained from (584) simply by restricting the $`k_{1} ,k_{2} ,k_{3}`$ integration by (601). We can now follow the reduction of (584) to the form (594), except that we do not shift the origin of the $`k`$-integration through $`( xp_{y} )`$ since this would disturb the <a id="ix-145">condition</a> (601). Dropping terms in the numerator having $`k`$ or $`x`$ as a factor, this gives the result
 
@@ -1343,7 +1343,7 @@ M_{2} + M_{2}^{\prime} = - \frac{\alpha}{3 \pi} \left\{ \log \frac{\mu}{2 r} + \
 
 ## <a id="s-treatment-of-low-frequency-photons-the-infra-red-catastrophe"></a>The Treatment of Low-Frequency Photons. The Infra-Red Catastrophe.
 
-The second-order correction (617) to the scattering matrix element $`M_{0}`$ has been made convergent by only taking into account the effects of photons with energy greater than ∆$`E`$ according to (603). When ∆$`E \to 0`$ the correction diverges logarithmically, and this divergence must now be interpreted.
+The second-order correction (617) to the scattering matrix element $`M_{0}`$ has been made convergent by only taking into account the effects of photons with energy greater than $`\Delta E`$ according to (603). When $`\Delta E \to 0`$ the correction diverges logarithmically, and this divergence must now be interpreted.
 
 In the approximation where $`| \boldsymbol{p} |^{2}`$ and $`| \boldsymbol{p}^{\prime} |^{2}`$ are small compared with $`\mu^{2}`$, (546) gives
 
@@ -1393,7 +1393,7 @@ neglecting terms of fourth order in the radiation interaction. If we consider in
 
 So the contributions to (617) from low-frequency virtual photons serve only to compensate exactly the probability for scattering with emission of low-frequency real photons. The non-radiative probability is decreased by the effects of low-frequency virtual photons, so that the total scattering probability, radiative plus non-radiative, is essentially independent of the presence of very low-frequency photons. The total scattering probability is thus a finite quantity free from any infra-red divergence.
 
-To describe correctly the radiative corrections to scattering it is essential to specify the critical energy ∆$`E`$ below which real photons will not be detected. Ideally we suppose that in each scattering event a photon of energy greater than ∆$`E`$ is detected with 100% efficiency, a photon of energy less than ∆$`E`$ with zero efficiency. Then the total observed probability for non-radiative scattering is given by (621), with $`M_{2} + M_{2}^{\prime}`$ given by (617) and
+To describe correctly the radiative corrections to scattering it is essential to specify the critical energy $`\Delta E`$ below which real photons will not be detected. Ideally we suppose that in each scattering event a photon of energy greater than $`\Delta E`$ is detected with 100% efficiency, a photon of energy less than $`\Delta E`$ with zero efficiency. Then the total observed probability for non-radiative scattering is given by (621), with $`M_{2} + M_{2}^{\prime}`$ given by (617) and
 
 <a id="eq-623"></a>
 

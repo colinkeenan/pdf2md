@@ -290,7 +290,7 @@ April 2, 2003
   - [18.3 Eigenvalue Problems with Matrices](#s-18-3-eigenvalue-problems-with-matrices) — [p. 249](#p249)
   - [18.4 An $`\ell`$ = 1 System in a Magnetic Field\*](#s-18-4-an-ell-1-system-in-a-magnetic-field) — [p. 251](#p251)
   - [18.5 Splitting the Eigenstates with Stern-Gerlach](#s-18-5-splitting-the-eigenstates-with-stern-gerlach) — [p. 251](#p251)
-  - [18.6 Rotation operators for $`\ell`$ = 1 \*](#s-18-6-rotation-operators-for-ell-1) — [p. 254](#p254)
+  - [18.6 Rotation operators for $`\ell = 1`$ \*](#s-18-6-rotation-operators-for-ell-1) — [p. 254](#p254)
   - [18.7 A Rotated Stern-Gerlach Apparatus\*](#s-18-7-a-rotated-stern-gerlach-apparatus) — [p. 255](#p255)
   - [18.8 Spin $`2 1`$](#s-18-8-spin-2-1) — [p. 256](#p256)
   - [18.9 Other Two State Systems\*](#s-18-9-other-two-state-systems) — [p. 259](#p259)
@@ -1845,7 +1845,7 @@ The **Helium ground state has two electrons in the 1s level**. Since the spatial
 u ( \vec{r}_{1} , \vec{r}_{2} ) = \phi_{n_{1} \ell_{1} m_{1}} ( \vec{r}_{1} ) \phi_{n_{2} \ell_{2} m_{2}} ( \vec{r}_{2} )
 ```
 
-and ignore the perturbation. The energy for two electrons in the (1s) state for $`Z = 2`$ is then $`4 \alpha^{2} mc^{2} = 108 . 8`$ eV.
+and ignore the perturbation. The energy for two electrons in the (1s) state for $`Z = 2`$ is then $`4 \alpha^{2} mc^{2} = 1 0 8 . 8`$ eV.
 
 We can estimate the ground state energy in **first order perturbation theory**, using the electron repulsion term as a (very large) perturbation. This is not very accurate.
 
@@ -2223,7 +2223,9 @@ This is called the **Lorentz condition**. Even with this satisfied, there is **s
 A_{\mu} \to A_{\mu} + \frac{\partial \Lambda}{\partial x_{\mu}}
 ```
 
-✷Λ = 0
+```math
+\Box \Lambda = 0
+```
 
 # <a id="s-1-39-quantization-of-the-em-field"></a>1.39 Quantization of the EM Field
 
@@ -3340,7 +3342,7 @@ E = \frac{1}{2} m \left( \frac{\alpha c}{n} \right)^{2} - \frac{\alpha^{2} mc^{2
 E = \frac{1}{2} \left( \frac{\alpha^{2} mc^{2}}{n^{2}} \right) - \frac{\alpha^{2} mc^{2}}{n^{2}} = - \frac{\alpha^{2} mc^{2}}{2 n^{2}}
 ```
 
-The constant $`\frac{\alpha^{2} mc^{2}}{2} = \frac{5 1 1 0 0 0}{2 ( 1 3 7 )^{2}} = 13 . 6`$ eV. Bohr’s formula gives the **right Hydrogen energy spectrum**.
+The constant $`\frac{\alpha^{2} mc^{2}}{2} = \tfrac{5 1 1 0 0 0}{2 ( 1 3 7 )^{2}} = 1 3 . 6`$ eV. Bohr’s formula gives the **right Hydrogen energy spectrum**.
 
 <div align="right"><a href="book.pdf#page=76" target="_blank" title="This page in the PDF"><sup>[p. 76]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -4328,9 +4330,9 @@ We have achieved our goal of finding **states that represent one free particle**
 
 # <a id="s-5-3-the-heisenberg-uncertainty-principle"></a>5.3 The Heisenberg Uncertainty Principle
 
-The wave packets we tried above satisfy an **uncertainty principle which is a property of waves**. That is ∆$`k`$∆$`x \geq \tfrac{1}{2}`$.
+The wave packets we tried above satisfy an **uncertainty principle which is a property of waves**. That is $`\Delta k \Delta x \geq \tfrac{1}{2}`$.
 
-For the “square” packet the full width in $`k`$ is ∆$`k = a`$. The width in $`x`$ is a little hard to define, but, lets use the first node in the probability found at $`\tfrac{ax}{2} = \pi`$ or $`x = \tfrac{2 \pi}{a}`$. So the width is twice this or ∆$`x = \tfrac{4 \pi}{a}`$. This gives us
+For the “square” packet the full width in $`k`$ is $`\Delta k = a`$. The width in $`x`$ is a little hard to define, but, lets use the first node in the probability found at $`\tfrac{ax}{2} = \pi`$ or $`x = \tfrac{2 \pi}{a}`$. So the width is twice this or $`\Delta x = \tfrac{4 \pi}{a}`$. This gives us
 
 ```math
 \Delta k \Delta x = 4 \pi
@@ -5030,7 +5032,7 @@ In a similar fashion to the previous section, $`E_{\gamma} \geq \tfrac{\hbar c}{
 
 The binding energy per nucleon is a few MeV, so, we will also blow nuclei apart to look carefully inside them. We again can just use lots of nuclei to allow us to learn about internal nuclear structure.<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=113" target="_blank" title="This page in the PDF"><sup>[p. 113]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p114" href="book.pdf#page=114" target="_blank" title="This page in the PDF"><sup>[p. 114]</sup></a></span> **5.7.6 Estimate the Hydrogen Ground State Energy**
 
-The reason the Hydrogen atom (and other atoms) is so large is the essentially uncertainty principle. If the electron were confined to a smaller volume, ∆$`p`$ would increase, causing $`p`$ to increase on average. The energy would increase not decrease.
+The reason the Hydrogen atom (and other atoms) is so large is the essentially uncertainty principle. If the electron were confined to a smaller volume, $`\Delta p`$ would increase, causing $`p`$ to increase on average. The energy would increase not decrease.
 
 We can use the uncertainty principle to estimate the minimum energy for Hydrogen. This is not a perfect calculation but it is more correct than the Bohr model. The idea is that the radius must be larger than the spread in position, and the momentum must be larger than the spread in momentum.
 
@@ -6033,7 +6035,7 @@ and
 e^{- ikx}
 ```
 
-if we define $`k`$ by the equation $`\hbar k`$ = +$`\sqrt{2 m ( E - V_{0} )}`$. These are waves traveling in opposite directions with the same energy (and magnitude of momentum).
+if we define $`k`$ by the equation $`\hbar k = + \sqrt{2 m ( E - V_{0} )}`$. These are waves traveling in opposite directions with the same energy (and magnitude of momentum).
 
 We could also use the linear combinations of the above two solutions
 
@@ -7907,7 +7909,7 @@ We now want ot shift terms in the sum so that we see the coefficient of $`y^{m}`
 \sum_{m = 0}^{\infty} [ a_{m + 2} ( m + 2 ) ( m + 1 ) - 2 a_{m} ( m ) + ( \epsilon - 1 ) a_{m} ] y^{m} = 0
 ```
 
-_(Note that in doing this shift the first term for_ $`m = 0`$ _and for_ $`m = 1`$ _get shifted out of the sum. This is OK since_ $`a_{m} ( m ) ( m - 1 ) y^{m - 2}`$ _is zero for_ $`m = 0`$ _or_ $`m = 1`$_.)_
+_(Note that in doing this shift the first term for_ $`m = 0`$ _and for_ $`m = 1`$ _get shifted out of the sum. This is OK since_ $`a_{m} ( m ) ( m - 1 ) y^{m - 2}`$ _is zero for_ $`m = 0`$ _or_ $`m = 1 . )`$
 
 For the sum to be zero for all $`y`$, each coefficient of $`y^{m}`$ must be zero.
 
@@ -8661,7 +8663,7 @@ This will allow for any computation.
 \* See Example 10.6.2: The expectation value of $`p`$ for any energy eigenstate is zero.\*<br>
 \* See Example 10.6.3: The expectation value of $`x`$ in the state $`\tfrac{1}{\sqrt{2}} ( u_{0} + u_{1} ) . *`$<br>
 \* See Example 10.6.4: The expectation value of $`\tfrac{1}{2} m\omega^{2} x^{2}`$ for any energy eigenstate is $`\tfrac{1}{2} \left( n + \tfrac{1}{2} \right) \hbar \omega . *`$ \* See Example 10.6.5: The expectation value of $`\frac{p^{2}}{2 m}`$ for any energy eigenstate is $`\tfrac{1}{2} \left( n + \tfrac{1}{2} \right) \hbar \omega . *`$<br>
-\* See Example 10.6.6: The expectation value of $`p`$ as a function of time for the state $`\psi ( t = 0 )`$ =
+\* See Example 10.6.6: The expectation value of $`p`$ as a function of time for the state $`\psi ( t = 0 ) =`$
 
 ```math
 \tfrac{1}{\sqrt{2}} ( u_{1} + u_{2} ) \text{ is } - \sqrt{m \hbar \omega} \sin ( \omega t ) . *
@@ -8893,7 +8895,7 @@ p = \sqrt{\frac{m \hbar \omega}{2}} \frac{A - A^{\dagger}}{i}
 = - i \sqrt{\frac{m \hbar \omega}{2}} ( \sqrt{m} \delta_{n ( m - 1 )} - \sqrt{m + 1} \delta_{n ( m + 1 )} )
 ```
 
-3. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product ∆$`p`$∆$`x`$?
+3. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product $`\Delta p \Delta x`$?
 
 <a id="10-harmonic-oscillator-solution-using-operators--answer-2"></a>**Answer**<br>
 Its easy to see that $`\bar{x} = 0`$ either from the integral or using operators. I’ll use operators to compute the rest.
@@ -11141,7 +11143,7 @@ The trivial solution that $`A = B = C = 0`$ is just a zero state, not normalizab
 
 4. Calculate the **commutators** $`[ p_{z} ,L_{x} ]`$ and $`[ L_{x}^{2} ,L_{z} ]`$.
 
-5. **Derive** the relation $`L_{+} Y_{\ell m} = \hbar \sqrt{\ell ( \ell} + 1`$) $`- m ( m + 1 ) Y_{\ell ( m + 1 )}`$.
+5. **Derive** the relation $`L_{+} Y_{\ell m} = \hbar \sqrt{\ell ( \ell + 1 ) - m ( m + 1 )} Y_{\ell ( m + 1 )}`$.
 
 6. A particle is in a $`l = 1`$ state and is known to have angular momentum in the $`x`$ direction equal to +$`\hbar`$. That is $`L_{x} \psi = \hbar \psi`$. Since we know $`l = 1`$, $`\psi`$ must have the form $`\psi = R ( r ) ( aY_{1 , 1} + bY_{1 , 0} + cY_{1 , - 1} )`$. Find the coefficients $`a,b,`$ and $`c`$ for $`\psi`$ normalized.
 
@@ -11541,7 +11543,7 @@ R_{\ell} ( r ) \to - \frac{1}{2 ikr} \left( e^{- i ( kr - \ell \pi / 2 )} - e^{2
 
 The $`\delta_{\ell} ( k )`$ is called the **phase shift** for the partial wave of angular momentum $`\ell`$. We can compute the **differential cross section** for scattering
 
-$`\frac{d\sigma}{d}`$Ω $`\equiv`$ scattered flux intoincident flux $`d`$Ω<br>
+$`\frac{d\sigma}{d \Omega} \equiv`$ scattered flux intoincident flux $`d \Omega`$<br>
 in terms of the phase shifts.
 
 ```math
@@ -12384,11 +12386,11 @@ The photon energy is given by the energy difference between the states.
 E_{\gamma} = 1 3 . 6 \left( \frac{1}{n^{2}} - \frac{1}{4^{2}} \right)
 ```
 
-For the $`n = 1`$ final state, $`E = \tfrac{1 5}{1 6} 1 3 . 6`$ = 12$`. 8`$ eV.
+For the $`n = 1`$ final state, $`E = \tfrac{1 5}{1 6} 1 3 . 6 = 1 2 . 8`$ eV.
 
-For the $`n = 2`$ final state, $`E = \tfrac{3}{1 6} 1 3 . 6`$ = 2$`. 6`$ eV.
+For the $`n = 2`$ final state, $`E = \tfrac{3}{1 6} 1 3 . 6 = 2 . 6`$ eV.
 
-For the $`n = 3`$ final state, $`E = \tfrac{7}{1 4 4} 1 3 . 6`$ = 0$`. 7`$ eV.
+For the $`n = 3`$ final state, $`E = \tfrac{7}{1 4 4} 1 3 . 6 = 0 . 7`$ eV.
 
 2. Using the $`\psi_{n\ell m}`$ notation, list all the $`n = 1 , 2 ,`$ 3 hydrogen states. (Neglect the existence of spin.)<br>
 **Answer**The states are,
@@ -12660,7 +12662,7 @@ The terms for large $`y`$ which go like $`y^{\ell + k + 2}`$ and some of the ter
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p245" href="book.pdf#page=245" target="_blank" title="This page in the PDF"><sup>[p. 245]</sup></a>
 
-Now as usual, the coefficient for each power of $`y`$ must be zero for this sum to be zero for all $`y`$. Before shifting terms, we must examine the first few terms of this sum to learn about conditions on $`a_{0}`$ and $`a_{1}`$. The first term in the sum runs the risk of giving us a power of $`y`$ which cannot be canceled by the second term if $`k< 2`$. For $`k = 0`$, there is no problem because the term is zero. For $`k = 1`$ the term is (2$`\ell + 2`$)$`y^{\ell - 1}`$ which cannot be made zero unless
+Now as usual, the coefficient for each power of $`y`$ must be zero for this sum to be zero for all $`y`$. Before shifting terms, we must examine the first few terms of this sum to learn about conditions on $`a_{0}`$ and $`a_{1}`$. The first term in the sum runs the risk of giving us a power of $`y`$ which cannot be canceled by the second term if $`k< 2`$. For $`k = 0`$, there is no problem because the term is zero. For $`k = 1`$ the term is $`( 2 \ell + 2 ) y^{\ell - 1}`$ which cannot be made zero unless
 
 ```math
 a_{1} = 0 .
@@ -13512,7 +13514,7 @@ where $`a = \tfrac{\hbar}{\sqrt{2}} b`$.
 b ( b^{2} - 2 ) = 0
 ```
 
-There are three solutions to this equation: $`b = 0`$, $`b`$ = +$`\sqrt{2}`$, and $`b = - \sqrt{2}`$ or $`a = 0`$, $`a`$ = +$`\hbar`$, and $`a = - \hbar`$. These are the eigenvalues we expected for $`\ell = 1`$. For each of these three eigenvalues, we should go back and find the corresponding eigenvector by using the matrix equation.
+There are three solutions to this equation: $`b = 0`$, $`b = + \sqrt{2}`$, and $`b = - \sqrt{2}`$ or $`a = 0`$, $`a = + \hbar`$, and $`a = - \hbar`$. These are the eigenvalues we expected for $`\ell = 1`$. For each of these three eigenvalues, we should go back and find the corresponding eigenvector by using the matrix equation.
 
 ```math
 \begin{pmatrix} 0 & 1 & 0 \\ 1 & 0 & 1 \\ 0 & 1 & 0 \end{pmatrix} \begin{pmatrix} \psi_{1} \\ \psi_{2} \\ \psi_{3} \end{pmatrix} = b \begin{pmatrix} \psi_{1} \\ \psi_{2} \\ \psi_{3} \end{pmatrix}
@@ -13912,7 +13914,7 @@ These are the two eigenvalues (we knew this, of course). Now, substituting $`\al
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p269" href="book.pdf#page=269" target="_blank" title="This page in the PDF"><sup>[p. 269]</sup></a>
 
-The last equality is satisfied only if $`\chi_{1} = \chi_{2}`$ (just write out the two component equations to see this). Hence the normalized eigenvector corresponding to the eigenvalue $`\alpha`$ = +$`\hbar / 2`$ is
+The last equality is satisfied only if $`\chi_{1} = \chi_{2}`$ (just write out the two component equations to see this). Hence the normalized eigenvector corresponding to the eigenvalue $`\alpha = + \hbar / 2`$ is
 
 ```math
 \chi_{+}^{( x )} = \frac{1}{\sqrt{2}} \begin{pmatrix} 1 \\ 1 \end{pmatrix} .
@@ -14038,7 +14040,7 @@ Assume that we are in an arbitrary spin state $`\chi ( t = 0 ) = \begin{pmatrix}
 
 where $`\omega = \tfrac{\mu_{B} B}{\hbar}`$.
 
-So let’s say we start out in the state with spin up along the x axis, $`\chi`$(0) = $`\begin{pmatrix} 1 \\ \sqrt{2} \\ 1 \end{pmatrix}`$. We then have
+So let’s say we start out in the state with spin up along the x axis, $`\chi ( 0 ) = \left( \sqrt{2} \frac{1}{1} \right)`$. We then have
 
 ```math
 \chi ( t ) = \begin{pmatrix} \tfrac{1}{\sqrt{2}} e^{- i\omega t} \\ \tfrac{1}{\sqrt{2}} e^{i\omega t} \end{pmatrix} . \quad \sqrt{2}
@@ -14108,7 +14110,7 @@ The **solution** (see section 18.11.8) of these equations represents and early e
 \frac{d}{dt} ( be^{i\omega_{0} t} ) = \frac{i\omega_{1}}{2} ( e^{i ( \omega + 2 \omega_{0} ) t} + e^{- i ( \omega - 2 \omega_{0} t )} )
 ```
 
-Terms that oscillate rapidly will average to zero. The first term oscillates very rapidly. The second term will only cause significant transitions if $`\omega \approx 2 \omega_{0}`$. Note that this is exactly the condition that<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=272" target="_blank" title="This page in the PDF"><sup>[p. 272]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p273" href="book.pdf#page=273" target="_blank" title="This page in the PDF"><sup>[p. 273]</sup></a></span> requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states ∆$`E = 2 \hbar \omega_{0}`$. The conservation of energy condition must be satisfied well enough to get a significant transition rate. Actually we will find later that for rapid transitions, energy conservation does not have to be exact.
+Terms that oscillate rapidly will average to zero. The first term oscillates very rapidly. The second term will only cause significant transitions if $`\omega \approx 2 \omega_{0}`$. Note that this is exactly the condition that<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=272" target="_blank" title="This page in the PDF"><sup>[p. 272]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p273" href="book.pdf#page=273" target="_blank" title="This page in the PDF"><sup>[p. 273]</sup></a></span> requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states $`\Delta E = 2 \hbar \omega_{0}`$. The conservation of energy condition must be satisfied well enough to get a significant transition rate. Actually we will find later that for rapid transitions, energy conservation does not have to be exact.
 
 So we have proven that we should set the frequency $`\omega`$ of our EM wave according to the energy difference between the two spin states. This allows us to cause transitions to the higher energy state. In NMR, we observe the transitions back to the lower energy state. These emit EM radiation at the same frequency and we can detect it after the stronger input pulse ends (or by more complex methods). We don’t yet know why the higher energy state will spontaneously decay to the lower energy state. To calculate this, we will have to quantize the field. But we already see that the energy terms $`e^{- iEt/ \hbar}`$ of standard wave mechanics will require energy conservation with photon energies of $`E = \hbar \omega`$.
 
@@ -14202,7 +14204,7 @@ A finite rotation can be made by applying the operator for an infinitesimal rota
 R_{z} ( \theta_{z} ) = \lim_{n \to \infty} ( 1 + \frac{i}{\hbar} \frac{\theta_{z}}{n} L_{z} )^{n} = e^{i\theta_{z} L_{z} / \hbar} .
 ```
 
-The last step, converting the limit to an exponential is a known identity. We can verify it by using the log of the quantity. First we expand $`ln ( x )`$ about $`x = 1`$: $`ln ( x ) = ln`$(1) + $`\left( \tfrac{1}{x} \right)_{x = 1} ( x - 1 ) = ( x - 1 ) .`$
+The last step, converting the limit to an exponential is a known identity. We can verify it by using the log of the quantity. First we expand $`ln ( x )`$ about $`x = 1`$: $`ln ( x ) = ln ( 1 ) + \left( \tfrac{1}{x} \right)_{x = 1} ( x - 1 ) = ( x - 1 ) .`$
 
 ```math
 \lim_{n \to \infty} ln ( 1 + \frac{i}{\hbar} \frac{\theta_{z}}{n} L_{z} )^{n} = n ( \frac{i}{\hbar} \frac{\theta_{z}}{n} L_{z} ) = \frac{i}{\hbar} \theta_{z} L_{z}
@@ -14448,7 +14450,7 @@ Now comes the one tricky part of the calculation. The diagonal terms in the Hami
 = \frac{i\omega_{1}}{2} ( e^{i ( \omega + 2 \omega_{0} ) t} + e^{- i ( \omega - 2 \omega_{0} ) t} )
 ```
 
-Terms that oscillate rapidly will average to zero. To get a net change in $`be^{i\omega_{0} t}`$, we need to have $`\omega \approx 2 \omega_{0}`$. Then the first term is important and we can neglect the second which oscillates with a frequency of the order of $`10^{11}`$. Note that this is exactly the condition that requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states ∆$`E = 2 \hbar \omega_{0}`$.
+Terms that oscillate rapidly will average to zero. To get a net change in $`be^{i\omega_{0} t}`$, we need to have $`\omega \approx 2 \omega_{0}`$. Then the first term is important and we can neglect the second which oscillates with a frequency of the order of $`10^{11}`$. Note that this is exactly the condition that requires the energy of the photons in the EM field $`E = \hbar \omega`$ to be equal to the energy difference between the two spin states $`\Delta E = 2 \hbar \omega_{0}`$.
 
 <div align="right"><a href="book.pdf#page=278" target="_blank" title="This page in the PDF"><sup>[p. 278]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -14490,7 +14492,7 @@ What are the eigen-energies and corresponding eigenstates of the system? (This i
 
 6. Calculate the $`\ell = 1`$ operator for arbitrary rotations about the x-axis. Use the usual $`L_{z}`$ eigenstates as a basis.
 
-7. An electron is in an eigenstate of $`S_{x}`$ with eigenvalue $`\frac{\hbar}{2}`$. What are the amplitudes to find the electron with a) $`S_{z}`$ = +$`\frac{\hbar}{2}`$, b) $`S_{z} = - \tfrac{\hbar}{2} , S_{y}`$ = +$`\tfrac{\hbar}{2} , S_{u}`$ = +$`\frac{\hbar}{2}`$, where the $`u`$-axis is assumed to be in the $`x - y`$ plane rotated by and angle $`\theta`$ from the $`x`$-axis.
+7. An electron is in an eigenstate of $`S_{x}`$ with eigenvalue $`\frac{\hbar}{2}`$. What are the amplitudes to find the electron with a) $`S_{z} = + \tfrac{\hbar}{2}`$, b) $`S_{z} = - \tfrac{\hbar}{2} , S_{y} = + \tfrac{\hbar}{2} , S_{u} = + \tfrac{\hbar}{2}`$, where the $`u`$-axis is assumed to be in the $`x - y`$ plane rotated by and angle $`\theta`$ from the $`x`$-axis.
 
 <div align="right"><a href="book.pdf#page=279" target="_blank" title="This page in the PDF"><sup>[p. 279]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -14560,7 +14562,7 @@ What are the properly normalized states that are eigenfunctions of H and P? What
 
 What is the probability that a measurement of $`L_{x}`$ yields 0? What is the probability that a measurement of $`L_{y}`$ yields $`- \hbar`$?
 
-14. A spin $`\frac{1}{2}`$ object is in an eigenstate of $`S_{z}`$ with eigenvalue $`\frac{\hbar}{2}`$ at t=0. The particle is in a magnetic field $`\mathbf{B}`$ = (0$`,B, 0`$) which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{y}`$. Find the probability to measure $`S_{z} = \tfrac{\hbar}{2}`$ as a function of time.
+14. A spin $`\frac{1}{2}`$ object is in an eigenstate of $`S_{z}`$ with eigenvalue $`\frac{\hbar}{2}`$ at t=0. The particle is in a magnetic field $`\mathbf{B} = ( 0 ,B, 0 )`$ which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{y}`$. Find the probability to measure $`S_{z} = \tfrac{\hbar}{2}`$ as a function of time.
 
 15. A spin 1 particle is placed in an external field in the $`u`$ direction such that the Hamiltonian is given by
 
@@ -14574,7 +14576,7 @@ Find the energy eigenstates and eigenvalues.
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p282" href="book.pdf#page=282" target="_blank" title="This page in the PDF"><sup>[p. 282]</sup></a>
 
-16. A (spin $`\tfrac{1}{2}`$) electron is in an eigenstate of $`S_{y}`$ with eigenvalue $`- \tfrac{\hbar}{2}`$ at $`t = 0`$. The particle is in a magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{z}`$. Find the spin state of the particle as a function of time. Find the probability to measure $`S_{y}`$ = +$`\frac{\hbar}{2}`$ as a function of time.
+16. A (spin $`\tfrac{1}{2}`$) electron is in an eigenstate of $`S_{y}`$ with eigenvalue $`- \tfrac{\hbar}{2}`$ at $`t = 0`$. The particle is in a magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ which makes the Hamiltonian for the system $`H = \mu_{B} B\sigma_{z}`$. Find the spin state of the particle as a function of time. Find the probability to measure $`S_{y} = + \tfrac{\hbar}{2}`$ as a function of time.
 
 ---
 
@@ -14643,7 +14645,7 @@ Remember that the wave functions go to zero at infinity.$`-\infty \quad -\infty`
 \Delta x = \sqrt{\langle \psi | ( x - \langle x \rangle )^{2} | \psi \rangle .}
 ```
 
-3. Calculate $`\langle p^{n} \rangle`$ for the state in the previous problem. Use this to calculate ∆$`p`$ in a similar way to the ∆$`x`$ calculation.
+3. Calculate $`\langle p^{n} \rangle`$ for the state in the previous problem. Use this to calculate $`\Delta p`$ in a similar way to the $`\Delta x`$ calculation.
 
 4. Calculate the commutator $`[ p^{2} ,x^{2} ]`$.
 
@@ -14767,7 +14769,7 @@ c) Calculate the probability for a particle in the beam to be reflected by the p
 
 Find the expected value of $`p`$ as a function of time using operator methods.
 
-2. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product ∆$`p`$∆$`x`$? Now do the same for the first excited state. What is the product ∆$`p`$∆$`x`$ for this state?
+2. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product $`\Delta p \Delta x`$? Now do the same for the first excited state. What is the product $`\Delta p \Delta x`$ for this state?
 
 3. An operator is Unitary if $`UU^{\dagger} = U^{\dagger} U = 1`$. Prove that a unitary operator preserves inner products, that is $`\langle U\psi | U\phi \rangle = \langle \psi | \phi \rangle`$. Show that if the states $`| u_{i} \rangle`$ are orthonormal, that the states $`U | u_{i} \rangle`$ are also orthonormal. Show that if the states $`| u_{i} \rangle`$ form a complete set, then the states $`U | u_{i} \rangle`$ also form a complete set.
 
@@ -15928,7 +15930,7 @@ is given by
 
 Remember the flux satisfies the equations $`\tfrac{\partial ( \psi^{*} \psi )}{\partial t} + \vec{\nabla} \vec{j} = 0`$.
 
-4. Consider the problem of a charged particle in an external magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ with the gauge chosen so that $`\vec{A} = ( - yB, 0 , 0 )`$. What are the constants of the motion? Go as far as you can in solving the equations of motion and obtain the energy spectrum. Can you explain why the same problem in the gauges $`\vec{A} = ( - yB/ 2 ,xB/ 2 , 0 )`$ and $`\vec{A}`$ = (0$`,xB, 0`$) can represent the same physical situation? Why do the solutions look so different?
+4. Consider the problem of a charged particle in an external magnetic field $`\vec{B} = ( 0 , 0 ,B )`$ with the gauge chosen so that $`\vec{A} = ( - yB, 0 , 0 )`$. What are the constants of the motion? Go as far as you can in solving the equations of motion and obtain the energy spectrum. Can you explain why the same problem in the gauges $`\vec{A} = ( - yB/ 2 ,xB/ 2 , 0 )`$ and $`\vec{A} = ( 0 ,xB, 0 )`$ can represent the same physical situation? Why do the solutions look so different?
 
 5. Calculate the top left $`4 \times 4`$ corner of the matrix representation of $`x^{4}`$ for the harmonic oscillator.
 
@@ -16204,7 +16206,7 @@ We will argue based on adding vectors... that there will be two total angular mo
 
 For angular momentum quantum number $`\ell`$, there are (2$`\ell + 1`$) different m states, while for spin we have 2 states $`\chi_{\pm}`$. Hence the composite system has 2(2$`\ell + 1`$) states total.
 
-Max $`j_{z} = \ell + \tfrac{1}{2}`$ so we have a state with $`j = \ell + \tfrac{1}{2}`$. This makes up (2$`j + 1`$) = (2$`\ell + 2`$) states, leaving
+Max $`j_{z} = \ell + \tfrac{1}{2}`$ so we have a state with $`j = \ell + \tfrac{1}{2}`$. This makes up (2$`j + 1 ) = ( 2 \ell + 2`$) states, leaving
 
 ```math
 ( 4 \ell + 2 ) - ( 2 \ell + 2 ) = 2 \ell = \left( 2 \left( \ell - \frac{1}{2} \right) + 1 \right)
@@ -16660,7 +16662,7 @@ Similarly
 
 ## <a id="s-21-8-5-counting-the-states-for-ell-1-ell-2-leq-j-leq-ell-1-ell-2"></a>21.8.5 Counting the States for $`| \ell_{1} - \ell_{2} |\leq j \leq \ell_{1} + \ell_{2}`$.
 
-If we add $`\ell_{1}`$ to $`\ell_{2}`$ there are (2$`\ell_{1} + 1`$)(2$`\ell_{2} + 1`$) product states. Lets add up the number of states of total $`\ell`$. To keep things simple we assume we ordered things so $`\ell_{1} \geq \ell_{2}`$.
+If we add $`\ell_{1}`$ to $`\ell_{2}`$ there are (2$`\ell_{1} + 1 ) ( 2 \ell_{2} + 1`$) product states. Lets add up the number of states of total $`\ell`$. To keep things simple we assume we ordered things so $`\ell_{1} \geq \ell_{2}`$.
 
 ```math
 \sum_{\ell = \ell_{1} - \ell_{2}}^{\ell_{1} + \ell_{2}} ( 2 \ell + 1 ) = \sum_{n = 0}^{2 \ell_{2}} ( 2 ( \ell_{1} - \ell_{2} + n ) + 1 ) = ( 2 \ell_{2} + 1 ) ( 2 \ell_{1} - 2 \ell_{2} + 1 ) + 2 \sum_{n = 0}^{2 \ell_{2}} n
@@ -16720,11 +16722,11 @@ This is what we expect.
 
 7. Two identical spin 1 particles are bound together into a state with orbital angular momentum $`l`$. What are the allowed states of total spin (s) for $`l = 2`$, for $`l = 1`$, and for $`l = 0`$? List all the allowed states giving, for each state, the values of the quantum numbers for total angular momentum $`( j )`$, orbital angular momentum $`( l )`$ and spin angular momentum $`( s )`$ if $`l`$ is 2 or less. You need not list all the different $`m_{j}`$ values.
 
-8. List all the allowed states of total spin and total z-component of spin for 2 identical spin 1 particles. What $`\ell`$ values are allowed for each of these states? Explicitly write down the (2$`s + 1`$) states for the highest $`s`$ in terms of $`\chi_{+}^{( 1 )} ,\chi_{+}^{( 2 )} ,\chi_{0}^{( 1 )} ,\chi_{0}^{( 2 )} ,\chi_{-}^{( 1 )}`$ , and $`\chi_{-}^{( 2 )}`$ .
+8. List all the allowed states of total spin and total z-component of spin for 2 identical spin 1 particles. What $`\ell`$ values are allowed for each of these states? Explicitly write down the $`( 2 s + 1 )`$ states for the highest $`s`$ in terms of $`\chi_{+}^{( 1 )} ,\chi_{+}^{( 2 )} ,\chi_{0}^{( 1 )} ,\chi_{0}^{( 2 )} ,\chi_{-}^{( 1 )}`$ , and $`\chi_{-}^{( 2 )}`$ .
 
 9. Two different spin $`\frac{1}{2}`$ particles have a Hamiltonian given by $`H = E_{0} + \tfrac{A}{\hbar^{2}} \vec{S}_{1} \cdot \vec{S}_{2} + \tfrac{B}{\hbar} ( S_{1 z} + S_{2 z} )`$. Find the allowed energies and the energy eigenstates in terms of the four basis states $`|`$ + +$`\rangle`$, $`| + - \rangle , |- + \rangle`$, and $`| - - \rangle`$.
 
-10. A spin 1 particle is in an $`\ell = 2`$ state. Find the allowed values of the total angular momentum quantum number, $`j`$. Write out the $`| j,m_{j} \rangle`$ states for the largest allowed $`j`$ value, in terms of the $`| m_{l} ,m_{s} \rangle`$ basis. (That is give one state for every $`m_{j}`$ value.) If the particle is prepared in the state $`| m_{l} = 0 ,m_{s} = 0 \rangle`$, what is the probability to measure $`J^{2} = 12 \hbar^{2}`$?
+10. A spin 1 particle is in an $`\ell = 2`$ state. Find the allowed values of the total angular momentum quantum number, $`j`$. Write out the $`| j,m_{j} \rangle`$ states for the largest allowed $`j`$ value, in terms of the $`| m_{l} ,m_{s} \rangle`$ basis. (That is give one state for every $`m_{j}`$ value.) If the particle is prepared in the state $`| m_{l} = 0 ,m_{s} = 0 \rangle`$, what is the probability to measure $`J^{2} = 1 2 \hbar^{2}`$?
 
 11. Two different spin $`\frac{1}{2}`$ particles have a Hamiltonian given by $`H = E_{0} + A \vec{S}_{1} \cdot \vec{S}_{2} + B ( S_{1 z} + S_{2 z} )`$. Find the allowed energies and the energy eigenstates in terms of the four product states $`\chi_{+}^{( 1 )} \chi_{+}^{( 2 )}`$ , $`\chi_{+}^{( 1 )} \chi_{-}^{( 2 )}`$ , $`\chi_{-}^{( 1 )} \chi_{+}^{( 2 )}`$ , and $`\chi_{-}^{( 1 )} \chi_{-}^{( 2 )}`$ .
 
@@ -16847,7 +16849,7 @@ The Stark effect for the (principle quantum number) n=2 states of hydrogen requi
 
 \* See Example 22.3.3: The Stark Effect for n=2 States.\*
 
-The perturbation due to an electric field in the z direction is $`H_{1}`$ = +$`e \mathcal{E} z`$. The linear combinations that are found to diagonalize the full Hamiltonian in the subspace of degenerate states are: $`\phi_{2 1 1}`$, $`\phi_{2 1 ( - 1 )}`$ and $`\tfrac{1}{\sqrt{2}} ( \phi_{2 0 0} \pm \phi_{2 1 0} )`$ with energies of $`E_{2} , E_{2}`$, and $`E_{2} \mp 3 e \mathcal{E} a_{0}`$.
+The perturbation due to an electric field in the z direction is $`H_{1} = + e \mathcal{E} z`$. The linear combinations that are found to diagonalize the full Hamiltonian in the subspace of degenerate states are: $`\phi_{2 1 1}`$, $`\phi_{2 1 ( - 1 )}`$ and $`\tfrac{1}{\sqrt{2}} ( \phi_{2 0 0} \pm \phi_{2 1 0} )`$ with energies of $`E_{2} , E_{2}`$, and $`E_{2} \mp 3 e \mathcal{E} a_{0}`$.
 
 # <a id="s-22-3-examples"></a>22.3 Examples
 
@@ -16973,7 +16975,7 @@ The dipole moment is proportional to the Electric field, indicating that it is i
 
 The Stark effect for the n=2 states of hydrogen requires the use of degenerate state perturbation theory since there are four states with (nearly) the same energies. For our first calculation, we will ignore the hydrogen fine structure and assume that the four states are exactly degenerate, each with unperturbed energy of $`E_{0}`$. That is $`H_{0} \phi_{2 \ell m} = E_{0} \phi_{2 \ell m}`$. The degenerate states $`\phi_{2 0 0} , \phi_{2 1 1} , \phi_{2 1 0}`$, and $`\phi_{2 1 ( - 1 )}`$.
 
-The perturbation due to an electric field in the z direction is $`H_{1}`$ = +$`e \mathcal{E} z`$. So our first order degenerate state perturbation theory equation is
+The perturbation due to an electric field in the z direction is $`H_{1} = + e \mathcal{E} z`$. So our first order degenerate state perturbation theory equation is
 
 ```math
 \sum_{i} \alpha_{i} \left\langle \phi^{( j )} | H_{0} + e \mathcal{E} z | \phi^{( i )} \right\rangle = ( E_{0} + E^{( 1 )} ) \alpha_{j} .
@@ -17059,7 +17061,7 @@ What remains is to compute $`\gamma`$. Recall $`Y_{0 0} = \tfrac{1}{\sqrt{4 \pi}
 
 This is first order in the electric field, as we would expect in first order (degenerate) perturbation theory.
 
-If the states are not exactly degenerate, we have to leave in the diagonal terms of $`H_{0}`$. Assume that the energies of the two (mixed) states are $`E_{0} \pm`$ ∆, where ∆ comes from some other perturbation, like the hydrogen fine structure. (The $`\phi_{2 1 1}`$ and $`\phi_{2 1 ( - 1 )}`$ are still not mixed by the electric field.)
+If the states are not exactly degenerate, we have to leave in the diagonal terms of $`H_{0}`$. Assume that the energies of the two (mixed) states are $`E_{0} \pm \Delta`$, where $`\Delta`$ comes from some other perturbation, like the hydrogen fine structure. (The $`\phi_{2 1 1}`$ and $`\phi_{2 1 ( - 1 )}`$ are still not mixed by the electric field.)
 
 ```math
 \begin{pmatrix} E_{0} - \Delta & \gamma \\ \gamma & E_{0} + \Delta \end{pmatrix} \begin{pmatrix} \alpha_{1} \\ \alpha_{2} \end{pmatrix} = E \begin{pmatrix} \alpha_{1} \\ \alpha_{2} \end{pmatrix}
@@ -17073,7 +17075,7 @@ If the states are not exactly degenerate, we have to leave in the diagonal terms
 E = E_{0} \pm \sqrt{\gamma^{2} + \Delta^{2}}
 ```
 
-This is OK in both limits, ∆ $`\gg \gamma`$, and $`\gamma \gg`$ ∆. It is also correct when the two corrections are of the same order.
+This is OK in both limits, $`\Delta \gg \gamma`$, and $`\gamma \gg \Delta`$. It is also correct when the two corrections are of the same order.
 
 # <a id="s-22-4-derivations-and-computations"></a>22.4 Derivations and Computations
 
@@ -17330,7 +17332,7 @@ The first order perturbation **energy shift from the spin orbit correction** is 
 \left( \frac{g}{2} \right) \frac{E_{n}^{( 0 ) 2}}{2 mc^{2}} 2 \begin{bmatrix} \frac{n}{( \ell + \tfrac{1}{2} ) ( \ell + 1 )} \\ \frac{- n}{\ell ( \ell + \tfrac{1}{2} )} \end{bmatrix} \quad j = \ell - \tfrac{1}{2}
 ```
 
-Actually, the $`\vec{L} \cdot \vec{S}`$ term should give 0 for $`\ell = 0`$! In the above calculation there is an $`\frac{\ell}{\ell}`$ factor which makes the result for $`\ell = 0`$ undefined. There is an additional Dirac Equation contribution called the **“Darwin term”** (see section 23.4.5) which is important for $`\ell = 0`$ and surprisingly makes the above calculation right, even for $`\ell = 0`$!
+Actually, the $`\vec{L} \cdot \vec{S}`$ term should give 0 for $`\ell = 0`$! In the above calculation there is an $`\frac{\ell}{\ell}`$ factor which makes the result for $`\ell = 0`$ undefined. There is an additional Dirac Equation contribution called the **“Darwin term”** (see section 23.4.5) which is important for $`\ell = 0`$ and surprisingly makes the above calculation right, even for $`\ell = 0 !`$
 
 We will now add these three fine structure corrections together for states of definite $`j`$. We start with a formula which has slightly different forms for $`j = \ell \pm \tfrac{1}{2}`$.
 
@@ -17608,7 +17610,7 @@ When we take the expectation value of this, we get the probability for the elect
 \langle \psi | H_{D} | \psi \rangle = \frac{\pi e^{2} \hbar^{2}}{2 m_{e}^{2} c^{2}} | \psi ( 0 ) |^{2}
 ```
 
-Now, $`\psi`$(0) = 0 for $`\ell > 0`$ and $`\psi`$(0) = $`\tfrac{1}{\sqrt{4 \pi}} 2 \left( \tfrac{z}{na_{0}} \right)^{3 / 2}`$ for $`\ell = 0`$, so
+Now, $`\psi`$(0) = 0 for $`\ell > 0`$ and $`\psi ( 0 ) = \tfrac{1}{\sqrt{4 \pi}} 2 \left( \tfrac{z}{na_{0}} \right)^{3 / 2}`$ for $`\ell = 0`$, so
 
 ```math
 \langle H_{D} \rangle_{n 0 0} = \frac{4 e^{2} \hbar^{2}}{8 n^{3} a_{0}^{3} m^{2} c^{2}} = \frac{e^{2} \hbar^{2} \alpha^{2} m^{2} c^{2}}{2 n^{3} a_{0} m^{2} c^{2} \hbar^{2}} = \frac{2 nE_{n}^{2}}{mc^{2}}
@@ -17748,13 +17750,13 @@ V = \tfrac{1}{2} m\omega^{2} r^{2}
 \langle H_{SO} \rangle = \tfrac{\hbar^{2} \omega^{2}}{4 mc^{2}} [ j ( j + 1 ) - l ( l + 1 ) - s ( s + 1 ) ]
 ```
 
-for the 0$`S \tfrac{1}{2}`$, ∆$`E = 0`$,
+for the 0$`S \tfrac{1}{2} , \Delta E = 0`$,
 
 ```math
 \text{ for the } 1 P_{\tfrac{1}{2}} , \Delta E = - 2 \tfrac{\hbar^{2} \omega^{2}}{4 mc^{2}} ,
 ```
 
-for the 1$`P_{\tfrac{3}{2}}`$, ∆$`E`$ = +1$`\frac{\hbar^{2} \omega^{2}}{4 mc^{2}}`$.
+for the 1$`P_{\tfrac{3}{2}} , \Delta E = + 1 \tfrac{\hbar^{2} \omega^{2}}{4 mc^{2}}`$.
 
 5. We computed that the energies after the fine structure corrections to the hydrogen spectrum are $`E_{nlj} = - \tfrac{\alpha^{2} mc^{2}}{2 n^{2}} + \tfrac{\alpha^{4} mc^{2}}{8 n^{4}} ( 3 - \tfrac{4 n}{j + \tfrac{1}{2}} )`$. Now a weak magnetic field $`B`$ is applied to hydrogen atoms in the 3$`d`$ state. Calculate the energies of all the 3$`d`$ states (ignoring hyperfine effects). Draw an energy level diagram, showing the quantum numbers of the states and the energy splittings.
 
@@ -17787,9 +17789,9 @@ We can think of the nucleus as a single particle with spin $`\vec{I}`$. This par
 
 where $`\vec{I}`$ is the **nuclear spin** vector. Because the nucleus has internal structure, the nuclear gyromagnetic ratio is not just 2. For the proton, it is $`g_{p} \approx 5 . 56`$. This is the nucleus of hydrogen upon which we will concentrate. Even though the neutron is neutral, the gyromagnetic ratio is about -3.83. (The quarks have gyromagnetic ratios of 2 (plus corrections) like the electron but the problem is complicated by the strong interactions which make it hard to define a quark’s mass.) We can compute (to some accuracy) the gyromagnetic ratio of nuclei from that of protons and neutrons as we can compute the proton’s gyromagnetic ratio from its quark constituents.
 
-In any case, the nuclear dipole moment is about 1000 times smaller than that for e-spin or $`\vec{L}`$. We will calculate ∆$`E`$ for $`\ell = 0`$ states (see Condon and Shortley for more details). This is particularly important because it will break the degeneracy of the Hydrogen ground state.
+In any case, the nuclear dipole moment is about 1000 times smaller than that for e-spin or $`\vec{L}`$. We will calculate $`\Delta E`$ for $`\ell = 0`$ states (see Condon and Shortley for more details). This is particularly important because it will break the degeneracy of the Hydrogen ground state.
 
-To get the perturbation, we should find $`\vec{B}`$ from $`\vec{\mu}`$ (see Gasiorowicz page 287) then calculate the energy change in first order perturbation theory ∆$`E = \left\langle - \vec{\mu}_{e} \cdot \vec{B} \right\rangle`$. **Calculating** (see section 24.4.1) the energy shift for $`\ell = 0`$ states.
+To get the perturbation, we should find $`\vec{B}`$ from $`\vec{\mu}`$ (see Gasiorowicz page 287) then calculate the energy change in first order perturbation theory $`\Delta E = \left\langle - \vec{\mu}_{e} \cdot \vec{B} \right\rangle`$. **Calculating** (see section 24.4.1) the energy shift for $`\ell = 0`$ states.
 
 ```math
 \Delta E = \left\langle \frac{e}{mc} \vec{S} \cdot \vec{B} \right\rangle = \frac{4}{3} ( Z\alpha )^{4} \left( \frac{m}{M_{N}} \right) ( mc^{2} ) g_{N} \frac{1}{n^{3}} \frac{\vec{S} \cdot \vec{I}}{\hbar^{2}}
@@ -17849,7 +17851,7 @@ We can estimate the field at which the perturbations are the same size by compar
 
 \* See Example 24.3.2: The Hyperfine Splitting in a Weak B Field.\*
 
-The result of this is example is quite simple $`E = E_{n 0 0} + \tfrac{\mathcal{A}}{2} ( f ( f ) + 1 ) - \tfrac{3}{2} ( ) + \mu_{B} Bm_{f}`$. It has the hyperfine term we computed before and adds a term proportional to $`B`$ which depends on $`m_{f}`$.
+The result of this is example is quite simple $`E = E_{n 0 0} + \tfrac{\mathcal{A}}{2} \left( f ( f + 1 ) - \tfrac{3}{2} \right) + \mu_{B} Bm_{f}`$. It has the hyperfine term we computed before and adds a term proportional to $`B`$ which depends on $`m_{f}`$.
 
 In the strong field limit we use states $`| m_{s} m_{i} \rangle`$ and treat the hyperfine interaction as a perturbation. The unperturbed energies of these states are $`E = E_{n 0 0} + 2 \mu_{B} Bm_{s} + g\mu_{N} Bm_{I}`$. We kept the small term due to the nuclear moment in the B field without extra effort.
 
@@ -17920,7 +17922,7 @@ Recall that at room temperature, $`k_{B} t`$ is about $`\frac{1}{4 0}`$ eV, so t
 \lambda = 2 \pi \frac{\hbar c}{E} = 2 \pi \frac{1 9 7 3}{5 . 8 4 \times 1 0^{- 6}} ˚ A = 2 \times 1 0^{9} ˚ A = 2 1 . 2 \text{ cm }
 ```
 
-This transition is seen in interstellar gas. The $`f = 1`$ state is excited by collisions. Electromagnetic transitions are slow because of the selection rule ∆$`\ell = \pm 1`$ we will learn later, and because of the small energy difference. The $`f = 1`$ state does emit a photon to de-excite and those photons have a long mean free path in the gas.
+This transition is seen in interstellar gas. The $`f = 1`$ state is excited by collisions. Electromagnetic transitions are slow because of the selection rule $`\Delta \ell = \pm 1`$ we will learn later, and because of the small energy difference. The $`f = 1`$ state does emit a photon to de-excite and those photons have a long mean free path in the gas.
 
 ## <a id="s-24-3-2-hyperfine-splitting-in-a-weak-b-field"></a>24.3.2 Hyperfine Splitting in a Weak B Field
 
@@ -18741,7 +18743,7 @@ First, plug in the Hydrogen ground state wave function (twice).
 \frac{1}{| \vec{r}_{1} - \vec{r}_{2} |} = \frac{1}{\sqrt{r_{1}^{2} + r_{2}^{2} - 2 r_{1} r_{2} \cos \theta}}
 ```
 
-Do the $`d`$Ω$`1`$ integral and prepare the other.
+Do the $`d \Omega_{1}`$ integral and prepare the other.
 
 ```math
 \Delta E_{gs} = \frac{4 \pi}{\pi^{2}} e^{2} \left( \frac{Z}{a_{0}} \right)^{6} \int_{0}^{\infty} r_{1}^{2} dr_{1} e^{- 2 Zr_{1} /a_{0}} \int_{0}^{\infty} r_{2}^{2} dr_{2} e^{- 2 Zr_{2} /a_{0}} \int d\phi_{2} d \cos \theta_{2} \frac{1}{\sqrt{r_{1}^{2} + r_{2}^{2} - 2 r_{1} r_{2} \cos \theta_{2}}}
@@ -18809,7 +18811,7 @@ We can do the integral for $`r_{2} <r_{1}`$ and simplify the expression. Because
 
 # <a id="s-25-8-homework-problems"></a>25.8 Homework Problems
 
-1. Calculate the lowest order energy shift for the (0th order degenerate first) excited states of Helium ∆$`E_{2 ,l}^{( s,t )}`$ where $`\ell = 0 ,`$ 1. This problem is set up in the discussion of the first excited states (See section 25.3). The following formulas will aid you in the computation. First, we can expand the formula for the inverse distance between the two electrons as follows.
+1. Calculate the lowest order energy shift for the (0th order degenerate first) excited states of Helium $`\Delta E_{2 ,l}^{( s,t )}`$ where $`\ell = 0 ,`$ 1. This problem is set up in the discussion of the first excited states (See section 25.3). The following formulas will aid you in the computation. First, we can expand the formula for the inverse distance between the two electrons as follows.
 
 ```math
 \frac{1}{| \vec{r}_{1} - \vec{r}_{2} |} = \sum_{\ell = 0}^{\infty} \frac{r_{<}^{\ell}}{r_{>}^{\ell + 1}} P_{\ell} ( \cos \theta_{1 2} )
@@ -19390,7 +19392,7 @@ E_{rot} = \frac{1}{2} \frac{L^{2}}{I} = \frac{\ell ( \ell + 1 ) \hbar^{2}}{2 I} 
 
 where we have used $`a_{0} = \tfrac{\hbar}{\alpha mc}`$ . These states are strongly excited at room temperature.
 
-Let’s look at the energy changes between states as we might get in a radiative transition with ∆$`\ell = 1`$..
+Let’s look at the energy changes between states as we might get in a radiative transition with $`\Delta \ell = 1`$..
 
 ```math
 E = \frac{\ell ( \ell + 1 ) \hbar^{2}}{2 I}
@@ -19717,9 +19719,9 @@ For simplicity of analysis lets consider the characteristics of the function
 g ( \Delta \equiv \omega_{ni} + \omega ) = \left[ \frac{4 \sin^{2} ( ( \omega_{ni} + \omega ) t/ 2 )}{( \omega_{ni} + \omega )^{2} t^{2}} \right] \equiv \frac{4 \sin^{2} ( \Delta t/ 2 )}{\Delta^{2} t^{2}}
 ```
 
-for values of $`t>> \tfrac{1}{\Delta}`$. (Note that we have divided our function to be investigated by $`t^{2}`$. For ∆ = 0, $`g`$(∆) = 1 while for all other values for ∆, $`g`$(∆) approaches zero for large $`t`$. This is clearly some form of a delta function.
+for values of $`t>> \tfrac{1}{\Delta}`$. (Note that we have divided our function to be investigated by $`t^{2}`$. For $`\Delta = 0`$, $`g ( \Delta ) = 1`$ while for all other values for $`\Delta , g ( \Delta )`$ approaches zero for large $`t`$. This is clearly some form of a delta function.
 
-To find out exactly what delta function it is, we need to integrate over ∆.
+To find out exactly what delta function it is, we need to integrate over $`\Delta`$.
 
 ```math
 \int_{-\infty}^{\infty} d \Delta f ( \Delta ) g ( \Delta ) = f ( \Delta = 0 ) \int_{-\infty}^{\infty} d \Delta g ( \Delta )
@@ -20076,7 +20078,7 @@ I remind you that the Clebsch-Gordan coefficients in these equations are just nu
 \begin{aligned} \langle \phi_{n} | \hat{\epsilon} \cdot \vec{r} | \phi_{i} \rangle &= \sqrt{\frac{( 2 \ell_{i} + 1 )}{( 2 \ell_{n} + 1 )}} \langle \ell_{n} 0 | \ell_{i} 1 0 0 \rangle \int_{0}^{\infty} r^{3} drR_{n_{n} \ell_{n}}^{*} R_{n_{i} \ell_{i}} \\ & \quad \left( \epsilon_{z} \langle \ell_{n} m_{n} | \ell_{i} 1 m_{i} 0 \rangle + \frac{- \epsilon_{x} + i\epsilon_{y}}{\sqrt{2}} \langle \ell_{n} m_{n} | \ell_{i} 1 m_{i} 1 \rangle + \frac{\epsilon_{x} + i\epsilon_{y}}{\sqrt{2}} \langle \ell_{n} m_{n} | \ell_{i} 1 m_{i} - 1 \rangle \right) \end{aligned}
 ```
 
-We know, from the addition of angular momentum, that adding angular momentum 1 to $`\ell_{1}`$ can only give answers in the range $`| \ell_{1} - 1 | <\ell_{n} <\ell_{1} + 1`$ so the change in in $`\ell`$ between the initial and final state can only be ∆$`\ell = 0 , \pm 1`$. For other values, all the Clebsch-Gordan coefficients above will be zero.
+We know, from the addition of angular momentum, that adding angular momentum 1 to $`\ell_{1}`$ can only give answers in the range $`| \ell_{1} - 1 | <\ell_{n} <\ell_{1} + 1`$ so the change in in $`\ell`$ between the initial and final state can only be $`\Delta \ell = 0 , \pm 1`$. For other values, all the Clebsch-Gordan coefficients above will be zero.
 
 We also know that the $`Y_{1 m}`$ are odd under parity so the other two spherical harmonics must have opposite parity to each other implying that $`\ell_{n} \neq \ell_{i}`$, therefore
 
@@ -20220,7 +20222,7 @@ If we are just interested in the total decay rate, we can go further. The decay 
 \Gamma_{tot} = \frac{\alpha \omega_{in}^{3}}{2 \pi c^{2}} \sum_{\lambda} \int d \Omega_{\gamma} | \vec{r}_{ni} |^{2} \cos^{2} \Theta
 ```
 
-Where Θ is the angle between the matrix element of the position vector $`\vec{r}_{ni}`$ and the polarization vector $`\hat{\epsilon}`$. It is far easier to understand the sum over polarizations in terms of familiar vectors in 3-space than by using sums of Clebsch-Gordan coefficients.
+Where $`\Theta`$ is the angle between the matrix element of the position vector $`\vec{r}_{ni}`$ and the polarization vector $`\hat{\epsilon}`$. It is far easier to understand the sum over polarizations in terms of familiar vectors in 3-space than by using sums of Clebsch-Gordan coefficients.
 
 <div align="right"><a href="book.pdf#page=406" target="_blank" title="This page in the PDF"><sup>[p. 406]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -20248,7 +20250,7 @@ The projection of the vector $`\vec{r}_{ni}`$ into the transverse plan gives a f
 \cos \Theta_{2} = \sin \theta \sin \phi
 ```
 
-The sum of cos<sup>2</sup> Θ over the two polarizations then just gives $`\sin^{2} \theta`$. Therefore the decay rate becomes
+The sum of $`\cos^{2} \Theta`$ over the two polarizations then just gives $`\sin^{2} \theta`$. Therefore the decay rate becomes
 
 ```math
 \Gamma_{tot} = \frac{\alpha \omega_{in}^{3}}{2 \pi c^{2}} \sum_{\lambda} \int d \Omega_{\gamma} | \vec{r}_{ni} |^{2} \cos^{2} \Theta
@@ -20374,7 +20376,7 @@ Lets consider our vector $`V^{q}`$ where the integer $`q`$ runs from -1 to +1. T
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p410" href="book.pdf#page=410" target="_blank" title="This page in the PDF"><sup>[p. 410]</sup></a>
 
-Here $`\alpha`$ represents all the (other) quantum numbers of the state, not the angular momentum quantum numbers. $`jm`$ represent the usual angular momentum quantum numbers of the states. $`\langle \alpha^{\prime} j^{\prime} || V || \alpha j \rangle`$ is a reduced matrix element. Its the same for all values of $`m`$ and $`q`$. (Its easy to understand that if we take a matrix element of 10$`r`$ it will be 10 times the matrix element of $`r`$. Nevertheless, all the angular part is the same. This theorem states that all vectors have essentially the same angular behavior. This theorem again allows us to deduce that ∆$`\ell = - 1 , 0 . + 1`$.
+Here $`\alpha`$ represents all the (other) quantum numbers of the state, not the angular momentum quantum numbers. $`jm`$ represent the usual angular momentum quantum numbers of the states. $`\langle \alpha^{\prime} j^{\prime} || V || \alpha j \rangle`$ is a reduced matrix element. Its the same for all values of $`m`$ and $`q`$. (Its easy to understand that if we take a matrix element of 10$`r`$ it will be 10 times the matrix element of $`r`$. Nevertheless, all the angular part is the same. This theorem states that all vectors have essentially the same angular behavior. This theorem again allows us to deduce that $`\Delta \ell = - 1 , 0 . + 1`$.
 
 The theorem can be generalized for spherical tensors of higher (or even lower) rank than a vector.
 
@@ -20484,7 +20486,7 @@ We may square this to get the probability or intensity as a function of $`\omega
 I_{i} ( \omega ) = | \phi_{i} ( \omega ) |^{2} = \frac{1}{( \omega - \omega_{0} )^{2} + \tfrac{\Gamma^{2}}{4}}
 ```
 
-This gives the energy distribution of an unstable state. It is called **the Breit-Wigner line shape**. It can be characterized by its Full Width at Half Maximum (FWHM) of Γ.
+This gives the energy distribution of an unstable state. It is called **the Breit-Wigner line shape**. It can be characterized by its Full Width at Half Maximum (FWHM) of $`\Gamma`$.
 
 The Breit-Wigner will be the observed line shape as long as the density of final states is nearly constant over the width of the line.
 
@@ -20492,7 +20494,7 @@ The Breit-Wigner will be the observed line shape as long as the density of final
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p412" href="book.pdf#page=412" target="_blank" title="This page in the PDF"><sup>[p. 412]</sup></a>
 
-As Γ $`\to 0`$ this line shape approaches a delta function, $`\delta ( \omega - \omega_{0} )`$.
+As $`\Gamma \to 0`$ this line shape approaches a delta function, $`\delta ( \omega - \omega_{0} )`$.
 
 For the 2p to 1s transition in hydrogen, we’ve calculated a decay rate of 0$`. 6 \times 1 0^{9}`$ per second. We can compute the FWHM of the width of the photon line.
 
@@ -20821,13 +20823,13 @@ The **incident flux** is the number of particles per unit area per unit time in 
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p420" href="book.pdf#page=420" target="_blank" title="This page in the PDF"><sup>[p. 420]</sup></a>
 
-Clearly there is more information available from scattering than whether a particle scatters or not. For example, **Rutherford discovered that atomic nucleus** by seeing that high energy alpha particles sometimes backscatter from a foil containing atoms. The atomic model of the time did not allow this since the positive charge was spread over a large volume. We measure the probability to scatter into different directions. This will also happen in the case of the BB and the billiard ball. The polar angle of scattering will depend on the “impact parameter” of the incoming BB. We can measure the scattering into some small solid angle $`d`$Ω. The part of the cross section $`\sigma`$ that scatters into that solid angle can be called the **differential cross section** $`\frac{d\sigma}{d \Omega}`$. The integral over solid angle will give us back the total cross section.
+Clearly there is more information available from scattering than whether a particle scatters or not. For example, **Rutherford discovered that atomic nucleus** by seeing that high energy alpha particles sometimes backscatter from a foil containing atoms. The atomic model of the time did not allow this since the positive charge was spread over a large volume. We measure the probability to scatter into different directions. This will also happen in the case of the BB and the billiard ball. The polar angle of scattering will depend on the “impact parameter” of the incoming BB. We can measure the scattering into some small solid angle $`d \Omega`$. The part of the cross section $`\sigma`$ that scatters into that solid angle can be called the **differential cross section** $`\frac{d\sigma}{d \Omega}`$. The integral over solid angle will give us back the total cross section.
 
 ```math
 \int \frac{d\sigma}{d \Omega} d \Omega = \sigma
 ```
 
-The idea of cross sections and incident fluxes translates well to the quantum mechanics we are using. If the **incoming beam is a plane wave**, that is a beam of particles of definite momentum or wave number, we can describe it simply in terms of the number or particles per unit area per second, the incident flux. The **scattered particle is also a plane wave** going in the direction defined by $`d`$Ω. What is left is the interaction between the target particle and the beam particle which causes the transition from the initial plane wave state to the final plane wave state.
+The idea of cross sections and incident fluxes translates well to the quantum mechanics we are using. If the **incoming beam is a plane wave**, that is a beam of particles of definite momentum or wave number, we can describe it simply in terms of the number or particles per unit area per second, the incident flux. The **scattered particle is also a plane wave** going in the direction defined by $`d \Omega`$. What is left is the interaction between the target particle and the beam particle which causes the transition from the initial plane wave state to the final plane wave state.
 
 We have already studied one approximation method for scattering called a partial wave analysis (See section 15.6) . It is good for scattering potentials of limited range and for low energy scattering. It divides the incoming plane wave in to partial waves with definite angular momentum. The high angular momentum components of the wave will not scatter (much) because they are at large distance from the scattering potential where that potential is very small. We may then deal with just the first few terms (or even just the $`\ell = 0`$ term) in the expansion. We showed that the incoming partial wave and the outgoing wave can differ only by a phase shift for elastic scattering. If we calculate this phase shift $`\delta_{\ell}`$, we can then determine the differential scattering cross section.
 
@@ -20881,7 +20883,7 @@ which will have zeros if
 k^{\prime} \cot ( k^{\prime} a ) = k \cot ( ka ) .
 ```
 
-We can compute the total scattering cross section using the relation $`\int d`$Ω$`P_{\ell} ( \cos \theta ) P_{\ell}^{\prime} ( \cos \theta ) =`$
+We can compute the total scattering cross section using the relation $`\int d \Omega P_{\ell} ( \cos \theta ) P_{\ell}^{\prime} ( \cos \theta ) =`$
 
 ```math
 \begin{aligned} & \quad \tfrac{4 \pi}{2 \ell + 1} \delta_{\ell \ell^{\prime}} . \\ \sigma_{tot} &= \int d \Omega | f ( \theta ,\phi ) |^{2} \end{aligned}
@@ -20951,7 +20953,7 @@ The elastic scattering matrix element is
 \langle \psi_{f} | V ( \vec{r} ) | \psi_{i} \rangle = \frac{1}{V} \int d^{3} \vec{r} e^{- i \vec{k}_{f} \cdot \vec{x}} V ( \vec{r} ) e^{i \vec{k}_{i} \cdot \vec{x}} = \frac{1}{V} \int d^{3} \vec{r} e^{- i \vec{\Delta} \cdot \vec{x}} V ( \vec{r} ) = \frac{1}{V} \tilde{V} ( \vec{\Delta} )
 ```
 
-where ∆ =$`\vec{\jmath} \quad \vec{k}_{f} - \vec{k}_{i}`$. We notice that this is just proportional to the Fourier Transform of the potential.
+where $`\vec{\Delta} = \vec{k}_{f} - \vec{k}_{i}`$. We notice that this is just proportional to the Fourier Transform of the potential.
 
 Assuming for now non-relativistic final state particles we calculate
 
@@ -20999,7 +21001,7 @@ We need to calculate its Fourier Transform.
 \tilde{V} ( \vec{\Delta} ) = Z_{1} Z_{2} e^{2} \int d^{3} re^{- i \vec{\Delta} \cdot \vec{r}} \frac{e^{- r/a}}{r}
 ```
 
-Since the potential has spherical symmetry, we can choose ∆ to be in the $`z`$ direction and proceed with the integral.
+Since the potential has spherical symmetry, we can choose $`\Delta`$ to be in the $`z`$ direction and proceed with the integral.
 
 ```math
 \tilde{V} ( \vec{\Delta} ) = Z_{1} Z_{2} e^{2} 2 \pi \int_{0}^{\infty} r^{2} dr \int_{- 1}^{1} d ( \cos \theta ) e^{- i \Delta r \cos \theta} \frac{e^{- r/a}}{r}
@@ -21041,7 +21043,7 @@ Since the potential has spherical symmetry, we can choose ∆ to be in the $`z`$
 = \frac{4 \pi Z_{1} Z_{2} e^{2}}{\tfrac{1}{a^{2}} + \Delta^{2}}
 ```
 
-Since ∆ =$`\vec{\jmath} \quad \vec{k}_{f} - \vec{k}_{i}`$, we have ∆2 $`= k_{f}^{2} + k_{i}^{2} - 2 k_{f} k_{i} \cos \theta`$. For elastic scattering, ∆2 = 2$`k^{2} ( 1 - \cos \theta )`$. The differential cross section is
+Since $`\vec{\Delta} = \vec{k}_{f} - \vec{k}_{i}`$, we have $`\Delta^{2} = k_{f}^{2} + k_{i}^{2} - 2 k_{f} k_{i} \cos \theta`$. For elastic scattering, $`\Delta^{2} = 2 k^{2} ( 1 - \cos \theta )`$. The differential cross section is
 
 ```math
 \frac{d\sigma}{d \Omega} = \frac{\mu^{2}}{4 \pi^{2} \hbar^{4}} \left| \tilde{V} ( \vec{\Delta} ) \right|^{2}
@@ -21959,13 +21961,15 @@ The **Maxwell equation with the Lorentz condition** now reads
 \Box A_{\mu} = - \frac{j_{\mu}}{c} .
 ```
 
-There is **still substantial gauge freedom** possible. The second derivative of Λ is set by the Lorentz condition but there is still freedom in the first derivative which will modify $`A`$. Gauge transformations can be made as shown below.
+There is **still substantial gauge freedom** possible. The second derivative of $`\Lambda`$ is set by the Lorentz condition but there is still freedom in the first derivative which will modify $`A`$. Gauge transformations can be made as shown below.
 
 ```math
 A_{\mu} \to A_{\mu} + \frac{\partial \Lambda}{\partial x_{\mu}}
 ```
 
-✷Λ = 0
+```math
+\Box \Lambda = 0
+```
 
 **This transformation will not disturb the Lorentz condition** which simplifies our equation. We will use a further gauge condition in the next chapter to work with transverse fields.
 
@@ -21996,7 +22000,7 @@ In a **region in which there are no source terms**,
 j_{\mu} = 0
 ```
 
-we can **make a gauge transformation which eliminates** $`A_{0}`$ by choosing Λ such that
+we can **make a gauge transformation which eliminates** $`A_{0}`$ by choosing $`\Lambda`$ such that
 
 ```math
 \frac{1}{c} \frac{\partial \Lambda}{\partial t} = A_{0} .
@@ -22010,7 +22014,7 @@ Since the fourth component of $`A_{\mu}`$ is now eliminated, the Lorentz conditi
 
 Again, making one component of a 4-vector zero is not a Lorentz invariant way of working. We have to redo the gauge transformation if we move to another frame.
 
-If $`j_{\mu} \neq 0`$, then we cannot eliminate $`A_{0}`$, since ✷$`A_{0} = \tfrac{j_{0}}{c}`$ and we are only allowed to make gauge transformations for which ✷Λ = 0. In this case we must separate the vector potential into the transverse and longitudinal parts, with
+If $`j_{\mu} \neq 0`$, then we cannot eliminate $`A_{0}`$, since $`\Box A_{0} = \tfrac{j_{0}}{c}`$ and we are only allowed to make gauge transformations for which $`\Box \Lambda = 0`$. In this case we must separate the vector potential into the transverse and longitudinal parts, with
 
 ```math
 \vec{A} = \vec{A}_{\perp} + \vec{A}_{\|}
@@ -22776,7 +22780,7 @@ A_{\mu} = \frac{1}{\sqrt{V}} \sum_{k\alpha} \sqrt{\frac{\hbar c^{2}}{2 \omega}} 
 
 The calculation is illustrative even though the answer is infinite. Basically, a term proportional to $`aa^{\dagger}`$ **first creates one photon then absorbs it** giving a nonzero contribution for every oscillator mode. The terms sum to infinity but really its the infinitesimally short wavelengths that cause this. Again, some cut off in the maximum energy would make sense.
 
-The **effect of these field fluctuations on particles** is mitigated by quantum mechanics. In reality, any quantum particle will be spread out over a finite volume and its the average field over the volume that might cause the particle to experience a force. So we could average the Electric field over a volume, then take the mean square of the average. If we average over a cubic volume ∆$`V`$ = ∆$`l^{3}`$, then we find that
+The **effect of these field fluctuations on particles** is mitigated by quantum mechanics. In reality, any quantum particle will be spread out over a finite volume and its the average field over the volume that might cause the particle to experience a force. So we could average the Electric field over a volume, then take the mean square of the average. If we average over a cubic volume $`\Delta V = \Delta l^{3}`$, then we find that
 
 ```math
 \langle 0 | \vec{E} \cdot \vec{E} | 0 \rangle \approx \frac{\hbar c}{\Delta l^{4}} .
@@ -22796,7 +22800,7 @@ There is a nonzero commutator of the two spacetime points are connected by a lig
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p457" href="book.pdf#page=457" target="_blank" title="This page in the PDF"><sup>[p. 457]</sup></a>
 
-To make a narrow beam of light, one must adjust the phases of various components of the beam carefully. Another version of the uncertainty relation is that ∆$`N`$ ∆$`\phi \geq 1`$, where $`phi`$ is the phase of a Fourier component and $`N`$ is the number of photons.
+To make a narrow beam of light, one must adjust the phases of various components of the beam carefully. Another version of the uncertainty relation is that $`\Delta N \Delta \phi \geq 1`$, where $`phi`$ is the phase of a Fourier component and $`N`$ is the number of photons.
 
 Of course the Electromagnetic **waves of classical physics usually have very large numbers of photons** and the quantum effects are not apparent. A good condition to identify the boundary between classical and quantum behavior is that for the classical E&M to be correct the **number of photons per cubic wavelength should be much greater than 1**.
 
@@ -23555,7 +23559,7 @@ Since we are attempting to **calculate an energy shift, let us make that assumpt
 c_{n} = e^{\tfrac{- i \Delta E_{n} t}{\hbar}}
 ```
 
-∆$`E_{n}`$ will be a complex number, the **real part of which represents an energy shift**, and the **imaginary part of which represents the lifetime (and energy width)** of the state.
+$`\Delta E_{n}`$ will be a complex number, the **real part of which represents an energy shift**, and the **imaginary part of which represents the lifetime (and energy width)** of the state.
 
 ```math
 i \hbar \frac{dc_{j}}{dt} = \sum_{\vec{k} ,\alpha} H_{jn} e^{i\omega t} c_{n} e^{- i\omega_{nj} t}
@@ -23581,7 +23585,7 @@ c_{j} ( t ) = \sum_{\vec{k} ,\alpha} H_{jn} \left[ \frac{e^{i ( - \omega_{nj} - 
 c_{j} ( t ) = \sum_{\vec{k} ,\alpha} H_{jn} \frac{e^{i ( - \omega_{nj} - \Delta \omega_{n} + \omega ) t} - 1}{\hbar ( \omega_{nj} + \Delta \omega_{n} - \omega )}
 ```
 
-**Substitute** this back into the differential equation for $`c_{n}`$ to verify the solution and **to find out what** ∆$`E_{n}`$ **is**. Note that the double sum over photons reduces to a single sum because we must absorb the same type of photon that was emitted. (We have not explicitly carried along the photon state for economy.)
+**Substitute** this back into the differential equation for $`c_{n}`$ to verify the solution and **to find out what** $`\Delta E_{n}`$ **is**. Note that the double sum over photons reduces to a single sum because we must absorb the same type of photon that was emitted. (We have not explicitly carried along the photon state for economy.)
 
 ```math
 i \hbar \frac{dc_{n}}{dt} = \sum_{\vec{k} ,\alpha} \sum_{j} H_{nj} e^{- i\omega t} c_{j} e^{i\omega_{nj} t}
@@ -23607,7 +23611,7 @@ i \hbar \frac{dc_{n}}{dt} = \Delta E_{n} e^{- i \Delta E_{n} t/ \hbar} = \sum_{\
 \Delta E_{n} = \sum_{\vec{k} ,\alpha} \sum_{j} | H_{nj} |^{2} \frac{1 - e^{i ( \omega_{nj} + \Delta \omega_{n} - \omega ) t}}{\hbar ( \omega_{nj} + \Delta \omega_{n} - \omega )}
 ```
 
-Since this a **calculation to order** $`e^{2}`$ and the interaction Hamiltonian squared contains a factor of $`e^{2}`$ we should drop the ∆$`\omega_{n}`$ = ∆$`E_{n} / \hbar`$s from the right hand side of this equation.
+Since this a **calculation to order** $`e^{2}`$ and the interaction Hamiltonian squared contains a factor of $`e^{2}`$ we should drop the $`\Delta \omega_{n} = \Delta E_{n} / \hbar`$s from the right hand side of this equation.
 
 ```math
 \Delta E_{n} = \sum_{\vec{k} ,\alpha} \sum_{j} | H_{nj} |^{2} \frac{1 - e^{i ( \omega_{nj} - \omega ) t}}{\hbar ( \omega_{nj} - \omega )}
@@ -23633,7 +23637,7 @@ This is well behaved everywhere except at $`x = 0`$. The second term goes to $`-
 \lim_{t \to \infty} \frac{1 - e^{ixt}}{x} = \frac{1}{x} - i\pi \delta ( x )
 ```
 
-Recalling that $`c_{n} e^{- iE_{n} t/ \hbar} = e^{\tfrac{- i \Delta E_{n} t}{\hbar}} e^{- iE_{n} t/ \hbar} = e^{- i ( E_{n} + \Delta E_{n} ) t/ \hbar}`$, the real part of ∆$`E_{n}`$ corresponds to an **energy shift in the state** $`| n \rangle`$ and the **imaginary part corresponds to a width**.
+Recalling that $`c_{n} e^{- iE_{n} t/ \hbar} = e^{\tfrac{- i \Delta E_{n} t}{\hbar}} e^{- iE_{n} t/ \hbar} = e^{- i ( E_{n} + \Delta E_{n} ) t/ \hbar}`$, the real part of $`\Delta E_{n}`$ corresponds to an **energy shift in the state** $`| n \rangle`$ and the **imaginary part corresponds to a width**.
 
 ```math
 ℜ ( \Delta E_{n} ) = \sum_{\vec{k} ,\alpha} \sum_{j} \frac{| H_{nj} |^{2}}{\hbar ( \omega_{nj} - \omega )}
@@ -23665,7 +23669,7 @@ The **time dependence of the wavefunction for the state** $`n`$ **is modified by
 \psi_{n} ( \vec{x} , t ) = \psi_{n} ( \vec{x} ) e^{- i ( E_{n} + ℜ ( \Delta E_{n} ) ) t/ \hbar} e^{\tfrac{- \Gamma nt}{2}}
 ```
 
-This also gives us the **exponential decay behavior** that we expect, **keeping resonant scattering cross sections from going to infinity**. So, the width just goes into the time dependence as expected and we don’t have to worry about it anymore. We can now **concentrate on the energy shift due to the real part** of ∆$`E_{n}`$.
+This also gives us the **exponential decay behavior** that we expect, **keeping resonant scattering cross sections from going to infinity**. So, the width just goes into the time dependence as expected and we don’t have to worry about it anymore. We can now **concentrate on the energy shift due to the real part** of $`\Delta E_{n}`$.
 
 ```math
 \Delta E_{n} \equiv ℜ ( \Delta E_{n} ) = \sum_{\vec{k} ,\alpha} \sum_{j} \frac{| H_{nj} |^{2}}{\hbar ( \omega_{nj} - \omega )}
@@ -23737,7 +23741,7 @@ It is the **difference between the bound electron’s self energy and that for a
 = \frac{2 \alpha \hbar}{3 \pi m^{2} c^{2}} | \vec{p} |^{2} \int_{0}^{\infty} \frac{\omega}{( \omega_{nj} - \omega )} d\omega \to -\infty
 ```
 
-It easy to see that this will go to negative infinity if the limit on the integral is infinite. It is quite reasonable to **cut off the integral at some energy** beyond which the theory we are using is invalid. Since we are still using non-relativistic quantum mechanics, the cut-off should have $`\hbar \omega <<mc^{2}`$. For the E1 approximation, it should be $`\hbar \omega << 2 \pi \hbar c/ 1 = 10 keV`$. We will approximate $`\tfrac{\omega}{( \omega_{nj} - \omega )} \approx - 1`$ since the integral is just giving us a number and we are not interested in high accuracy here. We will be more interested in accuracy in the next section when we compute the difference between free electron and bound electron self energy corrections.
+It easy to see that this will go to negative infinity if the limit on the integral is infinite. It is quite reasonable to **cut off the integral at some energy** beyond which the theory we are using is invalid. Since we are still using non-relativistic quantum mechanics, the cut-off should have $`\hbar \omega <<mc^{2}`$. For the E1 approximation, it should be $`\hbar \omega << 2 \pi \hbar c/ 1 = 1 0 keV`$. We will approximate $`\tfrac{\omega}{( \omega_{nj} - \omega )} \approx - 1`$ since the integral is just giving us a number and we are not interested in high accuracy here. We will be more interested in accuracy in the next section when we compute the difference between free electron and bound electron self energy corrections.
 
 ```math
 \Delta E_{free} = \frac{2 \alpha \hbar}{3 \pi m^{2} c^{2}} | \vec{p} |^{2} \int_{0}^{E_{cut - off} / \hbar} \frac{\omega}{( \omega_{nj} - \omega )} d\omega
@@ -23795,7 +23799,7 @@ If we use the Dirac theory, then we will be justified to move the cut-off up to 
 
 Note that the self-energy of the free electron depends on the momentum of the electron, so we cannot simply subtract it from our bound state calculation. (What $`p^{2}`$ would we choose?) Rather me **must account for the mass renormalization**. We **used the observed electron mass in the calculation** of the Hydrogen bound state energies. In so doing, we have already included some of the self energy correction and we must not double correct. This is the subtraction we must make.
 
-Its hard to keep all the minus signs straight in this calculation, particularly if we consider the bound and continuum electron states separately. The free particle correction to the electron mass is positive. Because we ignore the rest energy of the electron in our non-relativistic calculations, This makes a negative energy correction to both the bound $`( E = - \tfrac{1}{2 n^{2}} \alpha^{2} mc^{2} )`$ and continuum ($`E \approx \tfrac{p^{2}}{2 m}`$ ). Bound states and continuum states have the same fractional change in the energy. We need to add back in a positive term in ∆$`E_{n}`$ to avoid double counting of the self-energy correction. Since the<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=478" target="_blank" title="This page in the PDF"><sup>[p. 478]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p479" href="book.pdf#page=479" target="_blank" title="This page in the PDF"><sup>[p. 479]</sup></a></span> bound state and continuum state terms have the same fractional change, it is convenient to just use $`\frac{p^{2}}{2 m}`$ for all the corrections.
+Its hard to keep all the minus signs straight in this calculation, particularly if we consider the bound and continuum electron states separately. The free particle correction to the electron mass is positive. Because we ignore the rest energy of the electron in our non-relativistic calculations, This makes a negative energy correction to both the bound $`( E = - \tfrac{1}{2 n^{2}} \alpha^{2} mc^{2} )`$ and continuum ($`E \approx \tfrac{p^{2}}{2 m}`$ ). Bound states and continuum states have the same fractional change in the energy. We need to add back in a positive term in $`\Delta E_{n}`$ to avoid double counting of the self-energy correction. Since the<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=478" target="_blank" title="This page in the PDF"><sup>[p. 478]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p479" href="book.pdf#page=479" target="_blank" title="This page in the PDF"><sup>[p. 479]</sup></a></span> bound state and continuum state terms have the same fractional change, it is convenient to just use $`\frac{p^{2}}{2 m}`$ for all the corrections.
 
 ```math
 \frac{p^{2}}{2 m_{obs}} = \frac{p^{2}}{2 m_{bare}} - Cp^{2}
@@ -26144,7 +26148,7 @@ This checks so the solution for the velocity as a function of time is correct.
 v_{j} ( t ) = c^{2} p_{j} /E + ( v_{j} ( 0 ) - c^{2} p_{j} /E ) e^{- 2 iEt/ \hbar}
 ```
 
-There is a steady motion in the direction of the momentum with the correct magnitude $`\beta c`$. There are also very rapid oscillations with some amplitude. Since the energy includes $`mc^{2}`$, the period of these oscillations is at most $`\tfrac{2 \pi \hbar}{2 mc^{2}} = \tfrac{\pi \hbar c}{mc^{2} c} = \tfrac{( 3 . 1 4 ) ( 1 9 7 . 3 MeVF )}{0 . 5 MeV ( c )} = 1200 F/c = \tfrac{1 2 0 0 \times 1 0^{- 1 3}}{3 \times 1 0^{1 0}} = 4 \times 1 0^{- 2 1}`$ seconds. This very rapid oscillation is known as Zitterbewegung. Obviously, we would see the same kind of oscillation in the position if we integrate the above solution for the velocity. This very rapid motion of the electron means we cannot localize the electron extremely well and gives rise to the Darwin term. This operator analysis is not sufficient to fully understand the effect of Zitterbewegung but it illustrates the behavior.
+There is a steady motion in the direction of the momentum with the correct magnitude $`\beta c`$. There are also very rapid oscillations with some amplitude. Since the energy includes $`mc^{2}`$, the period of these oscillations is at most $`\tfrac{2 \pi \hbar}{2 mc^{2}} = \tfrac{\pi \hbar c}{mc^{2} c} = \tfrac{( 3 . 1 4 ) ( 1 9 7 . 3 MeVF )}{0 . 5 MeV ( c )} = 1 2 0 0 F/c = \tfrac{1 2 0 0 \times 1 0^{- 1 3}}{3 \times 1 0^{1 0}} = 4 \times 1 0^{- 2 1}`$ seconds. This very rapid oscillation is known as Zitterbewegung. Obviously, we would see the same kind of oscillation in the position if we integrate the above solution for the velocity. This very rapid motion of the electron means we cannot localize the electron extremely well and gives rise to the Darwin term. This operator analysis is not sufficient to fully understand the effect of Zitterbewegung but it illustrates the behavior.
 
 ## <a id="s-36-14-2-expansion-of-a-state-in-plane-waves"></a>36.14.2 Expansion of a State in Plane Waves
 
@@ -26852,7 +26856,7 @@ In one term, the initial state photon is absorbed by a “negative energy” ele
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p533" href="book.pdf#page=533" target="_blank" title="This page in the PDF"><sup>[p. 533]</sup></a>
 
-The matrix element is to be taken with the initial **electron at rest**$`, \hbar k<<mc`$, the final electron (approximately) at rest, and hence the intermediate electron at rest, due to a delta function of momentum conservation that comes out of the spatial integral.
+The matrix element is to be taken with the initial **electron at rest**, $`\hbar k<<mc`$, the final electron (approximately) at rest, and hence the intermediate electron at rest, due to a delta function of momentum conservation that comes out of the spatial integral.
 
 Let the positive energy spinors be written as
 
@@ -27404,7 +27408,7 @@ _Figure 109 (p. 543)_
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p544" href="book.pdf#page=544" target="_blank" title="This page in the PDF"><sup>[p. 544]</sup></a>
 
-We can estimate the distance an electron might jump as it undergoes this process. First the time for which the virtual pair exists can be estimated from the uncertainty principle. Energy conservation is violated by 2$`mc^{2}`$ at least so ∆$`t = \tfrac{\hbar}{2 mc^{2}}`$ (which is approximately the reciprocal of the Zitterbewegung frequency). The distance the electron appears to jump then is of the order of $`c`$∆$`t = \tfrac{\hbar c}{2 mc^{2}} = 0 . 0 0 2`$ Angstroms. This is the aproximate size of the fast back and forth motion of Zitterbewegung.
+We can estimate the distance an electron might jump as it undergoes this process. First the time for which the virtual pair exists can be estimated from the uncertainty principle. Energy conservation is violated by 2$`mc^{2}`$ at least so $`\Delta t = \tfrac{\hbar}{2 mc^{2}}`$ (which is approximately the reciprocal of the Zitterbewegung frequency). The distance the electron appears to jump then is of the order of $`c \Delta t = \tfrac{\hbar c}{2 mc^{2}} = 0 . 0 0 2`$ Angstroms. This is the aproximate size of the fast back and forth motion of Zitterbewegung.
 
 # <a id="s-36-22the-qed-lagrangian-and-gauge-invariance"></a>36.22 The QED LaGrangian and Gauge Invariance
 
@@ -27493,7 +27497,7 @@ So the Standard Model is as simple as 1 2 3 in Quantum Field Theories.
 
 $`\hbar = 1 . 0 5 \times 1 0^{- 2 7}`$ erg sec $`c = 3 . 0 0 \times 1 0^{1 0}`$ cm/sec $`e = 1 . 6 0 2 \times 1 0^{- 1 9}`$ coulomb
 
-$`1 eV = 1 . 6 0 2 \times 1 0^{- 1 2}`$ erg $`\alpha = \tfrac{e^{2}}{\hbar c} = 1 / 137 = \frac{e^{2}}{4 \pi \epsilon_{0} \hbar c}`$ (SI) $`\hbar c = 1973`$ eV ˚A= 197.3 MeV F
+$`1 eV = 1 . 6 0 2 \times 1 0^{- 1 2}`$ erg $`\alpha = \tfrac{e^{2}}{\hbar c} = 1 / 1 3 7 = \tfrac{e^{2}}{4 \pi \epsilon_{0} \hbar c}`$ (SI) $`\hbar c = 1973`$ eV ˚A= 197.3 MeV F
 
 1 ˚A= 1$`. 0 \times 1 0^{- 8}`$ cm 1 Fermi = 1$`. 0 \times 1 0^{- 1 3}`$ cm $`a_{0} = \tfrac{\hbar}{\alpha m_{e} c} = 0 . 5 2 9 \times 1 0^{- 8}`$ cm
 

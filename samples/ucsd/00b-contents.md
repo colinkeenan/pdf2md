@@ -269,7 +269,7 @@
   - [18.3 Eigenvalue Problems with Matrices](18-operators-matrices-and-spin.md#s-18-3-eigenvalue-problems-with-matrices) — [p. 249](18-operators-matrices-and-spin.md#p249)
   - [18.4 An $`\ell`$ = 1 System in a Magnetic Field\*](18-operators-matrices-and-spin.md#s-18-4-an-ell-1-system-in-a-magnetic-field) — [p. 251](18-operators-matrices-and-spin.md#p251)
   - [18.5 Splitting the Eigenstates with Stern-Gerlach](18-operators-matrices-and-spin.md#s-18-5-splitting-the-eigenstates-with-stern-gerlach) — [p. 251](18-operators-matrices-and-spin.md#p251)
-  - [18.6 Rotation operators for $`\ell`$ = 1 \*](18-operators-matrices-and-spin.md#s-18-6-rotation-operators-for-ell-1) — [p. 254](18-operators-matrices-and-spin.md#p254)
+  - [18.6 Rotation operators for $`\ell = 1`$ \*](18-operators-matrices-and-spin.md#s-18-6-rotation-operators-for-ell-1) — [p. 254](18-operators-matrices-and-spin.md#p254)
   - [18.7 A Rotated Stern-Gerlach Apparatus\*](18-operators-matrices-and-spin.md#s-18-7-a-rotated-stern-gerlach-apparatus) — [p. 255](18-operators-matrices-and-spin.md#p255)
   - [18.8 Spin $`2 1`$](18-operators-matrices-and-spin.md#s-18-8-spin-2-1) — [p. 256](18-operators-matrices-and-spin.md#p256)
   - [18.9 Other Two State Systems\*](18-operators-matrices-and-spin.md#s-18-9-other-two-state-systems) — [p. 259](18-operators-matrices-and-spin.md#p259)

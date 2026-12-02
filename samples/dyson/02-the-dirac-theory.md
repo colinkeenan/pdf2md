@@ -557,7 +557,7 @@ These 4 equations determine $`u_{3}`$ and $`u_{4}`$ given $`u_{1}`$ and $`u_{2}`
 E^{2} = m^{2} c^{4} + c^{2} p^{2} \qquad \text{(47)}
 ```
 
-Thus given $`p`$ and $`E`$ = +$`\sqrt{m^{2} c^{4} + c^{2} p^{2}}`$, there are two independent solutions of (46); these are, in nonnormalized form:
+Thus given $`p`$ and $`E = + \sqrt{m^{2} c^{4} + c^{2} p^{2}}`$, there are two independent solutions of (46); these are, in nonnormalized form:
 
 <a id="eq-48"></a>
 

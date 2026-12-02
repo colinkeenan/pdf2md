@@ -117,7 +117,7 @@ The Stark effect for the (principle quantum number) n=2 states of hydrogen requi
 
 \* See Example 22.3.3: The Stark Effect for n=2 States.\*
 
-The perturbation due to an electric field in the z direction is $`H_{1}`$ = +$`e \mathcal{E} z`$. The linear combinations that are found to diagonalize the full Hamiltonian in the subspace of degenerate states are: $`\phi_{2 1 1}`$, $`\phi_{2 1 ( - 1 )}`$ and $`\tfrac{1}{\sqrt{2}} ( \phi_{2 0 0} \pm \phi_{2 1 0} )`$ with energies of $`E_{2} , E_{2}`$, and $`E_{2} \mp 3 e \mathcal{E} a_{0}`$.
+The perturbation due to an electric field in the z direction is $`H_{1} = + e \mathcal{E} z`$. The linear combinations that are found to diagonalize the full Hamiltonian in the subspace of degenerate states are: $`\phi_{2 1 1}`$, $`\phi_{2 1 ( - 1 )}`$ and $`\tfrac{1}{\sqrt{2}} ( \phi_{2 0 0} \pm \phi_{2 1 0} )`$ with energies of $`E_{2} , E_{2}`$, and $`E_{2} \mp 3 e \mathcal{E} a_{0}`$.
 
 # <a id="s-22-3-examples"></a>22.3 Examples
 
@@ -243,7 +243,7 @@ The dipole moment is proportional to the Electric field, indicating that it is i
 
 The Stark effect for the n=2 states of hydrogen requires the use of degenerate state perturbation theory since there are four states with (nearly) the same energies. For our first calculation, we will ignore the hydrogen fine structure and assume that the four states are exactly degenerate, each with unperturbed energy of $`E_{0}`$. That is $`H_{0} \phi_{2 \ell m} = E_{0} \phi_{2 \ell m}`$. The degenerate states $`\phi_{2 0 0} , \phi_{2 1 1} , \phi_{2 1 0}`$, and $`\phi_{2 1 ( - 1 )}`$.
 
-The perturbation due to an electric field in the z direction is $`H_{1}`$ = +$`e \mathcal{E} z`$. So our first order degenerate state perturbation theory equation is
+The perturbation due to an electric field in the z direction is $`H_{1} = + e \mathcal{E} z`$. So our first order degenerate state perturbation theory equation is
 
 ```math
 \sum_{i} \alpha_{i} \left\langle \phi^{( j )} | H_{0} + e \mathcal{E} z | \phi^{( i )} \right\rangle = ( E_{0} + E^{( 1 )} ) \alpha_{j} .
@@ -329,7 +329,7 @@ What remains is to compute $`\gamma`$. Recall $`Y_{0 0} = \tfrac{1}{\sqrt{4 \pi}
 
 This is first order in the electric field, as we would expect in first order (degenerate) perturbation theory.
 
-If the states are not exactly degenerate, we have to leave in the diagonal terms of $`H_{0}`$. Assume that the energies of the two (mixed) states are $`E_{0} \pm`$ ∆, where ∆ comes from some other perturbation, like the hydrogen fine structure. (The $`\phi_{2 1 1}`$ and $`\phi_{2 1 ( - 1 )}`$ are still not mixed by the electric field.)
+If the states are not exactly degenerate, we have to leave in the diagonal terms of $`H_{0}`$. Assume that the energies of the two (mixed) states are $`E_{0} \pm \Delta`$, where $`\Delta`$ comes from some other perturbation, like the hydrogen fine structure. (The $`\phi_{2 1 1}`$ and $`\phi_{2 1 ( - 1 )}`$ are still not mixed by the electric field.)
 
 ```math
 \begin{pmatrix} E_{0} - \Delta & \gamma \\ \gamma & E_{0} + \Delta \end{pmatrix} \begin{pmatrix} \alpha_{1} \\ \alpha_{2} \end{pmatrix} = E \begin{pmatrix} \alpha_{1} \\ \alpha_{2} \end{pmatrix}
@@ -343,7 +343,7 @@ If the states are not exactly degenerate, we have to leave in the diagonal terms
 E = E_{0} \pm \sqrt{\gamma^{2} + \Delta^{2}}
 ```
 
-This is OK in both limits, ∆ $`\gg \gamma`$, and $`\gamma \gg`$ ∆. It is also correct when the two corrections are of the same order.
+This is OK in both limits, $`\Delta \gg \gamma`$, and $`\gamma \gg \Delta`$. It is also correct when the two corrections are of the same order.
 
 # <a id="s-22-4-derivations-and-computations"></a>22.4 Derivations and Computations
 

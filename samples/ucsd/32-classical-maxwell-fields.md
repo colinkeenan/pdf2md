@@ -375,13 +375,15 @@ The **Maxwell equation with the Lorentz condition** now reads
 \Box A_{\mu} = - \frac{j_{\mu}}{c} .
 ```
 
-There is **still substantial gauge freedom** possible. The second derivative of Λ is set by the Lorentz condition but there is still freedom in the first derivative which will modify $`A`$. Gauge transformations can be made as shown below.
+There is **still substantial gauge freedom** possible. The second derivative of $`\Lambda`$ is set by the Lorentz condition but there is still freedom in the first derivative which will modify $`A`$. Gauge transformations can be made as shown below.
 
 ```math
 A_{\mu} \to A_{\mu} + \frac{\partial \Lambda}{\partial x_{\mu}}
 ```
 
-✷Λ = 0
+```math
+\Box \Lambda = 0
+```
 
 **This transformation will not disturb the Lorentz condition** which simplifies our equation. We will use a further gauge condition in the next chapter to work with transverse fields.
 

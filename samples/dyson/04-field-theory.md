@@ -27,7 +27,7 @@ The theory is fully described by an invariant function of position called the <a
 \mathscr{L} = \mathscr{L} \left( \phi^{\alpha} ( x ) ,\phi_{\mu}^{\alpha} ( x ) \right) , \qquad \text{(156)}
 ```
 
-a function of $`\phi^{\alpha}`$ and its _first_ derivatives at the point $`x`$. The behaviour of the field is fixed by the <a id="ix-0"><em>Action</em></a> _Principle_. If Ω is any finite or infinite region of space-time, then
+a function of $`\phi^{\alpha}`$ and its _first_ derivatives at the point $`x`$. The behaviour of the field is fixed by the <a id="ix-0"><em>Action</em></a> _Principle_. If $`\Omega`$ is any finite or infinite region of space-time, then
 
 <a id="eq-157"></a>
 
@@ -35,11 +35,11 @@ a function of $`\phi^{\alpha}`$ and its _first_ derivatives at the point $`x`$. 
 I ( \Omega ) = \frac{1}{c} \int_{\Omega} \mathscr{L} d^{4} x \qquad \text{(157)}
 ```
 
-is stationary for the physically possible fields $`\phi^{\alpha}`$. Thus the variation $`\varphi^{\alpha} \to \phi^{\alpha} + \delta \phi^{\alpha}`$ produces no change in $`I`$ to first order in $`\delta \phi^{\alpha}`$, if $`\delta \phi^{\alpha}`$ is an arbitrary variation equal to zero on the boundary of Ω.
+is stationary for the physically possible fields $`\phi^{\alpha}`$. Thus the variation $`\varphi^{\alpha} \to \phi^{\alpha} + \delta \phi^{\alpha}`$ produces no change in $`I`$ to first order in $`\delta \phi^{\alpha}`$, if $`\delta \phi^{\alpha}`$ is an arbitrary variation equal to zero on the boundary of $`\Omega`$.
 
 It is always assumed that $`\mathscr{L}`$ is at most quadratic in the $`\phi_{\mu}^{\alpha}`$ and is in various other respects a well-behaved function.
 
-Let Σ be the boundary of Ω, and $`d\sigma`$ an element of 3–dimensional volume on Σ, $`n_{\mu}`$ the outward unit vector normal to $`d\sigma`$, and
+Let $`\Sigma`$ be the boundary of $`\Omega`$, and $`d\sigma`$ an element of 3–dimensional volume on $`\Sigma , n_{\mu}`$ the outward unit vector normal to $`d\sigma`$, and
 
 <a id="eq-158"></a>
 
@@ -77,9 +77,9 @@ The quantity
 \pi_{\alpha} = \frac{1}{c} \sum_{\mu} n_{\mu} \frac{\partial \mathscr{L}}{\partial \phi_{\mu}^{\alpha}} \qquad \text{(161)}
 ```
 
-is the momentum conjugate to $`\phi^{\alpha}`$, defined at $`x`$ and with respect to the surface Σ.
+is the momentum conjugate to $`\phi^{\alpha}`$, defined at $`x`$ and with respect to the surface $`\Sigma`$.
 
-A more general type of variation is made by varying not only the $`\phi^{\alpha}`$ but also the boundary of Ω, each point $`x_{\mu}`$ being moved to the position $`( x_{\mu} + \delta x_{\mu} )`$ where $`\delta x_{\mu}`$ is either constant or may vary over the surface. Writing $`{}_{N} \phi^{\alpha}`$ for the new $`\phi^{\alpha}`$ and $`{}_{O} \phi^{\alpha}`$ for the old one, we have
+A more general type of variation is made by varying not only the $`\phi^{\alpha}`$ but also the boundary of $`\Omega`$, each point $`x_{\mu}`$ being moved to the position $`( x_{\mu} + \delta x_{\mu} )`$ where $`\delta x_{\mu}`$ is either constant or may vary over the surface. Writing $`{}_{N} \phi^{\alpha}`$ for the new $`\phi^{\alpha}`$ and $`{}_{O} \phi^{\alpha}`$ for the old one, we have
 
 <a id="eq-162"></a>
 
@@ -119,7 +119,7 @@ hence we get finally
 
 with all the new quantities on the RHS.
 
-In the case which is physically of importance, the actual motion is fixed uniquely by specifying the values of the $`\phi^{\alpha}`$ everywhere on two space-time surfaces $`\sigma_{2}`$ and $`\sigma_{1}`$ which are the past and future boundaries of the volume Ω. A space-like surface is one on which every two points are outside each other’s light-cones, so that the fields can be fixed independently at every point.
+In the case which is physically of importance, the actual motion is fixed uniquely by specifying the values of the $`\phi^{\alpha}`$ everywhere on two space-time surfaces $`\sigma_{2}`$ and $`\sigma_{1}`$ which are the past and future boundaries of the volume $`\Omega`$. A space-like surface is one on which every two points are outside each other’s light-cones, so that the fields can be fixed independently at every point.
 
 Special case of non-relativistic theory, both $`\sigma_{1}`$ and $`\sigma_{2}`$ are just space at the time $`t_{1}`$ and $`t_{2}`$, and $`\delta x_{\mu}`$ is $`ic`$ times a displacement of the time by $`\delta t_{1}`$ and $`\delta t_{2}`$. Then we may write $`n_{\mu} = ( 0 , 0 , 0 ,i ) , \pi_{\alpha} = \partial \mathscr{L} /\partial \dot{\phi}^{\alpha}`$, and then for the <a id="ix-147">Hamiltonian</a>
 
@@ -137,7 +137,7 @@ and thus
 \delta I ( \Omega ) = \int d\tau \sum_{\alpha} \{ ( \pi_{\alpha} \delta \phi^{\alpha} ) ( t_{1} ) - ( \pi_{\alpha} \delta \phi^{\alpha} ) ( t_{2} ) \}-\{ H ( t_{1} ) \delta t_{1} - H ( t_{2} ) \delta t_{2} \} \qquad \text{(165)}
 ```
 
-The essential feature of this classical theory is that the <a id="ix-1">Action</a> Principle is stated only for variations vanishing on the boundary of Ω. From this one can _deduce_ as in (163) and (165) the effect on $`I`$(Ω) of variations not vanishing on the boundary. This is possible because each state of motion is defined by fixing _as many_ field quantities as can be fixed independently, (e.g. all the fields on two space-like surfaces or all<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=39" target="_blank" title="This page in the PDF"><sup>[p. 33]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p34" href="book.pdf#page=40" target="_blank" title="This page in the PDF"><sup>[p. 34]</sup></a> <sup>FIELD THEORY</sup></span> the fields and their time-derivatives on one surface) and then the whole past and future of the motion is determined by the <a id="ix-77">field</a> equations.
+The essential feature of this classical theory is that the <a id="ix-1">Action</a> Principle is stated only for variations vanishing on the boundary of $`\Omega`$. From this one can _deduce_ as in (163) and (165) the effect on $`I ( \Omega )`$ of variations not vanishing on the boundary. This is possible because each state of motion is defined by fixing _as many_ field quantities as can be fixed independently, (e.g. all the fields on two space-like surfaces or all<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=39" target="_blank" title="This page in the PDF"><sup>[p. 33]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p34" href="book.pdf#page=40" target="_blank" title="This page in the PDF"><sup>[p. 34]</sup></a> <sup>FIELD THEORY</sup></span> the fields and their time-derivatives on one surface) and then the whole past and future of the motion is determined by the <a id="ix-77">field</a> equations.
 
 Field equations can be written in the Hamiltonian form
 
@@ -219,9 +219,9 @@ In the quantum theory the $`\phi^{\alpha}`$ are operators defined at each point 
 \begin{aligned} \delta I ( \Omega ) &= 0 \\ I ( \Omega ) &= \frac{1}{c} \int_{\Omega} \mathscr{L} \left( \phi^{\alpha} ,\phi_{\mu}^{\alpha} \right) d^{4} x \end{aligned} \qquad \text{(171)}
 ```
 
-holds for all variations $`\delta \phi^{\alpha}`$ of the operators vanishing on the boundaries of Ω.
+holds for all variations $`\delta \phi^{\alpha}`$ of the operators vanishing on the boundaries of $`\Omega`$.
 
-In the quantum theory, because of complementarity relations, it is not possible to give numerical values to all field operators throughout a physical motion. In fact the state of motion is specified by giving numerical values to the $`\phi^{\alpha}`$ on _one_ space-like surface. The future of the state of motion cannot then be determined from the field equations, which are in general second-order differential equations. Therefore the action principle (171) which was enough for the classical theory is no longer enough. We must make some _additional_ statement about the behaviour of $`\delta I`$ for variations $`\delta \phi^{\alpha}`$ which are not zero on the boundaries of Ω.
+In the quantum theory, because of complementarity relations, it is not possible to give numerical values to all field operators throughout a physical motion. In fact the state of motion is specified by giving numerical values to the $`\phi^{\alpha}`$ on _one_ space-like surface. The future of the state of motion cannot then be determined from the field equations, which are in general second-order differential equations. Therefore the action principle (171) which was enough for the classical theory is no longer enough. We must make some _additional_ statement about the behaviour of $`\delta I`$ for variations $`\delta \phi^{\alpha}`$ which are not zero on the boundaries of $`\Omega`$.
 
 A state of motion is specified by specifying a space-time surface $`\sigma`$ and a set of numerical values $`\phi^{\prime \alpha}`$ for the eigenvalue which the operators $`\phi^{\alpha}`$ on $`\sigma`$ have in this state. The state is denoted by the Dirac <a id="ix-83">ket</a> vector $`| \phi^{\prime \alpha} ,\sigma \rangle`$. This is a special kind of state in which the $`\phi^{\alpha}`$ on $`\sigma`$ have eigenvalues: the general state is a linear combination of $`| \phi^{\prime \alpha} ,\sigma \rangle`$ with various values of $`\phi^{\prime \alpha}`$. The physically observable quantities are expressions such as the matrix element
 
@@ -251,11 +251,11 @@ The Feynman method of quantizing the theory consists in writing down an explicit
 \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle = N \sum_{H} \exp \left\{ \frac{i}{\hbar} I_{H} ( \Omega ) \right\} \qquad \text{(174)}
 ```
 
-Here $`H`$ represents a History of the fields between $`\sigma_{2}`$ and $`\sigma_{1}`$, i.e. any set of classical functions $`\phi^{\alpha} ( x )`$ which are defined in the region Ω between $`\sigma_{2}`$ and $`\sigma_{1}`$ and which take the values $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$ and $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2} . I_{H}`$(Ω) is the value of $`I`$(Ω) calculated with these particular functions. The sum $`\sum H`$ is taken over all possible histories, a continuously infinite sum whose exact mathematical definition is not easy to formulate. $`N`$ is a normalization factor independent of the particular states considered, chosen so as to make the sum of the squares of the amplitudes from a given state to all other states equal to 1. This formula is derived by Feynman from very general considerations, applying a Huyghens principle to the solution of wave-mechanics just as it is done in wave-optics. By this one formula the whole theory is quantized and the answer to any<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=41" target="_blank" title="This page in the PDF"><sup>[p. 35]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p36" href="book.pdf#page=42" target="_blank" title="This page in the PDF"><sup>[p. 36]</sup></a> <sup>FIELD THEORY</sup></span> physical problem in principle given. The method applies not only to field theory but to ordinary NR quantum theory too. We do not try to derive or justify the Feynman formula here. We just show that it gives the same results as the usual QM. For a discussion of the difficulties in defining the sum $`\sum H`$, and a method of doing it in simple cases, see C. <a id="ix-215">Morette</a>, _Phys. Rev._ **81** (1951) 848.
+Here $`H`$ represents a History of the fields between $`\sigma_{2}`$ and $`\sigma_{1}`$, i.e. any set of classical functions $`\phi^{\alpha} ( x )`$ which are defined in the region $`\Omega`$ between $`\sigma_{2}`$ and $`\sigma_{1}`$ and which take the values $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$ and $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2} . I_{H} ( \Omega )`$ is the value of $`I ( \Omega )`$ calculated with these particular functions. The sum $`\sum H`$ is taken over all possible histories, a continuously infinite sum whose exact mathematical definition is not easy to formulate. $`N`$ is a normalization factor independent of the particular states considered, chosen so as to make the sum of the squares of the amplitudes from a given state to all other states equal to 1. This formula is derived by Feynman from very general considerations, applying a Huyghens principle to the solution of wave-mechanics just as it is done in wave-optics. By this one formula the whole theory is quantized and the answer to any<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=41" target="_blank" title="This page in the PDF"><sup>[p. 35]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p36" href="book.pdf#page=42" target="_blank" title="This page in the PDF"><sup>[p. 36]</sup></a> <sup>FIELD THEORY</sup></span> physical problem in principle given. The method applies not only to field theory but to ordinary NR quantum theory too. We do not try to derive or justify the Feynman formula here. We just show that it gives the same results as the usual QM. For a discussion of the difficulties in defining the sum $`\sum H`$, and a method of doing it in simple cases, see C. <a id="ix-215">Morette</a>, _Phys. Rev._ **81** (1951) 848.
 
-From formula (174) we derive at once the most general _Correspondence Principle_ giving us back the classical theory in the limit as $`\hbar \to 0`$. For suppose $`\hbar \to 0`$ then the exponential factor in (174) becomes an extremely rapidly oscillating function of $`H`$ for all histories $`H`$ _except_ that one for which $`I`$(Ω) is stationary. Therefore in the limit the sum $`\sum H`$ reduces to the contribution from the classical motion leading from $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2}`$ to $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$, all other contributions interfering destructively. The classical motion is defined by the condition that<sup><a id="fnref-17" href="#fn-17">17</a></sup> its $`\delta I`$(Ω) = 0 for all small variations of the $`\phi^{\alpha}`$ between $`\sigma_{2}`$ and $`\sigma_{1}`$. This passage to the classical theory is precisely analogous to the passage from wave-optics to geometrical optics when the wave-length of light is allowed to tend to zero. The <a id="ix-283">WKB approximation</a> is gotten by taking $`\hbar`$ small but not quite zero.
+From formula (174) we derive at once the most general _Correspondence Principle_ giving us back the classical theory in the limit as $`\hbar \to 0`$. For suppose $`\hbar \to 0`$ then the exponential factor in (174) becomes an extremely rapidly oscillating function of $`H`$ for all histories $`H`$ _except_ that one for which $`I ( \Omega )`$ is stationary. Therefore in the limit the sum $`\sum H`$ reduces to the contribution from the classical motion leading from $`\phi_{2}^{\prime \alpha}`$ on $`\sigma_{2}`$ to $`\phi_{1}^{\prime \alpha}`$ on $`\sigma_{1}`$, all other contributions interfering destructively. The classical motion is defined by the condition that<sup><a id="fnref-17" href="#fn-17">17</a></sup> its $`\delta I ( \Omega ) = 0`$ for all small variations of the $`\phi^{\alpha}`$ between $`\sigma_{2}`$ and $`\sigma_{1}`$. This passage to the classical theory is precisely analogous to the passage from wave-optics to geometrical optics when the wave-length of light is allowed to tend to zero. The <a id="ix-283">WKB approximation</a> is gotten by taking $`\hbar`$ small but not quite zero.
 
-To establish a connection between the Feynman method and the ordinary method of <a id="ix-130">quantization</a>, Feynman has to define what he means by an operator in his formulation. This he does as follows: Let $`x`$ be any space-time point inside Ω. Let $`\mathcal{O} ( x )`$ be any field operator defined at $`x`$, for example $`\phi^{\beta} ( x )`$ or $`\phi_{\mu}^{\beta} ( x )`$. Then $`\mathcal{O} ( x )`$ is given a meaning by defining its matrix element between the states $`| \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle`$ and $`| \phi_{1}^{\prime \alpha} ,\sigma_{1} \rangle`$, where $`\sigma_{2}`$ and $`\sigma_{1}`$ are any two surfaces to the past and future of $`x`$. This matrix element is
+To establish a connection between the Feynman method and the ordinary method of <a id="ix-130">quantization</a>, Feynman has to define what he means by an operator in his formulation. This he does as follows: Let $`x`$ be any space-time point inside $`\Omega`$. Let $`\mathcal{O} ( x )`$ be any field operator defined at $`x`$, for example $`\phi^{\beta} ( x )`$ or $`\phi_{\mu}^{\beta} ( x )`$. Then $`\mathcal{O} ( x )`$ is given a meaning by defining its matrix element between the states $`| \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle`$ and $`| \phi_{1}^{\prime \alpha} ,\sigma_{1} \rangle`$, where $`\sigma_{2}`$ and $`\sigma_{1}`$ are any two surfaces to the past and future of $`x`$. This matrix element is
 
 <a id="eq-175"></a>
 
@@ -285,7 +285,7 @@ Using (175) this may be written
 \delta \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle = \frac{i}{\hbar} \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \delta I ( \Omega ) | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle . \qquad \text{(177)}
 ```
 
-Here $`\delta I`$(Ω) is the operator obtained by making the three variations on the operator $`I`$(Ω). Formally $`\delta I`$(Ω) is the same as the variation obtained in the classical theory,
+Here $`\delta I ( \Omega )`$ is the operator obtained by making the three variations on the operator $`I ( \Omega )`$. Formally $`\delta I ( \Omega )`$ is the same as the variation obtained in the classical theory,
 
 <a id="eq-178"></a>
 
@@ -323,7 +323,7 @@ Schwinger takes equation (177) as the fundamental principle for setting up the q
 
 ### <a id="s-a-the-field-equations"></a>A. The Field Equations
 
-If we take the special case of a variation $`\delta \phi^{\alpha}`$ which vanishes on the boundary of Ω and $`\delta \mathscr{L} = \delta x_{\mu} = 0`$, then $`\langle \phi_{1}^{\alpha \prime} ,\sigma_{1} | \phi_{2}^{\alpha \prime} ,\sigma_{2} \rangle`$ depends only on the operators $`\phi^{\alpha}`$ on $`\sigma_{1}`$ and $`\sigma_{2}`$ and is unaffected by the variation. Therefore for all such variations
+If we take the special case of a variation $`\delta \phi^{\alpha}`$ which vanishes on the boundary of $`\Omega`$ and $`\delta \mathscr{L} = \delta x_{\mu} = 0`$, then $`\langle \phi_{1}^{\alpha \prime} ,\sigma_{1} | \phi_{2}^{\alpha \prime} ,\sigma_{2} \rangle`$ depends only on the operators $`\phi^{\alpha}`$ on $`\sigma_{1}`$ and $`\sigma_{2}`$ and is unaffected by the variation. Therefore for all such variations
 
 <a id="eq-171"></a>
 
@@ -339,7 +339,7 @@ If we take the special case of a variation $`\delta \phi^{\alpha}`$ which vanish
 
 That is to say, the classical action principle and the classical field equations are valid for the quantum field operators.
 
-We see that (177) is exactly the kind of generalization we want of the old variation principle (171). It includes the information, necessary for a quantum theory, concerning the effect on $`I`$(Ω) of variations not vanishing at the boundary of Ω.
+We see that (177) is exactly the kind of generalization we want of the old variation principle (171). It includes the information, necessary for a quantum theory, concerning the effect on $`I ( \Omega )`$ of variations not vanishing at the boundary of $`\Omega`$.
 
 ### <a id="s-b-the-schrodinger-equation-for-the-state-function"></a>B. The Schrödinger Equation for the State-function
 
@@ -349,7 +349,7 @@ Specialize $`\sigma_{1}`$ and $`\sigma_{2}`$ to be the whole space at the times 
 \langle \phi_{1}^{\prime \alpha} ,\sigma_{1} | \phi_{2}^{\prime \alpha} ,\sigma_{2} \rangle = \langle \phi_{1}^{\prime \alpha} ,t_{1} | \phi_{2}^{\prime \alpha} ,t_{2} \rangle = \Psi ( \phi_{1}^{\prime \alpha} ,t_{1} )
 ```
 
-is a Schrödinger wave-function giving the probability amplitude for finding the system in the state $`\phi_{1}^{\prime \alpha}`$ at the time $`t_{1}`$, given the initial conditions $`\phi_{2}^{\prime \alpha}`$ at $`t_{2}`$. The development of Ψ $`( \phi_{1}^{\prime \alpha} ,t_{1} )`$ with time $`t_{1}`$ is thus a description of the development of the state of the system with time in the Schrödinger representation.
+is a Schrödinger wave-function giving the probability amplitude for finding the system in the state $`\phi_{1}^{\prime \alpha}`$ at the time $`t_{1}`$, given the initial conditions $`\phi_{2}^{\prime \alpha}`$ at $`t_{2}`$. The development of $`\Psi`$ $`( \phi_{1}^{\prime \alpha} ,t_{1} )`$ with time $`t_{1}`$ is thus a description of the development of the state of the system with time in the Schrödinger representation.
 
 Take in (177) a variation in which $`\delta \phi^{\alpha} = \delta \mathscr{L} = 0`$, the surface $`\sigma_{1}`$ being just moved through the displacement $`\delta t`$ in the time direction. Then using (165) and (164)
 
@@ -393,7 +393,7 @@ Suppose that a reference surface $`\sigma_{o}`$ is chosen in the remote past. Le
 \delta I ( \Omega ) = \frac{1}{c} \int_{\Omega} \delta \mathscr{L} d^{4} x + \int_{\sigma} \sum_{\alpha ,\mu} \left\{ \pi_{\alpha} \delta \phi^{\alpha} + \left( \frac{1}{c} n_{\mu} \mathscr{L} - \phi_{\mu}^{\alpha} \pi_{\alpha} \right) \delta x_{\mu} \right\} d\sigma \qquad \text{(182)}
 ```
 
-where Ω is the region bounded by $`\sigma_{o}`$ and $`\sigma`$. Let us now first calculate the variation of (181) arising from the change in the meaning of the states $`| \phi^{\prime \alpha} ,\sigma \rangle`$ and $`| \phi^{\prime \prime \alpha} ,\sigma \rangle`$. The operator $`\mathcal{O}`$ itself is at this point fixed and not affected by the variations in $`\phi^{\alpha} , \sigma`$ and $`\mathscr{L}`$. Then
+where $`\Omega`$ is the region bounded by $`\sigma_{o}`$ and $`\sigma`$. Let us now first calculate the variation of (181) arising from the change in the meaning of the states $`| \phi^{\prime \alpha} ,\sigma \rangle`$ and $`| \phi^{\prime \prime \alpha} ,\sigma \rangle`$. The operator $`\mathcal{O}`$ itself is at this point fixed and not affected by the variations in $`\phi^{\alpha} , \sigma`$ and $`\mathscr{L}`$. Then
 
 <a id="eq-183"></a>
 
@@ -517,7 +517,7 @@ Similarly adding
 \delta_{\mathcal{Q}} ( \mathscr{L} ) = \epsilon \delta^{4} ( x - y ) \mathcal{Q} ( y ) \qquad \text{(192)}
 ```
 
-to $`\mathscr{L} ( x )`$ produces at most a change $`\epsilon \delta_{\mathcal{Q}} \phi^{\alpha} ( x )`$ in the $`\phi^{\alpha} ( x )`$. Let $`\epsilon \delta_{\mathcal{R}} \mathcal{Q} ( y )`$ be the change in $`\mathcal{Q} ( y )`$ produced by the addition (191), while $`\epsilon \delta_{\mathcal{Q}} \mathcal{R} ( z )`$ be the change in $`\mathcal{R} ( z )`$ produced by (192). Suppose $`y`$ lies on a surface<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=45" target="_blank" title="This page in the PDF"><sup>[p. 39]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p40" href="book.pdf#page=46" target="_blank" title="This page in the PDF"><sup>[p. 40]</sup></a> <sup>FIELD THEORY</sup></span> $`\sigma`$ lying in the future of $`z`$. Then we take $`\mathcal{Q} ( y )`$ for $`\mathcal{O} ( \sigma )`$ in (186), and $`\delta \mathscr{L}`$ given by (191). The $`\delta I`$(Ω) given by (182) reduces then simply to
+to $`\mathscr{L} ( x )`$ produces at most a change $`\epsilon \delta_{\mathcal{Q}} \phi^{\alpha} ( x )`$ in the $`\phi^{\alpha} ( x )`$. Let $`\epsilon \delta_{\mathcal{R}} \mathcal{Q} ( y )`$ be the change in $`\mathcal{Q} ( y )`$ produced by the addition (191), while $`\epsilon \delta_{\mathcal{Q}} \mathcal{R} ( z )`$ be the change in $`\mathcal{R} ( z )`$ produced by (192). Suppose $`y`$ lies on a surface<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="book.pdf#page=45" target="_blank" title="This page in the PDF"><sup>[p. 39]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p40" href="book.pdf#page=46" target="_blank" title="This page in the PDF"><sup>[p. 40]</sup></a> <sup>FIELD THEORY</sup></span> $`\sigma`$ lying in the future of $`z`$. Then we take $`\mathcal{Q} ( y )`$ for $`\mathcal{O} ( \sigma )`$ in (186), and $`\delta \mathscr{L}`$ given by (191). The $`\delta I ( \Omega )`$ given by (182) reduces then simply to
 
 ```math
 \delta I ( \Omega ) = \frac{1}{c} \epsilon \mathcal{R} ( z )
@@ -555,7 +555,7 @@ Then instead of taking every $`\phi^{\alpha}`$ on a given surface $`\sigma`$ to 
 \{ \psi^{\alpha} ( r,t ) ,\psi^{\beta} ( r^{\prime} ,t ) \} = 0 \quad \{ \mathcal{P} , \mathcal{R} \} = \mathcal{P} \mathcal{R} + \mathcal{R} \mathcal{P} \qquad \text{(195)}
 ```
 
-The bilinear combination will still commute, like the $`\phi^{\alpha}`$’s did before. The $`\psi^{\alpha}`$ commute as before with any field quantities on $`\sigma`$ other than the $`\psi`$ and $`\overline{\psi}`$. Schwinger then assumes (177) to hold precisely as before, except that in calculating $`\delta I`$(Ω) according to (178), the variation $`\delta \psi^{\alpha}`$ _anticommutes_ with all operators $`\psi^{\alpha}`$ and $`\overline{\psi}^{\beta}`$. In these theories it turns out that the momentum $`\pi_{\alpha}`$ conjugate to $`\psi^{\alpha}`$ is just a linear combination of $`\overline{\psi}`$, because the Lagrangian is only linear in the derivatives of $`\psi`$. With the anticommuting fields the field equations (179) are deduced as before, also the Schrödinger equation (180), the commutation rules being given by (186) and (187). But now in order to make (187) valid, since $`\delta \psi^{\beta}`$ anticommutes with the $`\psi`$ and $`\pi`$ operators,<sup><a id="fnref-21" href="#fn-21">21</a></sup> the canonical commutation law must be written
+The bilinear combination will still commute, like the $`\phi^{\alpha}`$’s did before. The $`\psi^{\alpha}`$ commute as before with any field quantities on $`\sigma`$ other than the $`\psi`$ and $`\overline{\psi}`$. Schwinger then assumes (177) to hold precisely as before, except that in calculating $`\delta I ( \Omega )`$ according to (178), the variation $`\delta \psi^{\alpha}`$ _anticommutes_ with all operators $`\psi^{\alpha}`$ and $`\overline{\psi}^{\beta}`$. In these theories it turns out that the momentum $`\pi_{\alpha}`$ conjugate to $`\psi^{\alpha}`$ is just a linear combination of $`\overline{\psi}`$, because the Lagrangian is only linear in the derivatives of $`\psi`$. With the anticommuting fields the field equations (179) are deduced as before, also the Schrödinger equation (180), the commutation rules being given by (186) and (187). But now in order to make (187) valid, since $`\delta \psi^{\beta}`$ anticommutes with the $`\psi`$ and $`\pi`$ operators,<sup><a id="fnref-21" href="#fn-21">21</a></sup> the canonical commutation law must be written
 
 <a id="eq-196"></a>
 
@@ -573,11 +573,11 @@ The interpretation of the operators, and the justification for the Schwinger pri
 
 <a id="fn-16"></a>**16.** These three articles may be found in Schwinger, _Selected Papers on Quantum Electrodynamics_. [↩](#fnref-16)
 
-<a id="fn-17"></a>**17.** Deleted “for”; the original statement read “condition that for its $`\delta I`$(Ω) = 0” [↩](#fnref-17)
+<a id="fn-17"></a>**17.** Deleted “for”; the original statement read “condition that for its $`\delta I ( \Omega ) = 0`$” [↩](#fnref-17)
 
 <a id="fn-18"></a>**18.** Eq. (185) lacked a label in v.2. The discussion beginning at Eq. (182) and continuing to Eq. (186) is unusually different between the editions. What is here follows Moravcsik’s v.2 with the addition of the phrase “the matrix element” at Eq. (185). [↩](#fnref-18)
 
-<a id="fn-19"></a>**19.** A $`\delta`$ was missing: the equation read $`i \hbar \mathcal{O} = \boldsymbol{[} \delta I`$(Ω)$`, \mathcal{O} ( \sigma ) \boldsymbol{]}`$. [↩](#fnref-19)
+<a id="fn-19"></a>**19.** A $`\delta`$ was missing: the equation read $`i \hbar \mathcal{O} = \boldsymbol{[} \delta I ( \Omega ) , \mathcal{O} ( \sigma ) \boldsymbol{]}`$. [↩](#fnref-19)
 
 <a id="fn-20"></a>**20.** The notation originally used for anticommutators was $`AB + BA = [ A,B ]_{+}`$.The more familiar $`\{ A,B \}`$ has been used instead. [↩](#fnref-20)
 

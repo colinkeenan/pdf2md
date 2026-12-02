@@ -25,7 +25,7 @@ In a **region in which there are no source terms**,
 j_{\mu} = 0
 ```
 
-we can **make a gauge transformation which eliminates** $`A_{0}`$ by choosing Λ such that
+we can **make a gauge transformation which eliminates** $`A_{0}`$ by choosing $`\Lambda`$ such that
 
 ```math
 \frac{1}{c} \frac{\partial \Lambda}{\partial t} = A_{0} .
@@ -39,7 +39,7 @@ Since the fourth component of $`A_{\mu}`$ is now eliminated, the Lorentz conditi
 
 Again, making one component of a 4-vector zero is not a Lorentz invariant way of working. We have to redo the gauge transformation if we move to another frame.
 
-If $`j_{\mu} \neq 0`$, then we cannot eliminate $`A_{0}`$, since ✷$`A_{0} = \tfrac{j_{0}}{c}`$ and we are only allowed to make gauge transformations for which ✷Λ = 0. In this case we must separate the vector potential into the transverse and longitudinal parts, with
+If $`j_{\mu} \neq 0`$, then we cannot eliminate $`A_{0}`$, since $`\Box A_{0} = \tfrac{j_{0}}{c}`$ and we are only allowed to make gauge transformations for which $`\Box \Lambda = 0`$. In this case we must separate the vector potential into the transverse and longitudinal parts, with
 
 ```math
 \vec{A} = \vec{A}_{\perp} + \vec{A}_{\|}
@@ -805,7 +805,7 @@ A_{\mu} = \frac{1}{\sqrt{V}} \sum_{k\alpha} \sqrt{\frac{\hbar c^{2}}{2 \omega}} 
 
 The calculation is illustrative even though the answer is infinite. Basically, a term proportional to $`aa^{\dagger}`$ **first creates one photon then absorbs it** giving a nonzero contribution for every oscillator mode. The terms sum to infinity but really its the infinitesimally short wavelengths that cause this. Again, some cut off in the maximum energy would make sense.
 
-The **effect of these field fluctuations on particles** is mitigated by quantum mechanics. In reality, any quantum particle will be spread out over a finite volume and its the average field over the volume that might cause the particle to experience a force. So we could average the Electric field over a volume, then take the mean square of the average. If we average over a cubic volume ∆$`V`$ = ∆$`l^{3}`$, then we find that
+The **effect of these field fluctuations on particles** is mitigated by quantum mechanics. In reality, any quantum particle will be spread out over a finite volume and its the average field over the volume that might cause the particle to experience a force. So we could average the Electric field over a volume, then take the mean square of the average. If we average over a cubic volume $`\Delta V = \Delta l^{3}`$, then we find that
 
 ```math
 \langle 0 | \vec{E} \cdot \vec{E} | 0 \rangle \approx \frac{\hbar c}{\Delta l^{4}} .
@@ -825,7 +825,7 @@ There is a nonzero commutator of the two spacetime points are connected by a lig
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p457" href="book.pdf#page=457" target="_blank" title="This page in the PDF"><sup>[p. 457]</sup></a>
 
-To make a narrow beam of light, one must adjust the phases of various components of the beam carefully. Another version of the uncertainty relation is that ∆$`N`$ ∆$`\phi \geq 1`$, where $`phi`$ is the phase of a Fourier component and $`N`$ is the number of photons.
+To make a narrow beam of light, one must adjust the phases of various components of the beam carefully. Another version of the uncertainty relation is that $`\Delta N \Delta \phi \geq 1`$, where $`phi`$ is the phase of a Fourier component and $`N`$ is the number of photons.
 
 Of course the Electromagnetic **waves of classical physics usually have very large numbers of photons** and the quantum effects are not apparent. A good condition to identify the boundary between classical and quantum behavior is that for the classical E&M to be correct the **number of photons per cubic wavelength should be much greater than 1**.
 

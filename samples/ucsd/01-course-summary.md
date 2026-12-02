@@ -1230,7 +1230,7 @@ The **Helium ground state has two electrons in the 1s level**. Since the spatial
 u ( \vec{r}_{1} , \vec{r}_{2} ) = \phi_{n_{1} \ell_{1} m_{1}} ( \vec{r}_{1} ) \phi_{n_{2} \ell_{2} m_{2}} ( \vec{r}_{2} )
 ```
 
-and ignore the perturbation. The energy for two electrons in the (1s) state for $`Z = 2`$ is then $`4 \alpha^{2} mc^{2} = 108 . 8`$ eV.
+and ignore the perturbation. The energy for two electrons in the (1s) state for $`Z = 2`$ is then $`4 \alpha^{2} mc^{2} = 1 0 8 . 8`$ eV.
 
 We can estimate the ground state energy in **first order perturbation theory**, using the electron repulsion term as a (very large) perturbation. This is not very accurate.
 
@@ -1608,7 +1608,9 @@ This is called the **Lorentz condition**. Even with this satisfied, there is **s
 A_{\mu} \to A_{\mu} + \frac{\partial \Lambda}{\partial x_{\mu}}
 ```
 
-✷Λ = 0
+```math
+\Box \Lambda = 0
+```
 
 # <a id="s-1-39-quantization-of-the-em-field"></a>1.39 Quantization of the EM Field
 

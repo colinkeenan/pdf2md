@@ -307,7 +307,7 @@ I remind you that the Clebsch-Gordan coefficients in these equations are just nu
 \begin{aligned} \langle \phi_{n} | \hat{\epsilon} \cdot \vec{r} | \phi_{i} \rangle &= \sqrt{\frac{( 2 \ell_{i} + 1 )}{( 2 \ell_{n} + 1 )}} \langle \ell_{n} 0 | \ell_{i} 1 0 0 \rangle \int_{0}^{\infty} r^{3} drR_{n_{n} \ell_{n}}^{*} R_{n_{i} \ell_{i}} \\ & \quad \left( \epsilon_{z} \langle \ell_{n} m_{n} | \ell_{i} 1 m_{i} 0 \rangle + \frac{- \epsilon_{x} + i\epsilon_{y}}{\sqrt{2}} \langle \ell_{n} m_{n} | \ell_{i} 1 m_{i} 1 \rangle + \frac{\epsilon_{x} + i\epsilon_{y}}{\sqrt{2}} \langle \ell_{n} m_{n} | \ell_{i} 1 m_{i} - 1 \rangle \right) \end{aligned}
 ```
 
-We know, from the addition of angular momentum, that adding angular momentum 1 to $`\ell_{1}`$ can only give answers in the range $`| \ell_{1} - 1 | <\ell_{n} <\ell_{1} + 1`$ so the change in in $`\ell`$ between the initial and final state can only be ∆$`\ell = 0 , \pm 1`$. For other values, all the Clebsch-Gordan coefficients above will be zero.
+We know, from the addition of angular momentum, that adding angular momentum 1 to $`\ell_{1}`$ can only give answers in the range $`| \ell_{1} - 1 | <\ell_{n} <\ell_{1} + 1`$ so the change in in $`\ell`$ between the initial and final state can only be $`\Delta \ell = 0 , \pm 1`$. For other values, all the Clebsch-Gordan coefficients above will be zero.
 
 We also know that the $`Y_{1 m}`$ are odd under parity so the other two spherical harmonics must have opposite parity to each other implying that $`\ell_{n} \neq \ell_{i}`$, therefore
 
@@ -451,7 +451,7 @@ If we are just interested in the total decay rate, we can go further. The decay 
 \Gamma_{tot} = \frac{\alpha \omega_{in}^{3}}{2 \pi c^{2}} \sum_{\lambda} \int d \Omega_{\gamma} | \vec{r}_{ni} |^{2} \cos^{2} \Theta
 ```
 
-Where Θ is the angle between the matrix element of the position vector $`\vec{r}_{ni}`$ and the polarization vector $`\hat{\epsilon}`$. It is far easier to understand the sum over polarizations in terms of familiar vectors in 3-space than by using sums of Clebsch-Gordan coefficients.
+Where $`\Theta`$ is the angle between the matrix element of the position vector $`\vec{r}_{ni}`$ and the polarization vector $`\hat{\epsilon}`$. It is far easier to understand the sum over polarizations in terms of familiar vectors in 3-space than by using sums of Clebsch-Gordan coefficients.
 
 <div align="right"><a href="book.pdf#page=406" target="_blank" title="This page in the PDF"><sup>[p. 406]</sup></a></div>
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
@@ -479,7 +479,7 @@ The projection of the vector $`\vec{r}_{ni}`$ into the transverse plan gives a f
 \cos \Theta_{2} = \sin \theta \sin \phi
 ```
 
-The sum of cos<sup>2</sup> Θ over the two polarizations then just gives $`\sin^{2} \theta`$. Therefore the decay rate becomes
+The sum of $`\cos^{2} \Theta`$ over the two polarizations then just gives $`\sin^{2} \theta`$. Therefore the decay rate becomes
 
 ```math
 \Gamma_{tot} = \frac{\alpha \omega_{in}^{3}}{2 \pi c^{2}} \sum_{\lambda} \int d \Omega_{\gamma} | \vec{r}_{ni} |^{2} \cos^{2} \Theta
@@ -605,7 +605,7 @@ Lets consider our vector $`V^{q}`$ where the integer $`q`$ runs from -1 to +1. T
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p410" href="book.pdf#page=410" target="_blank" title="This page in the PDF"><sup>[p. 410]</sup></a>
 
-Here $`\alpha`$ represents all the (other) quantum numbers of the state, not the angular momentum quantum numbers. $`jm`$ represent the usual angular momentum quantum numbers of the states. $`\langle \alpha^{\prime} j^{\prime} || V || \alpha j \rangle`$ is a reduced matrix element. Its the same for all values of $`m`$ and $`q`$. (Its easy to understand that if we take a matrix element of 10$`r`$ it will be 10 times the matrix element of $`r`$. Nevertheless, all the angular part is the same. This theorem states that all vectors have essentially the same angular behavior. This theorem again allows us to deduce that ∆$`\ell = - 1 , 0 . + 1`$.
+Here $`\alpha`$ represents all the (other) quantum numbers of the state, not the angular momentum quantum numbers. $`jm`$ represent the usual angular momentum quantum numbers of the states. $`\langle \alpha^{\prime} j^{\prime} || V || \alpha j \rangle`$ is a reduced matrix element. Its the same for all values of $`m`$ and $`q`$. (Its easy to understand that if we take a matrix element of 10$`r`$ it will be 10 times the matrix element of $`r`$. Nevertheless, all the angular part is the same. This theorem states that all vectors have essentially the same angular behavior. This theorem again allows us to deduce that $`\Delta \ell = - 1 , 0 . + 1`$.
 
 The theorem can be generalized for spherical tensors of higher (or even lower) rank than a vector.
 
@@ -715,7 +715,7 @@ We may square this to get the probability or intensity as a function of $`\omega
 I_{i} ( \omega ) = | \phi_{i} ( \omega ) |^{2} = \frac{1}{( \omega - \omega_{0} )^{2} + \tfrac{\Gamma^{2}}{4}}
 ```
 
-This gives the energy distribution of an unstable state. It is called **the Breit-Wigner line shape**. It can be characterized by its Full Width at Half Maximum (FWHM) of Γ.
+This gives the energy distribution of an unstable state. It is called **the Breit-Wigner line shape**. It can be characterized by its Full Width at Half Maximum (FWHM) of $`\Gamma`$.
 
 The Breit-Wigner will be the observed line shape as long as the density of final states is nearly constant over the width of the line.
 
@@ -723,7 +723,7 @@ The Breit-Wigner will be the observed line shape as long as the density of final
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p412" href="book.pdf#page=412" target="_blank" title="This page in the PDF"><sup>[p. 412]</sup></a>
 
-As Γ $`\to 0`$ this line shape approaches a delta function, $`\delta ( \omega - \omega_{0} )`$.
+As $`\Gamma \to 0`$ this line shape approaches a delta function, $`\delta ( \omega - \omega_{0} )`$.
 
 For the 2p to 1s transition in hydrogen, we’ve calculated a decay rate of 0$`. 6 \times 1 0^{9}`$ per second. We can compute the FWHM of the width of the photon line.
 

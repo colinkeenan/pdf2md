@@ -65,7 +65,7 @@ Remember that the wave functions go to zero at infinity.$`-\infty \quad -\infty`
 \Delta x = \sqrt{\langle \psi | ( x - \langle x \rangle )^{2} | \psi \rangle .}
 ```
 
-3. Calculate $`\langle p^{n} \rangle`$ for the state in the previous problem. Use this to calculate ∆$`p`$ in a similar way to the ∆$`x`$ calculation.
+3. Calculate $`\langle p^{n} \rangle`$ for the state in the previous problem. Use this to calculate $`\Delta p`$ in a similar way to the $`\Delta x`$ calculation.
 
 4. Calculate the commutator $`[ p^{2} ,x^{2} ]`$.
 
@@ -189,7 +189,7 @@ c) Calculate the probability for a particle in the beam to be reflected by the p
 
 Find the expected value of $`p`$ as a function of time using operator methods.
 
-2. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product ∆$`p`$∆$`x`$? Now do the same for the first excited state. What is the product ∆$`p`$∆$`x`$ for this state?
+2. Evaluate the “uncertainty” in $`x`$ for the 1D HO ground state $`\sqrt{\langle u_{0} | ( x - \bar{x} )^{2} | u_{0} \rangle}`$ where $`\bar{x} = \langle u_{0} | x | u_{0} \rangle`$. Similarly, evaluate the uncertainty in $`p`$ for the ground state. What is the product $`\Delta p \Delta x`$? Now do the same for the first excited state. What is the product $`\Delta p \Delta x`$ for this state?
 
 3. An operator is Unitary if $`UU^{\dagger} = U^{\dagger} U = 1`$. Prove that a unitary operator preserves inner products, that is $`\langle U\psi | U\phi \rangle = \langle \psi | \phi \rangle`$. Show that if the states $`| u_{i} \rangle`$ are orthonormal, that the states $`U | u_{i} \rangle`$ are also orthonormal. Show that if the states $`| u_{i} \rangle`$ form a complete set, then the states $`U | u_{i} \rangle`$ also form a complete set.
 

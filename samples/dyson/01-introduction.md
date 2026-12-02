@@ -139,7 +139,7 @@ The theory can be carried through quite easily, if we make $`\psi`$ describe an 
 
 <a id="fn-1"></a>**1.** “is” substituted for “in” [↩](#fnref-1)
 
-<a id="fn-2"></a>**2.** Both the first and the second editions use ∆ for the Laplacian differential operator; as there are many quantities with ∆ in them to denote a change or shift, the use of $`\nabla^{2}`$ for the Laplacian seems a safer choice. [↩](#fnref-2)
+<a id="fn-2"></a>**2.** Both the first and the second editions use $`\Delta`$ for the Laplacian differential operator; as there are many quantities with $`\Delta`$ in them to denote a change or shift, the use of $`\nabla^{2}`$ for the Laplacian seems a safer choice. [↩](#fnref-2)
 
 <a id="fn-3"></a>**3.** The text symbols “div”, “grad” and “curl” have been replaced throughout by “$`\nabla \boldsymbol{\cdot}`$”, “$`\nabla`$”, and “$`\nabla \times`$”, respectively. For example, the equation (3) originally read [↩](#fnref-3)
 

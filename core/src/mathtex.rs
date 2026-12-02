@@ -2008,7 +2008,8 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                     t.size >= 0.9 * size
                         // (a sign has no index: the c of "−1/c²" set small,
                         // close behind the minus, is the denominator's)
-                        && !(t.atom.is_none() && matches!(t.text.trim(), "−" | "+" | "=" | "±" | "∓" | "×" | "·"))
+                        // (… nor have two signs in one piece, "= +" before ħ/2)
+                        && !(t.atom.is_none() && !t.text.trim().is_empty() && t.text.trim().chars().all(|c| "−+=±∓×· ".contains(c)))
                         && (c < b.left || c > b.right)
                         && (s.left - t.right).abs() <= 1.5
                         && s.top < t.bottom

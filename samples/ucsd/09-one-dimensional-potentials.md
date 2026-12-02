@@ -1103,7 +1103,7 @@ We now want ot shift terms in the sum so that we see the coefficient of $`y^{m}`
 \sum_{m = 0}^{\infty} [ a_{m + 2} ( m + 2 ) ( m + 1 ) - 2 a_{m} ( m ) + ( \epsilon - 1 ) a_{m} ] y^{m} = 0
 ```
 
-_(Note that in doing this shift the first term for_ $`m = 0`$ _and for_ $`m = 1`$ _get shifted out of the sum. This is OK since_ $`a_{m} ( m ) ( m - 1 ) y^{m - 2}`$ _is zero for_ $`m = 0`$ _or_ $`m = 1`$_.)_
+_(Note that in doing this shift the first term for_ $`m = 0`$ _and for_ $`m = 1`$ _get shifted out of the sum. This is OK since_ $`a_{m} ( m ) ( m - 1 ) y^{m - 2}`$ _is zero for_ $`m = 0`$ _or_ $`m = 1 . )`$
 
 For the sum to be zero for all $`y`$, each coefficient of $`y^{m}`$ must be zero.
 

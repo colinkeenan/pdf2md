@@ -81,6 +81,32 @@ pub fn prepare(doc: &Doc) -> Vec<PageInfo> {
         }
     }
     feet.retain(|_, n| *n >= 8 && *n * 4 >= doc.pages.len());
+    // A word stamped on the pages of the file (a seller's mark in a corner
+    // of nearly every page, the cover and the empty pages too, in a
+    // typeface nothing else is set in, beside the type area and not under
+    // it) is not the book's at all: it is dropped, where the line that a
+    // book ends its pages with is shown beside the page's markers.
+    let mut stamps: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (t, n) in &feet {
+        if *n * 10 < doc.pages.len() * 9 {
+            continue;
+        }
+        let mine = |p: &&crate::layout::Page| foot(p).as_deref() == Some(t.as_str());
+        let fonts: std::collections::HashSet<usize> = doc.pages.iter().filter(mine).filter_map(|p| p.lines.last()).flat_map(|l| l.spans.iter().map(|s| s.font)).collect();
+        let lettered = |s: &crate::layout::Span| s.text.chars().any(char::is_alphabetic);
+        let elsewhere = doc.pages.iter().flat_map(|p| p.lines.iter().enumerate().filter(move |(k, _)| !(mine(&p) && *k + 1 == p.lines.len())).map(|(_, l)| l)).flat_map(|l| l.spans.iter()).any(|s| lettered(s) && fonts.contains(&s.font));
+        // (beside the type area: wholly left or right of every other line, on the pages that have text)
+        let (mut beside, mut with_text) = (0, 0);
+        for p in doc.pages.iter().filter(mine) {
+            let Some((last, others)) = p.lines.split_last().filter(|(_, o)| o.len() >= 5) else { continue };
+            with_text += 1;
+            let (left, right) = others.iter().fold((f32::MAX, f32::MIN), |(a, b), l| (a.min(l.left), b.max(l.right)));
+            beside += usize::from(last.right < left - last.size || last.left > right + last.size);
+        }
+        if !elsewhere && with_text > 0 && beside * 10 >= with_text * 9 {
+            stamps.insert(t.clone());
+        }
+    }
     // A number that the head of page after page begins or ends with is no
     // page number: the year of "Lecture 10 … Fall 2010" over every page of
     // a lecture's notes, which have their page numbers at the foot.
@@ -103,7 +129,7 @@ pub fn prepare(doc: &Doc) -> Vec<PageInfo> {
             let mut label = None;
             let (mut head, mut foot_line) = (None, None);
             if let Some(t) = foot(p).filter(|t| feet.contains_key(t)) {
-                foot_line = Some(t);
+                foot_line = Some(t).filter(|t| !stamps.contains(t));
                 lines.pop();
             }
 

@@ -463,7 +463,7 @@ First, plug in the Hydrogen ground state wave function (twice).
 \frac{1}{| \vec{r}_{1} - \vec{r}_{2} |} = \frac{1}{\sqrt{r_{1}^{2} + r_{2}^{2} - 2 r_{1} r_{2} \cos \theta}}
 ```
 
-Do the $`d`$Ω$`1`$ integral and prepare the other.
+Do the $`d \Omega_{1}`$ integral and prepare the other.
 
 ```math
 \Delta E_{gs} = \frac{4 \pi}{\pi^{2}} e^{2} \left( \frac{Z}{a_{0}} \right)^{6} \int_{0}^{\infty} r_{1}^{2} dr_{1} e^{- 2 Zr_{1} /a_{0}} \int_{0}^{\infty} r_{2}^{2} dr_{2} e^{- 2 Zr_{2} /a_{0}} \int d\phi_{2} d \cos \theta_{2} \frac{1}{\sqrt{r_{1}^{2} + r_{2}^{2} - 2 r_{1} r_{2} \cos \theta_{2}}}
@@ -531,7 +531,7 @@ We can do the integral for $`r_{2} <r_{1}`$ and simplify the expression. Because
 
 # <a id="s-25-8-homework-problems"></a>25.8 Homework Problems
 
-1. Calculate the lowest order energy shift for the (0th order degenerate first) excited states of Helium ∆$`E_{2 ,l}^{( s,t )}`$ where $`\ell = 0 ,`$ 1. This problem is set up in the discussion of the first excited states (See section 25.3). The following formulas will aid you in the computation. First, we can expand the formula for the inverse distance between the two electrons as follows.
+1. Calculate the lowest order energy shift for the (0th order degenerate first) excited states of Helium $`\Delta E_{2 ,l}^{( s,t )}`$ where $`\ell = 0 ,`$ 1. This problem is set up in the discussion of the first excited states (See section 25.3). The following formulas will aid you in the computation. First, we can expand the formula for the inverse distance between the two electrons as follows.
 
 ```math
 \frac{1}{| \vec{r}_{1} - \vec{r}_{2} |} = \sum_{\ell = 0}^{\infty} \frac{r_{<}^{\ell}}{r_{>}^{\ell + 1}} P_{\ell} ( \cos \theta_{1 2} )

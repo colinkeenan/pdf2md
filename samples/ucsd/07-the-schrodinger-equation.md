@@ -299,7 +299,7 @@ and
 e^{- ikx}
 ```
 
-if we define $`k`$ by the equation $`\hbar k`$ = +$`\sqrt{2 m ( E - V_{0} )}`$. These are waves traveling in opposite directions with the same energy (and magnitude of momentum).
+if we define $`k`$ by the equation $`\hbar k = + \sqrt{2 m ( E - V_{0} )}`$. These are waves traveling in opposite directions with the same energy (and magnitude of momentum).
 
 We could also use the linear combinations of the above two solutions
 
