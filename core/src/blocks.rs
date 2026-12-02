@@ -427,7 +427,7 @@ fn greek_apart(doc: &Doc, spans: &[crate::layout::Span]) -> Vec<crate::layout::S
     for s in spans {
         let chars: Vec<char> = s.text.chars().collect();
         let greek = |c: &char| GREEK_CAPITALS.contains(*c);
-        if doc.is_math(s) || s.tex.is_some() || s.script != Script::Normal || !chars.iter().any(greek) || chars.iter().all(greek) {
+        if doc.is_math(s) || s.tex.is_some() || s.script != Script::Normal || !chars.iter().any(greek) || chars.iter().all(|c| greek(c) || ('\u{300}'..='\u{36f}').contains(c)) {
             out.push(s.clone());
             continue;
         }
@@ -438,7 +438,8 @@ fn greek_apart(doc: &Doc, spans: &[crate::layout::Span]) -> Vec<crate::layout::S
                 k += 1;
                 continue;
             }
-            let end = k + chars[k..].iter().take_while(|c| greek(c)).count();
+            // (with the accent set over it, a mark behind the letter: Φ̄)
+            let end = k + chars[k..].iter().take_while(|c| greek(c) || ('\u{300}'..='\u{36f}').contains(*c)).count();
             if (k == 0 || !chars[k - 1].is_alphabetic()) && (end == chars.len() || !chars[end].is_alphabetic()) {
                 cuts.extend([k, end]);
             }
@@ -677,7 +678,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         // (or with the bracket that opens before it, "(Φ" and its indices)
         let greek = text.trim_start_matches(['(', '[']);
         let scripted = spans.get(i + 1).is_some_and(|nx| nx.script != Script::Normal);
-        if kinds[i] == K::Text && !greek.is_empty() && greek.chars().all(|c| GREEK_CAPITALS.contains(c)) && (greek == text || scripted) {
+        if kinds[i] == K::Text && greek.starts_with(|c: char| GREEK_CAPITALS.contains(c)) && greek.chars().all(|c| GREEK_CAPITALS.contains(c) || ('\u{300}'..='\u{36f}').contains(&c)) && (greek == text || scripted) {
             kinds[i] = K::Math;
         }
     }
@@ -867,7 +868,12 @@ fn emit_line(doc: &Doc, l: &Line, st: &Stats, spans: &[crate::layout::Span], kin
                 let continues = matches!(out.last(), Some(Inline::Link { href: h, .. }) if *h == href) && before.trim().is_empty();
                 if continues {
                     // the same address over several pieces (a line break inside it)
+                    // (… or a journal, its volume and its year, each in
+                    // its own type with a blank between: the blank stays)
                     if let Some(Inline::Link { text: t, .. }) = out.last_mut() {
+                        if space {
+                            t.push(' ');
+                        }
                         t.push_str(&crate::emit::escape_text(link));
                     }
                 } else {

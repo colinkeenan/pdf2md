@@ -273,6 +273,64 @@ pub fn half_titles_lead(chapters: &mut [Chapter], title: &str) {
         let half = chapters[i].blocks.remove(at);
         chapters[i + 1].lead.push(half);
     }
+    part_pages_lead(chapters);
+}
+
+/// The title page of a part ("PART I" and the part's name under it, a
+/// page of its own between two chapters) likewise heads the file of the
+/// chapter the part begins with: it is not the end of the chapter before.
+/// The links the contents have to it follow it there.
+fn part_pages_lead(chapters: &mut [Chapter]) {
+    for i in 1..chapters.len().saturating_sub(1) {
+        let blocks = &chapters[i].blocks;
+        // the headings the file ends with, the first of them "Part …"
+        let Some(last_text) = blocks.iter().rposition(|b| !matches!(b.block, Block::Anchor(_) | Block::Heading { .. })) else { continue };
+        let Some(from) = (last_text + 1..blocks.len()).find(|&k| matches!(blocks[k].block, Block::Heading { .. })) else { continue };
+        let Block::Heading { text, .. } = &blocks[from].block else { continue };
+        let words: Vec<String> = plain(text).split_whitespace().map(str::to_lowercase).collect();
+        let numbered = words.get(1).is_some_and(|w| w.trim_end_matches(['.', ':']).chars().all(|c| "ivxlc".contains(c) || c.is_ascii_digit()) || ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].contains(&w.as_str()));
+        let headings = blocks[from..].iter().filter(|b| matches!(b.block, Block::Heading { .. })).count();
+        // (on a page of their own)
+        let page = blocks[from].page;
+        if words.first().map(String::as_str) != Some("part") || !numbered || headings > 3 || blocks[..from].iter().any(|b| b.page == page && !matches!(b.block, Block::Anchor(_))) {
+            continue;
+        }
+        let mut moved: Vec<Blk> = Vec::new();
+        let mut k = from;
+        while k < chapters[i].blocks.len() {
+            if matches!(chapters[i].blocks[k].block, Block::Heading { .. }) {
+                moved.push(chapters[i].blocks.remove(k));
+            } else {
+                k += 1;
+            }
+        }
+        let (old, new) = (format!("{}.md#", chapters[i].slug), format!("{}.md#", chapters[i + 1].slug));
+        let ids: Vec<String> = moved.iter().filter_map(|b| match &b.block {
+            Block::Heading { id, .. } if !id.is_empty() => Some(id.clone()),
+            _ => None,
+        }).collect();
+        for b in moved.iter_mut() {
+            if let Block::Heading { level, .. } = &mut b.block {
+                *level = 1;
+            }
+        }
+        chapters[i + 1].lead.extend(moved);
+        if old != new {
+            for ch in chapters.iter_mut() {
+                for b in ch.blocks.iter_mut() {
+                    if let Block::Item { text, .. } | Block::Para(text) = &mut b.block {
+                        for x in text.iter_mut() {
+                            if let crate::Inline::Link { href, .. } = x {
+                                if let Some(id) = href.strip_prefix(&old).filter(|id| ids.iter().any(|m| m == id)) {
+                                    *href = format!("{new}{id}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// The contents are a file of their own after the front matter. A page

@@ -1709,16 +1709,59 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
             .unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
     };
     let apply = |m: &[f32; 6], x: f32, y: f32| (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
+    // (the clipping frames the drawing names, see below: they are defined
+    // once for all its pages)
+    let mut frames: HashMap<&str, (f32, f32, f32, f32)> = HashMap::new();
+    for def in svg.split("<clipPath id=\"").skip(1) {
+        let (Some(id), Some(d)) = (def.split('"').next(), def.split("</clipPath>").next().and_then(|c| c.split(" d=\"").nth(1)).and_then(|r| r.split('"').next())) else { continue };
+        let nums: Vec<f32> = d.split(|c: char| c.is_ascii_alphabetic() || c.is_whitespace() || c == ',').filter_map(|t| t.parse().ok()).collect();
+        let pts: Vec<(f32, f32)> = nums.chunks(2).filter(|c| c.len() == 2).map(|c| (c[0], c[1])).collect();
+        if pts.len() >= 3 && !d.contains(['C', 'Q']) {
+            let (l, r) = pts.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.0), b.max(p.0)));
+            let (t, b) = pts.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
+            frames.insert(id, (l, r, t, b));
+        }
+    }
     svg_pages(svg)
         .into_iter()
         .map(|page| {
             let body = page.split("</defs>").last().unwrap_or(page);
+            // What is drawn inside a clipping frame shows only within it:
+            // a white ground laid under a small emblem is cut to the emblem
+            // but drawn far wider (over the caption and the heading that
+            // follows, and off the page: they became part of the picture).
+            // For each piece, by where its tag begins, the frame in force.
+            let mut framed: HashMap<usize, (f32, f32, f32, f32)> = HashMap::new();
+            if !frames.is_empty() {
+                let mut open: Vec<Option<(f32, f32, f32, f32)>> = Vec::new();
+                let mut at = 0;
+                while let Some(k) = body[at..].find('<') {
+                    at += k;
+                    let rest = &body[at..];
+                    if rest.starts_with("<g ") || rest.starts_with("<g>") {
+                        let tag = &rest[..rest.find('>').unwrap_or(rest.len())];
+                        let own = tag.split("clip-path=\"url(#").nth(1).and_then(|r| r.split(')').next()).and_then(|id| frames.get(id).copied());
+                        if !tag.ends_with('/') {
+                            open.push(own.or(open.last().copied().flatten()));
+                        }
+                    } else if rest.starts_with("</g>") {
+                        open.pop();
+                    } else if rest.starts_with("<path ") || rest.starts_with("<image ") {
+                        if let Some(frame) = open.last().copied().flatten() {
+                            framed.insert(at, frame);
+                        }
+                    }
+                    at += 1;
+                }
+            }
+            let frame_of = |tag: &str, lead: usize| framed.get(&(tag.as_ptr() as usize - body.as_ptr() as usize - lead)).copied();
             // (left, right, top, bottom, is an image)
             let mut boxes: Vec<(f32, f32, f32, f32, bool)> = Vec::new();
             let mut drawn: Vec<(f32, f32, f32, f32)> = Vec::new();
             // (a long curved stroke: a drawing even where it is the only piece)
             let mut curves: Vec<(f32, f32, f32, f32)> = Vec::new();
             for tag in body.split("<path ").skip(1) {
+                let frame = frame_of(tag, "<path ".len());
                 let tag = format!(" {}", tag.split("/>").next().unwrap_or(""));
                 if tag.contains(" id=\"") {
                     continue;
@@ -1735,6 +1778,19 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                 let pts: Vec<(f32, f32)> = nums.chunks(2).filter(|c| c.len() == 2).map(|c| apply(&m, c[0], c[1])).collect();
                 let (l, r) = pts.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.0), b.max(p.0)));
                 let (t, b) = pts.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
+                // (of a shape filled with the white of the paper, no
+                // outline, as much as its clipping frame shows: the rest of
+                // it is not there to see. The curves of a plot, cut at the
+                // plot's frame, are left as drawn: their reach took the
+                // numbers along the axes into the picture.)
+                let paper = !tag.contains("stroke=") && tag.split(" fill=\"rgb(").nth(1).and_then(|r| r.split(')').next()).is_some_and(|rgb| rgb.split(',').all(|c| c.trim() == "100%"));
+                let (l, r, t, b) = match frame {
+                    Some(f) if paper && (l < f.0 - 1.0 || r > f.1 + 1.0 || t < f.2 - 1.0 || b > f.3 + 1.0) => (l.max(f.0), r.min(f.1), t.max(f.2), b.min(f.3)),
+                    _ => (l, r, t, b),
+                };
+                if r < l || b < t {
+                    continue;
+                }
                 // a thin filled bar without curves: a fraction bar or rule
                 let bar = !tag.contains("stroke=") && !d.contains(['C', 'Q']) && ((b - t <= 1.5) || (r - l <= 1.5));
                 // a background box reaching far off the page (ebooks have
@@ -2013,6 +2069,18 @@ fn lettered_figures(doc: &mut Doc, pieces: Vec<Vec<Figure>>) {
             found.push(all);
         }
         for lettered in found {
+            // (lines of sentences in such a font are text set in another
+            // type, the publisher's page under its emblem: the lettering
+            // of a drawing is a few words here and there)
+            let sentences = page
+                .lines
+                .iter()
+                .filter(|l| l.top >= lettered.top - 1.0 && l.top + l.size <= lettered.bottom + 1.0 && l.spans.iter().all(|s| s.text.trim().is_empty() || lettering.get(s.font).copied().unwrap_or(false)))
+                .filter(|l| l.spans.iter().flat_map(|s| s.text.split_whitespace()).filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count() >= 6)
+                .count();
+            if sentences >= 3 {
+                continue;
+            }
             let mut area = lettered;
             let mut rest = pieces.clone();
             let mut strokes = 0;
@@ -2089,7 +2157,23 @@ fn take_figure_labels(doc: &mut Doc) {
         let boxes: Vec<(f32, f32, f32, f32)> = page.figures.iter().map(|f| (f.left, f.right, f.top, f.bottom)).collect();
         for (fi, f) in page.figures.iter_mut().enumerate() {
             let (l, r, t, b) = (f.left - m, f.right + m, f.top - 1.2 * m, f.bottom + 1.2 * m);
-            for line in page.lines.iter_mut() {
+            // A word or two alone on a line, no line of text right over or
+            // under them: where they stand at the side of a picture, within
+            // its height, they name an axis ("time" at the arrow's end).
+            let solitary: Vec<bool> = page
+                .lines
+                .iter()
+                .map(|line| {
+                    let text = plain_text(line);
+                    let text = text.trim();
+                    let words = text.split_whitespace().count();
+                    (1..=2).contains(&words)
+                        && text.chars().count() <= 14
+                        && text.chars().all(|c| c.is_alphabetic() || c == ' ')
+                        && !page.lines.iter().any(|o| !std::ptr::eq(o, line) && (o.top - line.top).abs() < 1.6 * m && o.left < line.right + m && o.right > line.left - m)
+                })
+                .collect();
+            for (li, line) in page.lines.iter_mut().enumerate() {
                 // the picture's caption ("Fig. 3.6 …", "Table 5.1 …") is text
                 if crate::links::starts_like_caption(&plain_text(line)) {
                     continue;
@@ -2154,7 +2238,8 @@ fn take_figure_labels(doc: &mut Doc) {
                     let across = (pi(s) || lettering.get(s.font).copied().unwrap_or(false)) && s.text.trim().chars().count() <= 3 && s.left <= f.right + 1.0 && s.right() >= f.left - 1.0 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0;
                     let inside = inside(s) || across;
                     let near = s.left < r && s.right() > l && s.top < b && s.bottom() > t;
-                    let around = lettered || near && (line_inside || lonely(s));
+                    let axis_name = solitary[li] && line.top >= f.top - 1.0 && line.top + line.size <= f.bottom + 0.5 * m && ((line.left >= f.right - 1.0 && line.left - f.right < 3.0 * m) || (line.right <= f.left + 1.0 && f.left - line.right < 3.0 * m));
+                    let around = lettered || axis_name || near && (line_inside || lonely(s));
                     // (… or the rest of a label whose first piece is in the
                     // picture: "(" at its edge, and "R, B)" right behind it)
                     let count = s.text.trim().chars().count();
@@ -3694,6 +3779,15 @@ pub fn parse_xml_with(xml: &str, lost: &HashMap<String, bool>) -> Result<Doc, St
                     .collect();
                 // (esint's signs as the letters TeX's extension font has
                 // for them: ∫ in a display and in the text, ∮)
+                // (LaTeX's fonts of circle arcs and slanted lines draw
+                // pictures: the rounded corner of a caption's tab is no
+                // letter "t")
+                if fonts.get(num(n, "font") as usize).is_some_and(|f| {
+                    let u = f.family.to_uppercase();
+                    u.starts_with("LCIRCLE") || (u.starts_with("LINE") && u.trim_start_matches("LINE").trim_start_matches('W').chars().all(|c| c.is_ascii_digit()))
+                }) {
+                    continue;
+                }
                 let esint = fonts.get(num(n, "font") as usize).is_some_and(|f| f.family.starts_with("CMEX-esint"));
                 let text = if esint { text.chars().map(|c| match c { 'ˆ' => 'Z', '´' => 'R', '˛' => 'I', c => c }).collect() } else { text };
                 // (TeX's symbol font has the prime where the figure 0 is; a

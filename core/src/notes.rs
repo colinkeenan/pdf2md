@@ -61,11 +61,20 @@ fn parse_notes(blocks: Vec<Block>) -> Vec<Note> {
     notes
 }
 
-/// Reference entries "[n] text" with continuation paragraphs.
-fn parse_refs(blocks: Vec<Block>) -> Vec<(u32, Vec<Block>)> {
-    let mut refs: Vec<(u32, Vec<Block>)> = Vec::new();
+/// The works of a list of references by their numbers, and such lists
+/// under the headings a divided list sets them under.
+type Works = Vec<(u32, Vec<Block>)>;
+type Groups = Vec<(String, Works)>;
+
+/// Reference entries "[n] text" with continuation paragraphs, in the
+/// groups the chapter sets them in: a heading within the chapter ("Chapter
+/// 3", over the works that chapter cites) begins a group, named by it.
+fn parse_refs(blocks: Vec<Block>) -> Groups {
+    let mut groups: Groups = vec![(String::new(), Vec::new())];
     for b in blocks {
+        let refs = &mut groups.last_mut().unwrap().1;
         match b {
+            Block::Heading { text, .. } => groups.push((plain(&text).trim().to_string(), Vec::new())),
             Block::Para(mut inl) => {
                 let hit = match inl.first() {
                     Some(Inline::Text(t)) => bracket_number(t).map(|(n, rest)| (n, rest.trim_start().to_string())),
@@ -86,7 +95,59 @@ fn parse_refs(blocks: Vec<Block>) -> Vec<(u32, Vec<Block>)> {
             _ => {}
         }
     }
-    refs
+    groups.retain(|g| !g.1.is_empty());
+    groups
+}
+
+/// The numbers of a citation of several works, "[6, 7]" or "[11–14, 20]",
+/// and what follows it: each number or span of numbers with the piece of
+/// text before it (the bracket, a comma) — (before, first, last).
+#[allow(clippy::type_complexity)]
+fn bracket_numbers(t: &str) -> Option<(Vec<(String, u32, Option<u32>)>, &str)> {
+    let r = t.strip_prefix('[')?;
+    let (inside, rest) = r.split_once(']')?;
+    if inside.len() > 60 || !inside.contains([',', '–', '-']) {
+        return None;
+    }
+    let mut out: Vec<(String, u32, Option<u32>)> = Vec::new();
+    for (k, part) in inside.split(',').enumerate() {
+        let lead = part.len() - part.trim_start().len();
+        let before = format!("{}{}", if k == 0 { "" } else { "," }, &part[..lead]);
+        let part = part.trim();
+        let number = |w: &str| (!w.is_empty() && w.len() <= 3 && w.bytes().all(|b| b.is_ascii_digit())).then(|| w.parse::<u32>().ok()).flatten();
+        match part.split_once(['–', '-']) {
+            Some((a, b)) => {
+                let (a, b) = (number(a.trim())?, number(b.trim())?);
+                if b <= a || b - a > 30 {
+                    return None;
+                }
+                out.push((before, a, Some(b)));
+            }
+            None => out.push((before, number(part)?, None)),
+        }
+    }
+    // (in rising order, as a list of citations is)
+    let firsts: Vec<u32> = out.iter().map(|x| x.1).collect();
+    (firsts.windows(2).all(|w| w[0] < w[1])).then_some((out, rest))
+}
+
+/// The chapter a group of a divided list of references is for, by the
+/// group's heading: "Chapter 3" is the chapter numbered 3, "Appendix A"
+/// the one lettered A; else the chapter of that very title.
+fn chapter_of_group(chapters: &[Chapter], heading: &str) -> Option<usize> {
+    let words: Vec<&str> = heading.split_whitespace().collect();
+    let by_number = match &words[..] {
+        [kind, label] if matches!(kind.to_lowercase().as_str(), "chapter" | "appendix" | "lecture" | "part" | "section") => {
+            let appendix = kind.eq_ignore_ascii_case("appendix");
+            chapters.iter().position(|c| {
+                let title: Vec<&str> = c.title.split_whitespace().collect();
+                let first = title.first().map(|w| w.trim_end_matches(['.', ':']));
+                first == Some(*label) || (title.len() >= 2 && title[0].eq_ignore_ascii_case(kind) && title[1].trim_end_matches(['.', ':']) == *label) || (appendix && title.len() >= 2 && title[0].eq_ignore_ascii_case("appendix") && title[1].trim_end_matches(['.', ':']) == *label)
+            })
+        }
+        _ => None,
+    };
+    by_number.or_else(|| chapters.iter().position(|c| key(&c.title) == key(heading)))
 }
 
 /// Whether a References chapter is a list of "[n] ..." entries, which the
@@ -149,7 +210,9 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
     let pdf = book.pdf_pages.clone();
     let mut removed = Vec::new();
     let mut notes: Vec<Note> = Vec::new();
-    let mut refs: Vec<(u32, Vec<Block>)> = Vec::new();
+    let mut groups: Groups = Vec::new();
+    // (the PDF pages the list of references stands on)
+    let mut ref_pages: std::collections::HashSet<u32> = std::collections::HashSet::new();
     let mut i = 1;
     while i < chapters.len() {
         let k = key(&chapters[i].title);
@@ -157,11 +220,14 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
         let is_refs = !article && matches!(k.as_str(), "references" | "bibliography") && numbered_list(&chapters[i]);
         if is_notes || is_refs {
             let ch = chapters.remove(i);
+            if is_refs {
+                ref_pages.extend(ch.blocks.iter().filter_map(|b| pdf.get(b.page).copied()));
+            }
             let blocks: Vec<Block> = ch.blocks.into_iter().map(|b| b.block).collect();
             if is_notes {
                 notes.extend(parse_notes(blocks));
             } else {
-                refs.extend(parse_refs(blocks));
+                groups.extend(parse_refs(blocks));
             }
             removed.push(k);
         } else {
@@ -337,87 +403,160 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
     }
 
     // ---- references ----------------------------------------------------------
-    let refs: HashMap<u32, Vec<Block>> = refs.into_iter().collect();
-    let mut cited: HashMap<u32, bool> = refs.keys().map(|k| (*k, false)).collect();
-    if !refs.is_empty() {
-        for ch in chapters.iter_mut() {
-            if key(&ch.title) == "index" {
-                continue;
-            }
-            let mut counts: HashMap<u32, usize> = HashMap::new();
-            let mut order: Vec<u32> = Vec::new();
-            let mut backs: HashMap<u32, Vec<String>> = HashMap::new();
-            let mut cite = |inl: &mut Vec<Inline>| {
-                let old = std::mem::take(inl);
-                for x in old {
-                    let Inline::Text(t) = x else {
-                        inl.push(x);
-                        continue;
-                    };
-                    let mut rest: &str = &t;
-                    let mut buf = String::new();
-                    while let Some(p) = rest.find('[') {
-                        buf.push_str(&rest[..p]);
-                        match bracket_number(&rest[p..]).filter(|(n, _)| refs.contains_key(n)) {
-                            Some((n, after)) => {
-                                if !buf.is_empty() {
-                                    inl.push(Inline::Text(std::mem::take(&mut buf)));
-                                }
-                                let k = counts.entry(n).or_insert(0);
-                                *k += 1;
-                                if *k == 1 {
-                                    order.push(n);
-                                }
-                                let id = format!("refback-{n}-{k}");
-                                backs.entry(n).or_default().push(id.clone());
-                                cited.insert(n, true);
-                                inl.push(Inline::Cite {
-                                    label: n.to_string(),
-                                    id,
-                                    href: format!("#ref-{n}"),
-                                });
-                                rest = after;
-                            }
-                            None => {
-                                buf.push('[');
-                                rest = &rest[p + 1..];
-                            }
-                        }
+    // A list divided by the book's chapters ("Chapter 1", "Chapter 2" as
+    // headings within it, the numbers beginning at 1 again under each):
+    // each chapter cites the works of its own group, and has them all at
+    // its end. Else the list is one, and each chapter has at its end the
+    // works it cites.
+    let restarts = {
+        let mut seen = std::collections::HashSet::new();
+        groups.iter().flat_map(|g| g.1.iter().map(|r| r.0)).any(|n| !seen.insert(n))
+    };
+    let divided = restarts && groups.len() >= 2 && groups.iter().filter(|g| chapter_of_group(chapters, &g.0).is_some()).count() * 2 > groups.len();
+    // (for each chapter: the works it may cite, and whether all are listed)
+    type Cited = Option<(HashMap<u32, Vec<Block>>, bool)>;
+    let mut lists: Vec<Cited> = chapters.iter().map(|_| None).collect();
+    let mut cited: HashMap<u32, bool> = HashMap::new();
+    if divided {
+        for (heading, refs) in groups {
+            match chapter_of_group(chapters, &heading) {
+                Some(ci) => lists[ci] = Some((refs.into_iter().collect(), true)),
+                None => {
+                    for (n, blocks) in &refs {
+                        book.unplaced.push(format!("{heading} [{n}] {}", blocks_text(blocks)));
                     }
-                    buf.push_str(rest);
-                    if !buf.is_empty() {
-                        inl.push(Inline::Text(buf));
+                    book.warnings.push(format!("the references under \"{heading}\" belong to no chapter that was found"));
+                }
+            }
+        }
+    } else {
+        let refs: HashMap<u32, Vec<Block>> = groups.into_iter().flat_map(|g| g.1).collect();
+        cited = refs.keys().map(|k| (*k, false)).collect();
+        if !refs.is_empty() {
+            for (ci, ch) in chapters.iter().enumerate() {
+                if key(&ch.title) != "index" {
+                    lists[ci] = Some((refs.clone(), false));
+                }
+            }
+        }
+    }
+    let mut unlisted: HashMap<u32, Vec<Block>> = HashMap::new();
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        let Some((refs, all)) = lists[ci].take() else { continue };
+        let mut counts: HashMap<u32, usize> = HashMap::new();
+        let mut order: Vec<u32> = Vec::new();
+        let mut backs: HashMap<u32, Vec<String>> = HashMap::new();
+        let mut cite = |inl: &mut Vec<Inline>| {
+            // (a number the PDF links to its work is a piece of its own,
+            // "[" before and "]" after, each with the page of the list it
+            // leads to behind it: the pieces are one text again, and the
+            // link to the work takes the place of the PDF's)
+            let mut old: Vec<Inline> = Vec::with_capacity(inl.len());
+            let mut dropped = false;
+            let taken = std::mem::take(inl);
+            for (k, x) in taken.iter().enumerate() {
+                // (… and a link of the words before the bracket that the PDF
+                // lets run on over the "[": "(2.133). These give [" and 5)
+                let before_number = matches!(old.last(), Some(Inline::Text(t)) if t.trim_end().ends_with('['))
+                    && matches!((taken.get(k + 1), taken.get(k + 2)), (Some(Inline::Text(n)), Some(Inline::PageLink(q))) if ref_pages.contains(q) && n.trim().bytes().all(|b| b.is_ascii_digit()));
+                match (x, old.last_mut()) {
+                    (Inline::PageLink(p), _) if ref_pages.contains(p) || before_number => dropped = true,
+                    (Inline::Text(b), Some(Inline::Text(a))) if dropped => a.push_str(b),
+                    _ => {
+                        dropped = false;
+                        old.push(x.clone());
                     }
                 }
-            };
-            for b in ch.blocks.iter_mut() {
-                if let Block::Para(inl) | Block::Item { text: inl, .. } = &mut b.block {
+            }
+            for x in old {
+                let Inline::Text(t) = x else {
+                    inl.push(x);
+                    continue;
+                };
+                let mut rest: &str = &t;
+                let mut buf = String::new();
+                while let Some(p) = rest.find('[') {
+                    buf.push_str(&rest[..p]);
+                    let mut mark = |n: u32| {
+                        let k = counts.entry(n).or_insert(0);
+                        *k += 1;
+                        if *k == 1 {
+                            order.push(n);
+                        }
+                        let id = format!("refback-{n}-{k}");
+                        backs.entry(n).or_default().push(id.clone());
+                        cited.insert(n, true);
+                        id
+                    };
+                    if let Some((n, after)) = bracket_number(&rest[p..]).filter(|(n, _)| refs.contains_key(n)) {
+                        if !buf.is_empty() {
+                            inl.push(Inline::Text(std::mem::take(&mut buf)));
+                        }
+                        let id = mark(n);
+                        inl.push(Inline::Cite { label: n.to_string(), id, href: format!("#ref-{n}") });
+                        rest = after;
+                    } else if let Some((list, after)) = bracket_numbers(&rest[p..]).filter(|(l, _)| l.iter().all(|(_, a, b)| refs.contains_key(a) && b.is_none_or(|b| refs.contains_key(&b)))) {
+                        // (several works in one bracket: each number is the
+                        // link to its work, and a span "11–14" cites those
+                        // between its ends as well)
+                        buf.push('[');
+                        for (before, a, b) in list {
+                            buf.push_str(&before);
+                            inl.push(Inline::Text(std::mem::take(&mut buf)));
+                            inl.push(Inline::Anchor(mark(a)));
+                            inl.push(Inline::Link { text: a.to_string(), href: format!("#ref-{a}") });
+                            if let Some(b) = b {
+                                for between in a + 1..b {
+                                    if refs.contains_key(&between) {
+                                        mark(between);
+                                    }
+                                }
+                                inl.push(Inline::Text("–".into()));
+                                inl.push(Inline::Anchor(mark(b)));
+                                inl.push(Inline::Link { text: b.to_string(), href: format!("#ref-{b}") });
+                            }
+                        }
+                        buf.push(']');
+                        rest = after;
+                    } else {
+                        buf.push('[');
+                        rest = &rest[p + 1..];
+                    }
+                }
+                buf.push_str(rest);
+                if !buf.is_empty() {
+                    inl.push(Inline::Text(buf));
+                }
+            }
+        };
+        for b in ch.blocks.iter_mut() {
+            if let Block::Para(inl) | Block::Item { text: inl, .. } = &mut b.block {
+                cite(inl);
+            }
+        }
+        for n in ch.notes.iter_mut() {
+            for b in n.blocks.iter_mut() {
+                if let Block::Para(inl) = b {
                     cite(inl);
                 }
             }
-            for n in ch.notes.iter_mut() {
-                for b in n.blocks.iter_mut() {
-                    if let Block::Para(inl) = b {
-                        cite(inl);
-                    }
-                }
-            }
-            for n in order {
-                ch.refs.push(Note {
-                    id: format!("ref-{n}"),
-                    label: format!("[{n}]"),
-                    blocks: refs[&n].clone(),
-                    backrefs: backs.remove(&n).unwrap_or_default(),
-                    page: None,
-                });
-            }
         }
-        let mut keys: Vec<u32> = cited.iter().filter(|(_, c)| !**c).map(|(k, _)| *k).collect();
-        keys.sort();
-        for n in keys {
-            book.unplaced.push(format!("[{n}] {}", blocks_text(&refs[&n])));
-            book.warnings.push(format!("reference [{n}] is never cited"));
+        if all {
+            order = refs.keys().copied().collect();
+            order.sort();
         }
+        for n in order {
+            ch.refs.push(Note { id: format!("ref-{n}"), label: format!("[{n}]"), blocks: refs[&n].clone(), backrefs: backs.remove(&n).unwrap_or_default(), page: None });
+        }
+        if !all {
+            unlisted = refs;
+        }
+    }
+    let mut keys: Vec<u32> = cited.iter().filter(|(_, c)| !**c).map(|(k, _)| *k).collect();
+    keys.sort();
+    for n in keys {
+        book.unplaced.push(format!("[{n}] {}", unlisted.get(&n).map(|b| blocks_text(b)).unwrap_or_default()));
+        book.warnings.push(format!("reference [{n}] is never cited"));
     }
     removed
 }

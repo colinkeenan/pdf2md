@@ -227,6 +227,11 @@ fn link_entries(
             if labelled && ck.strip_prefix("chapter").or_else(|| ck.strip_prefix("appendix")) == Some(k.as_str()) {
                 return true;
             }
+            // (and the other way round: the contents' "Appendix A Elements
+            // of General Relativity" is the chapter headed "A Elements …")
+            if ck.len() >= 8 && k.strip_prefix("appendix").or_else(|| k.strip_prefix("chapter")) == Some(ck.as_str()) {
+                return true;
+            }
             ck == k || fuzzy_eq(&ck, &k) || (k.len() >= 8 && ck.starts_with(&k)) || starts_there(c)
         }) {
             let mut t = vec![Inline::Link { text, href: format!("{}.md", chapters[ci].slug) }];
@@ -290,6 +295,12 @@ fn link_entries(
                     {
                         Some((ci, bi))
                     }
+                    // (a part's title page: "PART I" and its name under it,
+                    // two headings, are the contents' "Part I The …")
+                    Block::Heading { text, id, .. } if id.is_empty() && (ci, bi) >= cursor && key(&plain(text)).starts_with("part") && k.starts_with(&key(&plain(text))) => match chapters[ci].blocks.get(bi + 1).map(|n| &n.block) {
+                        Some(Block::Heading { text: second, .. }) if format!("{}{}", key(&plain(text)), key(&plain(second))) == k => Some((ci, bi)),
+                        _ => None,
+                    },
                     _ => None,
                 })
             })
