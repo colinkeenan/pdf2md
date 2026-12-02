@@ -2456,7 +2456,10 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
             !lines.is_empty() && lines.iter().filter(|t| t.chars().any(|c| c.is_ascii_digit())).count() * 5 >= lines.len() * 2
         });
         let pictures: Vec<&Raw> = page.blocks.iter().filter(|b| b.kind == "Picture" || b.kind == "Figure").collect();
-        let contents_page = page.blocks.iter().any(|b| matches!(b.kind.as_str(), "Table" | "Form" | "TableOfContents") && contents(&b.text).is_some());
+        // (the contents stand before the first chapter: lines of names
+        // and page numbers behind it are an index, a list of symbols)
+        let before_chapters = openers.as_ref().is_none_or(|o| o.iter().position(|x| x.is_some_and(|x| x.chapter)).is_none_or(|first| pi < first));
+        let contents_page = before_chapters && page.blocks.iter().any(|b| matches!(b.kind.as_str(), "Table" | "Form" | "TableOfContents") && contents(&b.text).is_some());
         for (at, mark) in order {
             let Some(bi) = at else {
                 if let Some(a) = anchor.take() {
@@ -2547,7 +2550,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     if b.text.iter().flat_map(|t| t.chars()).filter(|c| c.is_alphanumeric()).count() < 4 {
                         continue;
                     }
-                    match contents(&b.text) {
+                    match contents(&b.text).filter(|_| before_chapters) {
                         Some(entries) => toc(&mut blks, pi, entries, &mut anchor),
                         // a table marker read into rows and cells that hold
                         // together: a table, with the picture of it right

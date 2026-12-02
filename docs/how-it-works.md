@@ -726,7 +726,9 @@ marker does not see every small raised number in the text. Where a page has a fo
 * **Contents from the headings.** Leader dots are hard on a reader of pictures, and without a text of the PDF's own nothing sets the lines right. Where fewer than three in five of the book's numbered headings are found among the entries read (or most entries lost their page), the contents are made of the headings themselves: every chapter and numbered section in the book's order, with its page. The pages of the contents keep their marks; what looks like entries further on (a list of section numbers in a preface) stays text.
 * **A number written into a formula** ("\tag{1.141}", "\eqno(2.4)"): a block that is nothing but such a formula is an equation set apart; inside a sentence the number stands behind the formula in words. The key of such an equation is made of what it says, so the keys counted through the book do not move.
 
-Not done: an index in two columns without a hidden text is read line across line (Zettili's is poor, and stands at the end of the last appendix's file; Carroll's stands in its Bibliography's); footnote marks marker did not read are found for a few only (Carroll 2 of 11).
+* **Contents stand before the first chapter.** Lines of names and page numbers behind it are an index: its heading opens a file, and the page is the table marker read (the cells are the entries, a row holds one entry of each column), with its picture under it, where there is no text of the PDF's own to lay the columns by.
+
+Not done: such an index is a table to search, not a list in the book's order, and its page numbers are not links; footnote marks marker did not read are found for a few only (Carroll 2 of 11).
 
 | Variable | Shows |
 |---|---|
