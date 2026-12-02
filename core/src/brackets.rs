@@ -368,6 +368,7 @@ fn sign_run(t: &str, after_sign: bool) -> Option<(usize, String, bool)> {
             "−" | "-" => Some("-".to_string()),
             "≤" => Some("\\leq".to_string()),
             "≥" => Some("\\geq".to_string()),
+            "≠" => Some("\\neq".to_string()),
             "≈" => Some("\\approx".to_string()),
             "×" => Some("\\times".to_string()),
             _ => None,

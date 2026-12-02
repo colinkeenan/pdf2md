@@ -1500,6 +1500,9 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
         // big symbols written, to be hung where they are drawn: line, the
         // piece's place as pdftohtml gave it, the top of what is drawn
         let mut hung: Vec<(usize, f32, f32, f32)> = Vec::new();
+        // (strokes found again, to be joined to the sign they are drawn
+        // through: line, piece, where the stroke begins)
+        let mut strokes: Vec<(usize, usize, f32)> = Vec::new();
         for ((li, si), mut found) in spans {
             if !found.iter().any(|(_, g, _)| matches!(g, Glyph::Lost(_))) {
                 continue;
@@ -1552,6 +1555,9 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
                 if let [(at, _, t)] = found.as_slice() {
                     if over(t) {
                         (s.left, s.width) = (at.ink.0, (at.ink.1 - at.ink.0).max(1.0));
+                        if t == "\u{338}" {
+                            strokes.push((li, si, at.ink.0));
+                        }
                     }
                 }
                 if extension[span.font] && !s.text.is_empty() && !found.iter().any(|f| over(&f.2)) {
@@ -1645,6 +1651,28 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
         let fonts = doc.fonts.clone();
         let size_of = |s: &Span| fonts.get(s.font).map_or(s.height, |f| f.size);
         let mut remake = vec![false; page.lines.len()];
+        // The stroke of "≠" drawn through a sign that begins a longer piece
+        // ("= 0. The corresponding group …", sign and words in one font):
+        // behind that piece it would be a stroke through nothing, at the
+        // end of the sentence. The sign is written struck, and the stroke
+        // is done with. (A sign that is a piece of its own gets its stroke
+        // where the formula is built.)
+        for (li, si, x) in strokes {
+            let line = &mut page.lines[li];
+            let Some(sj) = (0..line.spans.len()).find(|&j| {
+                let o = &line.spans[j];
+                let rest = o.text.trim_start();
+                j != si && rest.chars().count() > 1 && rest.chars().next().is_some_and(|c| struck(c).is_some()) && x >= o.left - 0.3 * o.height && x <= o.left + 0.5 * o.height
+            }) else {
+                continue;
+            };
+            let o = &mut line.spans[sj];
+            let at = o.text.len() - o.text.trim_start().len();
+            let Some(sign) = o.text[at..].chars().next() else { continue };
+            let Some(new) = struck(sign) else { continue };
+            o.text.replace_range(at..at + sign.len_utf8(), &new.to_string());
+            line.spans[si].text.clear();
+        }
         for (li, left, top, ink_top) in hung {
             let Some(si) = page.lines[li].spans.iter().position(|s| extension[s.font] && s.left == left && s.top == top) else { continue };
             let mut s = page.lines[li].spans.remove(si);
@@ -2682,6 +2710,22 @@ fn place_images(doc: &mut Doc) {
 
 /// About how wide a character of the text font is, in type sizes: to tell
 /// where inside a piece of text a place on the page is.
+/// A sign with the stroke of "≠" through it.
+fn struck(c: char) -> Option<char> {
+    Some(match c {
+        '=' => '≠',
+        '≡' => '≢',
+        '∈' => '∉',
+        '<' => '≮',
+        '>' => '≯',
+        '∼' => '≁',
+        '≃' => '≄',
+        '⊂' => '⊄',
+        '∥' => '∦',
+        _ => return None,
+    })
+}
+
 pub(crate) fn char_width(c: char) -> f32 {
     match c {
         'i' | 'j' | 'l' | 't' | 'f' | 'r' | 'I' | '.' | ',' | ';' | ':' | '\'' | '’' | '′' | '!' | '|' | '(' | ')' | '-' => 0.3,

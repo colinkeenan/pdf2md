@@ -585,7 +585,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
     // (figures and signs with blanks between them, in one piece of the
     // text font: "(4) =" between ζ and π⁴/90, "= 4" behind a Φ. A relation
     // or a plus or minus among them tells them from a list of numbers.)
-    let signed = |t: &str| t.contains(['=', '+', '−', '<', '>', '≈', '≡', '×']) && t.chars().any(|c| c.is_ascii_digit() || "=<>≈≡".contains(c)) && t.chars().all(|c| c.is_ascii_digit() || c == ' ' || "=+−()[]/<>|,.·×≈≡!′".contains(c)) && !t.ends_with(['.', ',']) && !t.contains(". .") && !t.contains("..");
+    let signed = |t: &str| t.contains(['=', '≠', '+', '−', '<', '>', '≈', '≡', '×']) && t.chars().any(|c| c.is_ascii_digit() || "=≠<>≈≡".contains(c)) && t.chars().all(|c| c.is_ascii_digit() || c == ' ' || "=≠+−()[]/<>|,.·×≈≡!′".contains(c)) && !t.ends_with(['.', ',']) && !t.contains(". .") && !t.contains("..");
     let mut kinds: Vec<K> = (0..n)
         .map(|i| {
             let s = &spans[i];
@@ -666,7 +666,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             // formula's letters and its bracket. Left as words, it cut the
             // formula in two, and the bracket's half, all small type, had
             // its exponent on the line.)
-            let before_bracket = t.starts_with(['=', '+', '−', '<', '>'])
+            let before_bracket = t.starts_with(['=', '≠', '+', '−', '<', '>'])
                 && t.split_whitespace().count() == 2
                 && t.split_whitespace().next().is_some_and(|w| w.chars().count() == 1)
                 && t.split_whitespace().nth(1).is_some_and(|w| w.chars().all(|c| c.is_ascii_digit() || c == '.') && w.starts_with(|c: char| c.is_ascii_digit()) && w.ends_with(|c: char| c.is_ascii_digit()))
@@ -731,8 +731,8 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             if (t.ends_with('(') && i + 1 < n && reference(i + 1)) || (t.starts_with(')') && i > 0 && reference(i - 1)) {
                 continue;
             }
-            let operator = t.starts_with(['=', '+', '−', '-', '×', '<', '>', '≈', '≡', '·'])
-                || t.ends_with(['=', '+', '−', '-', '×', '<', '>', '≈', '≡', '·']);
+            let operator = t.starts_with(['=', '≠', '+', '−', '-', '×', '<', '>', '≈', '≡', '·'])
+                || t.ends_with(['=', '≠', '+', '−', '-', '×', '<', '>', '≈', '≡', '·']);
             let reach = if operator { 0.5 } else { 0.25 } * st.body;
             let touch_left = i > 0 && kinds[i - 1] == K::Math && gap(i - 1, i) < reach;
             let touch_right = i + 1 < n && kinds[i + 1] == K::Math && gap(i, i + 1) < reach;
@@ -972,7 +972,7 @@ fn emit_line(doc: &Doc, l: &Line, st: &Stats, spans: &[crate::layout::Span], kin
     }
     // "$m_1 + m_2 =$ $m$": formulas apart only by a space, the first ending
     // (or the second starting) with an operator, are one formula
-    let ops = ['=', '+', '−', '-', '<', '>', '≈', '≡', '×', '·'];
+    let ops = ['=', '≠', '+', '−', '-', '<', '>', '≈', '≡', '×', '·'];
     let mut merged: Vec<Inline> = Vec::with_capacity(out.len());
     for x in out {
         if let Inline::Math(b) = &x {
@@ -3043,7 +3043,7 @@ impl Builder<'_> {
     /// Add a line of prose to the open paragraph, repairing hyphenation.
     fn join(&mut self, inl: Vec<Inline>) {
         // a formula continued on this line ("$m_1 + m_2 =$" / "$m$"): one
-        let ops = ['=', '+', '−', '-', '<', '>', '≈', '≡', '×', '·'];
+        let ops = ['=', '≠', '+', '−', '-', '<', '>', '≈', '≡', '×', '·'];
         // (math set as text: whatever stands side by side with no word or
         // comma between is one formula, as it is within a line)
         let text_math = is_text_math(self.doc);
