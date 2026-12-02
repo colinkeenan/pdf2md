@@ -647,7 +647,8 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
                     .get(i + 1)
                     .is_some_and(|nx| (nx.left - s.left).abs() < 3.0 && (nx.script == Script::Sub || (nx.top >= s.bottom() - 1.0 && nx.height < 0.85 * l.size && nx.top < s.bottom() + 0.5 * l.size)));
                 let digits = !t.is_empty() && t.len() <= 3 && t.bytes().all(|b| b.is_ascii_digit());
-                let symbol = !t.is_empty() && t.chars().all(|c| "*∗†‡§¶".contains(c));
+                // (or a letter that marks a note of this page)
+                let symbol = (!t.is_empty() && t.chars().all(|c| "*∗†‡§¶".contains(c))) || (t.len() == 1 && LETTER_MARKS.with_borrow(|m| t.chars().all(|c| m.contains(&c))));
                 let list = marks(t) && i > 0 && spans[i - 1].text.trim_end().ends_with(char::is_alphabetic);
                 let ordinal = matches!(t, "st" | "nd" | "rd" | "th");
                 // (a raised number on a number is its power where the
@@ -2481,6 +2482,42 @@ fn heading_size(
     ok.then_some(l.size)
 }
 
+thread_local! {
+    /// The letters that mark footnotes on the page being built (see
+    /// [`letter_notes`]): a raised one of them behind a word is a note's
+    /// marker there, as a raised number is anywhere.
+    static LETTER_MARKS: std::cell::RefCell<Vec<char>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The small raised letter a line begins with, before words: "ᵃ See …".
+fn letter_mark(l: &Line) -> Option<char> {
+    let first = l.spans.first().filter(|s| s.script == Script::Super && l.spans.len() >= 2)?;
+    let mut letters = first.text.trim().chars();
+    match (letters.next(), letters.next()) {
+        (Some(c), None) if c.is_ascii_lowercase() => Some(c),
+        _ => None,
+    }
+}
+
+/// Is this letter raised behind a word in these lines: the marker of a note?
+fn letter_cited(lines: &[Line], c: char) -> bool {
+    lines.iter().any(|l| {
+        l.spans.windows(2).any(|w| {
+            let before = w[0].text.trim_end();
+            w[1].script == Script::Super && w[1].text.trim().chars().eq([c]) && w[0].script == Script::Normal && before.ends_with(|e: char| e.is_alphabetic() || ".,;:!?)”’".contains(e)) && before.chars().filter(|e| e.is_alphabetic()).count() >= 3
+        })
+    })
+}
+
+/// A few books mark a footnote with a letter, "surfaces.ᵃ" (a note to a
+/// box of text, beside the numbered notes of the text around it). A
+/// raised letter is seldom a note's marker, so it has to be found
+/// twice: behind a word in the page's text (`above`), and at the head of
+/// a line among its notes. The letters that are.
+fn letter_notes(above: &[Line], notes: &[Line]) -> Vec<char> {
+    notes.iter().filter_map(letter_mark).filter(|c| letter_cited(above, *c)).collect()
+}
+
 /// Footnotes at the bottom of a page: the last lines, in a smaller font,
 /// starting with a marker. Returns the index where they start.
 /// `note_open`: the page before ended in a note (which may go on here);
@@ -2506,9 +2543,12 @@ fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, mid_
     // limits under its sums and integrals "k=1 k=1", "−∞", are no notes:
     // the notes start under them, at the first small line that has a
     // note's number before its words)
+    // (or a letter that is raised behind a word of the page's text, see
+    // [`letter_notes`])
+    let lettered = |l: &Line| letter_mark(l).is_some_and(|c| letter_cited(lines, c));
     let numbered = |l: &Line| {
         let first = l.spans.first().map(|s| s.text.trim().to_string()).unwrap_or_default();
-        !first.is_empty() && first.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c)) && math_info(doc, l, st).1 >= 2
+        ((!first.is_empty() && first.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c))) || lettered(l)) && math_info(doc, l, st).1 >= 2
     };
     if k < lines.len() && !numbered(&lines[k]) {
         let pieces = lines[k..].iter().take_while(|l| !numbered(l) && math_info(doc, l, st).1 < 2).count();
@@ -2522,8 +2562,7 @@ fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, mid_
     }
     let ok = lines.get(k).is_some_and(|l| {
         let first = l.spans.first().map(|s| s.text.trim().to_string()).unwrap_or_default();
-        let marker = !first.is_empty()
-            && first.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c));
+        let marker = (!first.is_empty() && first.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c))) || lettered(l);
         let (_, words, _) = math_info(doc, l, st);
         // (a note that goes on from the page before: its lines stand, as
         // notes do, under the short rule drawn over the notes of a page)
@@ -3506,6 +3545,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
         .collect();
     for (pi, page) in pages.iter().enumerate() {
         b.page = pi;
+        LETTER_MARKS.set(Vec::new());
         if let Some(l) = &page.label {
             b.anchor = Some(format!("p{l}"));
         } else if !use_marks {
@@ -3548,6 +3588,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
             let below = last + lines[last..].iter().take_while(|l| on_panel(l)).count();
             end = below + page_notes_start(doc, &lines[below..], st, false, false, &[]);
         }
+        LETTER_MARKS.set(letter_notes(&lines[..end], &lines[end..]));
         let margin = lines.iter().map(|l| l.left).fold(f32::MAX, f32::min);
         if let Some(look) = foot_look(doc, &lines[end..], end.checked_sub(1).map(|a| &lines[a]), margin, st, &doc.pages[page.index].rules) {
             foot_looks.insert(pi, look);
@@ -4137,7 +4178,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
             mi += 1;
         }
         // Footnotes at the bottom of the page.
-        let is_marker = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c));
+        let is_marker = |t: &str| !t.is_empty() && (t.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c)) || (t.len() == 1 && LETTER_MARKS.with_borrow(|m| t.chars().all(|c| m.contains(&c)))));
         let mut lone_label: Option<String> = None;
         // (the note of the page before that goes on at the foot of this page)
         let open_note = if note_open { b.out.iter().rposition(|o| matches!(o.block, Block::PageNote { .. })) } else { None };
@@ -4206,6 +4247,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
             }
         }
     }
+    LETTER_MARKS.set(Vec::new());
     (picture_tables(b.out, &boxes), foot_looks)
 }
 
@@ -4249,6 +4291,24 @@ mod table_tests {
 
     fn shown(rows: &[Vec<Vec<&Line>>]) -> Vec<Vec<String>> {
         rows.iter().map(|r| r.iter().map(|c| c.iter().map(|l| l.spans[0].text.clone()).collect::<Vec<_>>().join(" ")).collect()).collect()
+    }
+
+    #[test]
+    fn a_letter_marks_a_footnote_where_it_is_raised_in_the_text_and_heads_a_note() {
+        // a line of pieces, the raised ones named by a "^" before them
+        let of = |pieces: &[&str], top: f32| {
+            let mut l = line("", top);
+            let first = l.spans[0].clone();
+            l.spans = pieces.iter().map(|t| Span { text: t.trim_start_matches('^').into(), script: if t.starts_with('^') { Script::Super } else { Script::Normal }, ..first.clone() }).collect();
+            l
+        };
+        let text = [of(&["bound to noble metal surfaces.", "^a"], 100.0), of(&["the total energy ", "E", "^b", " is conserved"], 130.0), of(&["as shown before", "^2"], 160.0)];
+        let notes = [of(&["^a", " See Fauster (1994)."], 400.0), of(&["^1", " We know that"], 430.0), of(&["^c", " Another note."], 460.0), of(&["b", " is not raised."], 490.0)];
+        // "a": raised behind a word and at the head of a note. Not "b"
+        // (raised on a letter of a formula; and at the head of a line not
+        // raised), nor "c" (no such marker in the text)
+        assert_eq!(letter_notes(&text, &notes), vec!['a']);
+        assert_eq!(letter_notes(&text[1..], &notes), Vec::<char>::new());
     }
 
     #[test]
