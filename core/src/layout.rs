@@ -270,7 +270,9 @@ pub fn compose_accents(t: &str) -> String {
     let mut out = String::with_capacity(t.len());
     let mut chars = t.chars().peekable();
     while let Some(c) = chars.next() {
-        let next = chars.peek().copied().filter(|n| n.is_alphabetic());
+        // (not an accent in its turn: "ˆ" counts as a letter, and the two
+        // accents of a twice accented letter, "¨ˆ", are no letter with one)
+        let next = chars.peek().copied().filter(|n| n.is_alphabetic() && !matches!(n, 'ˆ' | 'ˇ' | '˜' | '˙' | '¨' | '´' | '¯' | '˘'));
         let combining = match c {
             '¨' => Some('\u{308}'),
             '´' => Some('\u{301}'),

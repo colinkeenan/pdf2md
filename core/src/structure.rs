@@ -260,9 +260,18 @@ pub fn split_contents(chapters: &mut Vec<Chapter>) {
         rest = chapters[0].blocks.split_off(from);
         chapters[0].title = TITLE_PAGES.into();
     }
+    // (the footnotes of a page that goes to the rest go with it: a preface's
+    // notes stood at the end of the title pages, and led back to nothing there)
+    let mut notes = Vec::new();
+    if let Some(first) = rest.iter().map(|b| b.page).min() {
+        let all = std::mem::take(&mut chapters[0].notes);
+        let (after, before): (Vec<_>, Vec<_>) = all.into_iter().partition(|n| n.page.is_some_and(|p| p >= first));
+        chapters[0].notes = before;
+        notes = after;
+    }
     chapters.insert(ci + 1, Chapter { title, heading: framed, blocks, ..Default::default() });
     if !rest.is_empty() {
-        chapters.insert(ci + 2, Chapter { title: MORE_FRONT_MATTER.into(), blocks: rest, ..Default::default() });
+        chapters.insert(ci + 2, Chapter { title: MORE_FRONT_MATTER.into(), blocks: rest, notes, ..Default::default() });
     }
 }
 

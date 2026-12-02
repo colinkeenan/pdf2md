@@ -1333,6 +1333,28 @@ fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
             vec![arrow, rest]
         })
         .collect();
+    // "¨ˆ": a piece of two accents, both over one letter (the dots over a
+    // hatted n). Each is a piece of its own over the whole of it, the last
+    // one first: that is the one next to the letter, the first goes
+    // around the two.
+    spans = spans
+        .into_iter()
+        .flat_map(|s| {
+            let chars: Vec<char> = s.text.trim().chars().collect();
+            if s.atom.is_some() || chars.len() != 2 || chars[0] == chars[1] || !chars.iter().all(|c| accent(&c.to_string()).is_some_and(|a| !matches!(a, "vec" | "not"))) {
+                return vec![s];
+            }
+            chars
+                .iter()
+                .rev()
+                .map(|c| {
+                    let mut one = s.clone();
+                    one.text = c.to_string();
+                    one
+                })
+                .collect()
+        })
+        .collect();
     // "(˜": an accent at the end of a longer span gets a span of its own
     spans = spans
         .into_iter()
