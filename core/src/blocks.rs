@@ -1778,6 +1778,23 @@ fn find_tables(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<(usize, usize, Vec<
         }
         cols
     };
+    // Columns set to the right or centred do not begin at one place in
+    // every row; the white between them runs through all the rows. Where
+    // each column begins: where what the rows have written, taken
+    // together, begins again after a gap of a type size or more.
+    let rivers = |run: &[Line]| -> Vec<f32> {
+        let mut written: Vec<(f32, f32)> = run.iter().flat_map(|l| l.spans.iter().filter(|s| !s.text.trim().is_empty()).map(|s| (s.left, s.right()))).collect();
+        written.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut cols: Vec<f32> = Vec::new();
+        let mut reach = f32::MIN;
+        for (left, right) in written {
+            if left - reach >= st.body {
+                cols.push(left);
+            }
+            reach = reach.max(right);
+        }
+        cols
+    };
     let words_in_last = |l: &Line, cols: &[f32]| {
         let last = *cols.last().unwrap();
         l.spans.iter().any(|s| {
@@ -1811,6 +1828,21 @@ fn find_tables(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<(usize, usize, Vec<
         if j - i >= 3 && !notes && !counted {
             let cols = columns(&lines[i..j]);
             let rows = j - i;
+            // Rows that stand right under the line that names them a table
+            // ("Table 3.1 Key events …"), in three columns or more by the
+            // white that runs through them: a table, though its first
+            // column be wide ("Electron–positron annihilation") and its
+            // other columns set to the right.
+            let named = i > 0 && {
+                let above = crate::layout::plain_text(&lines[i - 1]);
+                above.trim_start().starts_with("Table ") && crate::links::starts_like_caption(&above) && lines[i].top - lines[i - 1].top <= 3.0 * st.spacing
+            };
+            let through = if named { rivers(&lines[i..j]) } else { Vec::new() };
+            if through.len() >= 3 && through.len() <= 8 {
+                out.push((i, j, through));
+                i = j;
+                continue;
+            }
             // Prose runs to the right margin; a table's rows mostly stop short.
             let short = lines[i..j].iter().filter(|l| l.right < st.right - 3.0 * st.body).count();
             // The first column holds short items ("A*", "1.", "Ry").
