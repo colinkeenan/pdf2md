@@ -483,11 +483,79 @@ fn print_of(kind: char, parts: &[&str]) -> String {
 }
 
 fn note_print(n: &Note) -> String {
-    print_of('n', &[&n.text])
+    print_of('n', &[&link_free(&n.text)])
 }
 
 fn fix_print(f: &Fix) -> String {
-    print_of('f', &[&f.paragraph, &f.span])
+    print_of('f', &[&f.paragraph, &link_free(&f.span)])
+}
+
+/// A note's or a fix's text with each link into the book reduced to the
+/// id it leads to. The same link is written in more than one way — to
+/// "#eq-1.5" within its chapter's file or with the file's name before it,
+/// and in book.md always without ("#03-waves--eq-1.5" where two chapters
+/// use the id; a chapter's file as a whole is "#03-waves" there) — and a
+/// note is the same note in each of them: by this text it is told whether
+/// two are one, and its print is made of it.
+fn link_free(text: &str) -> String {
+    if !text.contains("](") && !text.contains("href=\"") {
+        return text.to_string();
+    }
+    crate::emit::retarget(text, |t| {
+        let (file, id) = t.split_once('#').map_or((t, None), |(f, g)| (f, Some(g)));
+        if file.is_empty() {
+            return id.and_then(|id| id.split_once("--")).map(|(_, id)| format!("#{id}"));
+        }
+        let name = file.strip_suffix(".md").filter(|n| !n.contains(['/', ':']))?;
+        Some(format!("#{}", id.unwrap_or(name)))
+    })
+}
+
+fn same_text(a: &str, b: &str) -> bool {
+    a == b || link_free(a) == link_free(b)
+}
+
+/// What was read from book.md, with its links as they are in the
+/// chapters' files (see [`crate::emit::Joined`], which this undoes): a
+/// link to another chapter names that chapter's file, so a note or a fix
+/// made in book.md has links that work in its chapter's file too. `text`:
+/// book.md, `starts`: where its chapters begin.
+fn out_of_book(data: &mut UserData, text: &str, starts: &[(usize, String)]) {
+    let chapter = |pos: usize| starts.iter().rposition(|(i, _)| *i <= pos);
+    // (the chapters an id is in: one that the reader's notes use, "mine-3",
+    // may be in several)
+    let mut ids: std::collections::HashMap<&str, Vec<usize>> = std::collections::HashMap::new();
+    for (a, b) in crate::emit::scan(text, "id=\"", '"') {
+        if let Some(c) = chapter(a) {
+            ids.entry(&text[a..b]).or_default().push(c);
+        }
+    }
+    let file = |name: &str| starts.iter().position(|(_, s)| s == name);
+    let target = |own: usize, t: &str| {
+        let x = t.strip_prefix('#')?;
+        if file(x).is_some() {
+            return Some(format!("{x}.md"));
+        }
+        let (c, id) = match x.split_once("--").and_then(|(s, id)| Some((file(s)?, id))) {
+            Some(named) => named,
+            None => {
+                let c = ids.get(x)?;
+                (if c.contains(&own) { own } else { c[0] }, x)
+            }
+        };
+        Some(if c == own { format!("#{id}") } else { format!("{}.md#{id}", starts[c].1) })
+    };
+    for n in data.notes.iter_mut() {
+        if let Some(own) = n.slug.as_deref().and_then(file) {
+            n.text = crate::emit::retarget(&n.text, |t| target(own, t));
+        }
+    }
+    for f in data.fixes.iter_mut() {
+        if let Some(own) = f.slug.as_deref().and_then(file) {
+            f.was = crate::emit::retarget(&f.was, |t| target(own, t));
+            f.span = crate::emit::retarget(&f.span, |t| target(own, t));
+        }
+    }
 }
 
 fn mark_print(m: &Mark) -> String {
@@ -523,7 +591,9 @@ fn files_data(dir: &Path) -> Vec<(String, std::path::PathBuf, UserData)> {
         let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let data = if name == "book" {
             let starts = chapter_starts(&text);
-            collect_file(&text, &|pos| starts.iter().rev().find(|(i, _)| *i <= pos).map(|(_, s)| s.clone()))
+            let mut data = collect_file(&text, &|pos| starts.iter().rev().find(|(i, _)| *i <= pos).map(|(_, s)| s.clone()));
+            out_of_book(&mut data, &text, &starts);
+            data
         } else if name == "check-equations" {
             continue;
         } else {
@@ -615,13 +685,13 @@ pub fn collect(dir: &Path) -> UserData {
             let mut taken = vec![false; chapters];
             let mut alone = Vec::new();
             for n in data.notes {
-                match (0..chapters).find(|&i| !taken[i] && all.notes[i].text == n.text && all.notes[i].after == n.after) {
+                match (0..chapters).find(|&i| !taken[i] && same_text(&all.notes[i].text, &n.text) && all.notes[i].after == n.after) {
                     Some(i) => taken[i] = true,
                     None => alone.push(n),
                 }
             }
             for n in alone {
-                match (0..chapters).find(|&i| !taken[i] && all.notes[i].text == n.text) {
+                match (0..chapters).find(|&i| !taken[i] && same_text(&all.notes[i].text, &n.text)) {
                     Some(i) => taken[i] = true,
                     // (in book.md alone: new there, or deleted in its
                     // chapter's file)
@@ -640,7 +710,7 @@ pub fn collect(dir: &Path) -> UserData {
         }
         let book = name == "book";
         for f in data.fixes {
-            if !(book && take(&mut gone, &fix_print(&f))) && !all.fixes.iter().any(|g| g.span == f.span && g.paragraph == f.paragraph) {
+            if !(book && take(&mut gone, &fix_print(&f))) && !all.fixes.iter().any(|g| same_text(&g.span, &f.span) && g.paragraph == f.paragraph) {
                 all.fixes.push(f);
             }
         }
@@ -1320,4 +1390,77 @@ mod tests {
         assert_eq!(read.eqs.iter().map(|e| e.slug.as_deref()).collect::<Vec<_>>(), [Some("02-two")]);
         assert_eq!(read.fixes.iter().map(|f| f.slug.as_deref()).collect::<Vec<_>>(), [Some("02-two")]);
     }
+    #[test]
+    fn a_notes_links_stay_in_the_book_in_book_md() {
+        // two chapters; the reader's note in the first links to an equation
+        // of its own chapter in two ways, to one of the second chapter, to
+        // that chapter and to the web, and a fix replaces a link
+        let one = "# One\n\n<a id=\"eq-1\"></a>First paragraph, see [Problem 2](02-two.md#problem-2) there.\n";
+        let two = "# Two\n\n<a id=\"problem-2\"></a>Second paragraph.\n\n<a id=\"eq-9\"></a>Third paragraph.\n";
+        let note = "> [!NOTE]\n> See [(1)](01-one.md#eq-1), [(1)](#eq-1), [(9)](02-two.md#eq-9), [Two](02-two.md) and [the web](https://example.org/a.md#b).";
+        let span = "<span class=\"fix\" data-was=\"see [Problem 2](02-two.md#problem-2)\" data-by=\"Claude\">do [Problem 2](02-two.md#problem-2)</span>";
+        let d = UserData {
+            notes: vec![Note { slug: Some("01-one".into()), after: fingerprint("First paragraph, see Problem 2 there."), anchor: None, text: note.into() }],
+            fixes: vec![Fix { slug: Some("01-one".into()), paragraph: fingerprint("First paragraph, see Problem 2 there."), was: "see [Problem 2](02-two.md#problem-2)".into(), span: span.into() }],
+            ..Default::default()
+        };
+        let write = |dir: &Path, d: &UserData| {
+            let names = ["01-one", "02-two"];
+            let bodies = [one.to_string(), two.to_string()];
+            for (name, body) in names.iter().zip(&bodies) {
+                let mut s = body.clone();
+                assert!(apply(&mut s, d, Some(name)).is_empty(), "{s}");
+                std::fs::write(dir.join(format!("{name}.md")), s).unwrap();
+            }
+            let mut book = crate::emit::join_bodies("Book", &names, &bodies, true);
+            assert!(apply(&mut book, &crate::emit::Joined::new(&names, &bodies).user(d), None).is_empty(), "{book}");
+            std::fs::write(dir.join("book.md"), &book).unwrap();
+            record_as_of(dir, -60);
+            (std::fs::read_to_string(dir.join("01-one.md")).unwrap(), book)
+        };
+        let dir = std::env::temp_dir().join(format!("pdf2md-kept-links-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (chapter, book) = write(&dir, &d);
+        // the chapter's file has them as written, book.md as links inside it
+        assert!(chapter.contains(note) && chapter.contains(span), "{chapter}");
+        assert!(book.contains("> See [(1)](#eq-1), [(1)](#eq-1), [(9)](#eq-9), [Two](#02-two) and [the web](https://example.org/a.md#b)."), "{book}");
+        assert!(book.contains("<span class=\"fix\" data-was=\"see [Problem 2](#problem-2)\" data-by=\"Claude\">do [Problem 2](#problem-2)</span> there."), "{book}");
+        assert!(!book.contains(".md#p") && !book.contains(".md#e") && !book.contains("two.md"), "{book}");
+        // read again, each is there once, as the chapter's file has it,
+        // and written again the files are the same
+        let read = collect(&dir);
+        assert_eq!((read.notes.len(), read.fixes.len()), (1, 1));
+        assert_eq!((read.notes[0].text.as_str(), read.fixes[0].span.as_str(), read.fixes[0].was.as_str()), (note, span, "see [Problem 2](02-two.md#problem-2)"));
+        assert_eq!(write(&dir, &read), (chapter.clone(), book.clone()));
+        // deleted in the chapter's file, the note is not brought back from
+        // book.md, where it reads differently
+        std::fs::write(dir.join("01-one.md"), chapter.replace(&format!("\n\n{note}"), "")).unwrap();
+        let read = collect(&dir);
+        assert_eq!((read.notes.len(), read.fixes.len()), (0, 1));
+        // and one written in book.md gets, in its chapter's file, the
+        // other chapter's file named in its link
+        write(&dir, &d);
+        let new = "> [!NOTE]\n> Mine: by [(9)](#eq-9) and [(1)](#eq-1), in [Two](#02-two).";
+        std::fs::write(dir.join("book.md"), book.replace("<a id=\"eq-1\"></a>First", &format!("{new}\n\n<a id=\"eq-1\"></a>First"))).unwrap();
+        let read = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(read.notes.len(), 2);
+        assert_eq!(read.notes[1].text, "> [!NOTE]\n> Mine: by [(9)](02-two.md#eq-9) and [(1)](#eq-1), in [Two](02-two.md).");
+    }
+
+    #[test]
+    fn an_id_of_two_chapters_is_linked_by_its_chapters_name_in_book_md() {
+        let bodies = ["# One\n\n<a id=\"p1\"></a>First.\n".to_string(), "# Two\n\n<a id=\"p1\"></a>Second.\n".to_string()];
+        let names = ["01-one", "02-two"];
+        let note = |text: &str| Note { slug: Some("02-two".into()), after: fingerprint("Second."), anchor: None, text: text.into() };
+        let d = UserData { notes: vec![note("> [!NOTE]\n> See [here](#p1) and [there](01-one.md#p1).")], ..Default::default() };
+        let mut book = crate::emit::join_bodies("", &names, &bodies, true);
+        assert!(apply(&mut book, &crate::emit::Joined::new(&names, &bodies).user(&d), None).is_empty());
+        assert!(book.contains("> See [here](#02-two--p1) and [there](#01-one--p1)."), "{book}");
+        let starts = chapter_starts(&book);
+        let mut read = collect_file(&book, &|pos| starts.iter().rev().find(|(i, _)| *i <= pos).map(|(_, s)| s.clone()));
+        out_of_book(&mut read, &book, &starts);
+        assert_eq!(read.notes.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), [d.notes[0].text.as_str()]);
+    }
+
 }

@@ -1228,7 +1228,7 @@ fn write_unpacked(root: &Path, epub: &Path, out: &Path) -> Result<Vec<PathBuf>, 
         let names: Vec<&str> = chapters.iter().map(|c| c.slug.as_str()).collect();
         let bodies: Vec<String> = chapters.iter().map(|c| c.body.clone()).collect();
         let mut all = emit::join_bodies(&emit::escape_text(&title), &names, &bodies, true);
-        let lost = crate::userdata::apply(&mut all, &user, None);
+        let lost = crate::userdata::apply(&mut all, &emit::Joined::new(&names, &bodies).user(&user), None);
         all.push_str(&emit::lost_notes(&lost));
         let p = out.join("book.md");
         let all = emit::by_line(out, "") + &all;

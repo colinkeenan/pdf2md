@@ -1224,7 +1224,7 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     // the whole course in one file, to search all of it at once
     let names: Vec<&str> = files.iter().map(|f| f.slug.as_str()).collect();
     let mut all = emit::join_bodies("", &names, &texts, true);
-    let lost = crate::userdata::apply(&mut all, &user, None);
+    let lost = crate::userdata::apply(&mut all, &emit::Joined::new(&names, &texts).user(&user), None);
     all.push_str(&emit::lost_notes(&lost));
     let p = out.join("book.md");
     // (the school, where the course's name opens with it: "MIT …")

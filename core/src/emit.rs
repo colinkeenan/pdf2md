@@ -1178,25 +1178,99 @@ pub(crate) fn by_line(dir: &Path, found: &str) -> String {
     if by.is_empty() { String::new() } else { format!("{OPEN}{by} -->\n\n") }
 }
 
+/// How the ids and the link targets of files read once the files are one
+/// text (see [`join_bodies`]): `names` (without .md) and what each holds.
+pub(crate) struct Joined<'a> {
+    names: &'a [&'a str],
+    slugs: HashMap<&'a str, usize>,
+    /// how many of the files use an id
+    seen: HashMap<String, usize>,
+}
+
+impl<'a> Joined<'a> {
+    pub(crate) fn new(names: &'a [&'a str], bodies: &[String]) -> Self {
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        for body in bodies {
+            let ids: HashSet<&str> = scan(body, "id=\"", '"').into_iter().map(|(a, b)| &body[a..b]).collect();
+            for id in ids {
+                *seen.entry(id.to_string()).or_default() += 1;
+            }
+        }
+        Joined { names, slugs: names.iter().enumerate().map(|(i, c)| (*c, i)).collect(), seen }
+    }
+
+    /// An id of file `ci`: one that more than one file uses gets its
+    /// file's name in front.
+    fn id(&self, ci: usize, id: &str) -> String {
+        if self.seen.get(id).copied().unwrap_or(0) > 1 {
+            format!("{}--{id}", self.names[ci])
+        } else {
+            id.to_string()
+        }
+    }
+
+    /// The target of a link in file `ci`: a link into one of the files is
+    /// a link inside the page. None: it leads elsewhere, and stays.
+    fn target(&self, ci: usize, t: &str) -> Option<String> {
+        if let Some(id) = t.strip_prefix('#') {
+            return Some(format!("#{}", self.id(ci, id)));
+        }
+        let (file, frag) = t.split_once('#').map_or((t, None), |(f, g)| (f, Some(g)));
+        let target = *file.strip_suffix(".md").and_then(|s| self.slugs.get(s))?;
+        Some(match frag {
+            Some(id) => format!("#{}", self.id(target, id)),
+            None => format!("#{}", self.names[target]),
+        })
+    }
+
+    /// What the reader added to the files (see [`crate::userdata`]), as it
+    /// stands in the one text: a note's or a fix's link into one of the
+    /// files is a link inside the page there, like the text's own — left as
+    /// it was written it would open the chapter's file, out of the book.
+    /// (A fix replaces text as converted, which has a link of its own
+    /// in the page's form too.)
+    pub(crate) fn user(&self, user: &crate::userdata::UserData) -> crate::userdata::UserData {
+        let mut user = user.clone();
+        let file = |slug: &Option<String>| slug.as_deref().and_then(|s| self.slugs.get(s).copied());
+        for n in user.notes.iter_mut() {
+            if let Some(ci) = file(&n.slug) {
+                n.text = retarget(&n.text, |t| self.target(ci, t));
+            }
+        }
+        for f in user.fixes.iter_mut() {
+            if let Some(ci) = file(&f.slug) {
+                f.was = retarget(&f.was, |t| self.target(ci, t));
+                f.span = retarget(&f.span, |t| self.target(ci, t));
+            }
+        }
+        user
+    }
+}
+
+/// `text` with each of its link targets (`](…)`, `href="…"`) as `new`
+/// gives it; None leaves one as it is.
+pub(crate) fn retarget(text: &str, new: impl Fn(&str) -> Option<String>) -> String {
+    let mut spots = scan(text, "href=\"", '"');
+    spots.extend(scan(text, "](", ')'));
+    spots.sort();
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for (a, b) in spots {
+        if let Some(t) = new(&text[a..b]) {
+            out.push_str(&text[last..a]);
+            out.push_str(&t);
+            last = b;
+        }
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
 /// Files as one text: `names` (without .md) and what each holds. Links
 /// between them become links inside the page, and an id that more than one
 /// of them uses gets its file's name in front. `rules`: a line between.
 pub(crate) fn join_bodies(title: &str, names: &[&str], bodies: &[String], rules: bool) -> String {
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    for body in bodies {
-        let ids: HashSet<&str> = scan(body, "id=\"", '"').into_iter().map(|(a, b)| &body[a..b]).collect();
-        for id in ids {
-            *seen.entry(id.to_string()).or_default() += 1;
-        }
-    }
-    let slugs: HashMap<&str, usize> = names.iter().enumerate().map(|(i, c)| (*c, i)).collect();
-    let rename = |ci: usize, id: &str| {
-        if seen.get(id).copied().unwrap_or(0) > 1 {
-            format!("{}--{id}", names[ci])
-        } else {
-            id.to_string()
-        }
-    };
+    let joined = Joined::new(names, bodies);
     // the book's title on top (a viewer names its tab after it)
     let mut out = if title.is_empty() { String::new() } else { format!("# {title}\n\n") };
     for (ci, body) in bodies.iter().enumerate() {
@@ -1214,16 +1288,10 @@ pub(crate) fn join_bodies(title: &str, names: &[&str], bodies: &[String], rules:
         for (a, b, is_id) in spots {
             let t = &body[a..b];
             let new = if is_id {
-                rename(ci, t)
-            } else if let Some(id) = t.strip_prefix('#') {
-                format!("#{}", rename(ci, id))
+                joined.id(ci, t)
             } else {
-                let (file, frag) = t.split_once('#').map_or((t, None), |(f, g)| (f, Some(g)));
-                match file.strip_suffix(".md").and_then(|s| slugs.get(s)) {
-                    Some(&target) => match frag {
-                        Some(id) => format!("#{}", rename(target, id)),
-                        None => format!("#{}", names[target]),
-                    },
+                match joined.target(ci, t) {
+                    Some(new) => new,
                     None => continue,
                 }
             };
@@ -1237,7 +1305,7 @@ pub(crate) fn join_bodies(title: &str, names: &[&str], bodies: &[String], rules:
 }
 
 /// (start, end) of the text between each `open` and the next `close`.
-fn scan(s: &str, open: &str, close: char) -> Vec<(usize, usize)> {
+pub(crate) fn scan(s: &str, open: &str, close: char) -> Vec<(usize, usize)> {
     let mut v = Vec::new();
     let mut from = 0;
     while let Some(k) = s[from..].find(open) {
@@ -1934,8 +2002,10 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     if book.chapters.len() > 1 {
         let p = dir.join("book.md");
         let by = by_line(dir, &book.by);
-        let mut s = book_markdown_marked(book);
-        let lost = crate::userdata::apply(&mut s, &user, None);
+        let bodies: Vec<String> = (0..book.chapters.len()).map(|i| chapter_body_marked(book, i)).collect();
+        let slugs: Vec<&str> = book.chapters.iter().map(|c| c.slug.as_str()).collect();
+        let mut s = join_bodies(&book.title, &slugs, &bodies, true);
+        let lost = crate::userdata::apply(&mut s, &Joined::new(&slugs, &bodies).user(&user), None);
         s.push_str(&lost_notes(&lost));
         write_changed(&p, by + &bulleted(&s))?;
         out.push(p);
