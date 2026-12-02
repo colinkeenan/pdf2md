@@ -191,6 +191,7 @@ For a PDF that holds its math as text (a TeX book), the page reader's recognizer
 * **Each new book brings cases not seen before.** pdf2md has been worked through eleven books, an article and five lecture courses. The rules that tell a heading from a line of text, or a formula from prose, are tuned on those.
 * **TeX-made PDFs need known math fonts**: Computer Modern, AMS, or fonts named "Math", "Symbol" or "STIX". Other fonts must be added in the source.
 * **Pictures are images**, so the labels inside them cannot be searched. A picture made of only one or two strokes is not found.
+* **A few formulas of a scan show an error** in place of the formula: ones the recognizer could not finish (5 of Zettili's 23,197). What it writes is otherwise mended so that it can be shown, which does not make it right.
 * **Scanned books lose some footnote markers.** A footnote whose marker was not found still stands at the foot of its page and says so. In the test scan, 3 of 119 were left that way.
 * **A scanned book's table of contents** is read from poor text, so an entry can keep a misread character. Where it cannot be read at all, the contents are made of the book's own chapter and section headings instead. An index in two columns comes out poorly where the scan has no text of its own.
 * **A shaded box** of the book (an example set apart) is written as ordinary text: its bold heading opens it, nothing marks where it ends.
