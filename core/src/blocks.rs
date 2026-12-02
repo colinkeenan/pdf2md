@@ -1432,19 +1432,40 @@ fn on_panel(p: &Rule, l: &Line) -> bool {
 /// (not the ground of one, nor of the caption over it or the note under
 /// it; nor a panel right under the line that names a table, "Table 3.1
 /// Key events …"). `tables`: where the page's tables stand.
-fn text_boxes(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[Figure]) -> Vec<Rule> {
+///
+/// A box can also be marked by a bar of grey drawn down its left side,
+/// with no ground ("Application 2.1 Moving Point Charges" and what
+/// follows it, as far as the bar goes): what stands right beside the bar
+/// is the box, if a line of the text is there and no line of the page
+/// crosses the bar. Each box is given with whether it is of this kind.
+fn text_boxes(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[Figure]) -> Vec<(Rule, bool)> {
+    let sentence = |p: &Rule, l: &Line| on_panel(p, l) && l.size >= 0.85 * st.body && l.size <= 1.15 * st.body && math_info(doc, l, st).1 >= 2;
+    let barred = page.side_bars.iter().filter_map(|bar| {
+        let beside: Vec<&Line> = lines.iter().filter(|l| l.top >= bar.top - 0.5 * st.body && l.top < bar.bottom).collect();
+        // (the bar begins at the top of the letters of its first line, a
+        // little under the top of that line as it is measured)
+        let area = Rule { left: bar.left, right: page.width, top: bar.top - 0.5 * st.body, bottom: bar.bottom };
+        let apart = beside.iter().all(|l| l.left >= bar.right - 1.0) && beside.iter().any(|l| l.left - bar.right <= 2.0 * st.body && sentence(&area, l));
+        if std::env::var_os("PDF2MD_TABLEDEBUG").is_some() {
+            eprintln!("BAR page {} {:.0},{:.0}-{:.0},{:.0} beside {} apart {apart}", page.number, bar.left, bar.top, bar.right, bar.bottom, beside.len());
+            for l in beside.iter().filter(|l| l.left < bar.right - 1.0) {
+                eprintln!("   crosses: top {:.0} left {:.0} right {:.0} {:?}", l.top, l.left, l.right, crate::layout::plain_text(l).chars().take(40).collect::<String>());
+            }
+        }
+        apart.then_some((area, true))
+    });
     page.shades
         .iter()
         .filter(|(p, light)| {
             let by_table = tables.iter().any(|t| p.left < t.right && p.right > t.left && p.top <= t.bottom + st.body && p.bottom >= t.top - st.body);
-            let sentence = |l: &Line| on_panel(p, l) && l.size >= 0.85 * st.body && l.size <= 1.15 * st.body && math_info(doc, l, st).1 >= 2;
             let named = lines.iter().filter(|l| l.top < p.top - 3.0).max_by(|a, b| a.top.total_cmp(&b.top)).is_some_and(|above| {
                 let text = crate::layout::plain_text(above);
                 p.top - above.top <= 3.0 * st.spacing && text.trim_start().starts_with("Table ") && crate::links::starts_like_caption(&text)
             });
-            *light >= 0.7 && p.right - p.left >= 0.8 * (st.right - st.left) && !by_table && !named && lines.iter().any(sentence)
+            *light >= 0.7 && p.right - p.left >= 0.8 * (st.right - st.left) && !by_table && !named && lines.iter().any(|l| sentence(p, l))
         })
-        .map(|(p, _)| *p)
+        .map(|(p, _)| (*p, false))
+        .chain(barred)
         .collect()
 }
 
@@ -2803,15 +2824,15 @@ struct Builder<'a> {
     /// the line at hand stands in a list set with hanging indents (see
     /// `hanging_list`)
     hanging: bool,
-    /// the box of text that is open (see [`text_boxes`]): its page and
-    /// where it begins on it
-    in_box: Option<(usize, i32)>,
+    /// the box of text that is open (see [`text_boxes`]): its page,
+    /// where it begins on it, and whether a bar marks it (no ground)
+    in_box: Option<(usize, i32, bool)>,
 }
 
 impl Builder<'_> {
     /// What comes next stands in a box of text, or no longer does: the
     /// box begins or ends here, and no paragraph runs across its edge.
-    fn boxed(&mut self, inside: Option<(usize, i32)>) {
+    fn boxed(&mut self, inside: Option<(usize, i32, bool)>) {
         if self.in_box == inside {
             return;
         }
@@ -2821,9 +2842,9 @@ impl Builder<'_> {
         if self.in_box.is_some() {
             self.push(Block::PanelEnd);
         }
-        if inside.is_some() {
+        if let Some((_, _, bar)) = inside {
             self.anchor_block();
-            self.push(Block::Panel);
+            self.push(if bar { Block::BarPanel } else { Block::Panel });
         }
         self.in_box = inside;
     }
@@ -3429,7 +3450,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         // the boxes of text: what stands on one is written between the
         // marks of a box
         let boxes = text_boxes(doc, &doc.pages[page.index], &lines[..end], st, &panels.iter().map(|p| p.3).collect::<Vec<_>>());
-        let in_a_box = |f: &Figure| boxes.iter().find(|p| (f.top + f.bottom) / 2.0 >= p.top && (f.top + f.bottom) / 2.0 <= p.bottom && f.left >= p.left - 3.0 && f.right <= p.right + 3.0).map(|p| (pi, p.top as i32));
+        let in_a_box = |f: &Figure| boxes.iter().find(|(p, _)| (f.top + f.bottom) / 2.0 >= p.top && (f.top + f.bottom) / 2.0 <= p.bottom && f.left >= p.left - 3.0 && f.right <= p.right + 3.0).map(|(p, bar)| (pi, p.top as i32, *bar));
 
         let mut prev_top: Option<f32> = None;
         let mut last_heading: Option<f32> = None; // top of a heading just written
@@ -3486,7 +3507,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
                 fi += 1;
                 prev_top = None;
             }
-            b.boxed(boxes.iter().find(|p| on_panel(p, l)).map(|p| (pi, p.top as i32)));
+            b.boxed(boxes.iter().find(|(p, _)| on_panel(p, l)).map(|(p, bar)| (pi, p.top as i32, *bar)));
             if let Some((_, j, table, area, goes_on)) = panels.iter().find(|t| t.0 == i) {
                 b.flush();
                 let mut j = *j;
@@ -3953,10 +3974,22 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         }
         // A box of text that reaches the foot of the page goes on where
         // the next page begins with one; else it ends here.
-        if b.in_box.is_some() {
+        if let Some((_, _, kind)) = b.in_box {
             let goes_on = pages.get(pi + 1).filter(|_| !st.toc_pages.contains(&(pi + 1))).and_then(|next| {
-                let boxes = text_boxes(doc, &doc.pages[next.index], &next.lines, st, &[]);
-                next.lines.first().and_then(|l| boxes.iter().find(|p| on_panel(p, l)).map(|p| (pi + 1, p.top as i32)))
+                let page = &doc.pages[next.index];
+                let boxes = text_boxes(doc, page, &next.lines, st, &[]);
+                // (… with a line of one, or with a picture that stands in one)
+                let first = next.lines.first();
+                let picture = page.figures.first().filter(|f| first.is_none_or(|l| f.top < l.top));
+                // (a box of the same make. A bar that begins under the dark
+                // tab of a heading, "Application 23.1", is a new box.)
+                let tabbed = |p: &Rule| page.shades.iter().any(|(s, light)| *light < 0.7 && (s.top - (p.top + 0.5 * st.body)).abs() <= 6.0 && s.left >= p.left - 6.0 && s.left <= p.left + st.body);
+                match picture {
+                    Some(f) => boxes.iter().find(|(p, _)| (f.top + f.bottom) / 2.0 >= p.top && (f.top + f.bottom) / 2.0 <= p.bottom && f.left >= p.left - 3.0 && f.right <= p.right + 3.0),
+                    None => first.and_then(|l| boxes.iter().find(|(p, _)| on_panel(p, l))),
+                }
+                .filter(|(p, bar)| *bar == kind && !(*bar && tabbed(p)))
+                .map(|(p, bar)| (pi + 1, p.top as i32, *bar))
             });
             match goes_on {
                 // (the same box, on its next page)

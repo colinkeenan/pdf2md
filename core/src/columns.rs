@@ -255,6 +255,7 @@ pub fn unfold(doc: &mut Doc, path: &Path) -> HashMap<u32, Vec<Segment>> {
         };
         page.rules.iter_mut().for_each(rule);
         page.shades.iter_mut().for_each(|(r, _)| rule(r));
+        page.side_bars.iter_mut().for_each(rule);
         page.figures.iter_mut().for_each(figure);
         page.frames.iter_mut().for_each(figure);
         for im in page.images.iter_mut() {

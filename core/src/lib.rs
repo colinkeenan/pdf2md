@@ -210,6 +210,9 @@ pub enum Block {
     /// sets on a panel of grey across the page (an example worked out,
     /// an exercise).
     Panel,
+    /// As `Panel`, for a box the book marks with a bar of grey drawn down
+    /// its left side and no ground of grey (an application of the theory).
+    BarPanel,
     PanelEnd,
 }
 

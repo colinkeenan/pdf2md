@@ -145,6 +145,9 @@ pub struct Page {
     /// Panels of colour drawn behind text (a table's grey ground), with
     /// how light each is, 0 (black) to 1 (white).
     pub shades: Vec<(Rule, f32)>,
+    /// Bars of grey drawn down the page beside the text (the mark of a
+    /// passage set apart: the bar runs down its left side).
+    pub side_bars: Vec<Rule>,
     /// Pictures (drawings, images) with their labels, top to bottom.
     pub figures: Vec<Figure>,
     /// Frames and ruled grids with text in them: tables, not drawings.
@@ -604,6 +607,9 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         for (page, s) in doc.pages.iter_mut().zip(all(&parts, parse_svg_shades)) {
             page.shades = s;
         }
+        for (page, b) in doc.pages.iter_mut().zip(all(&parts, parse_svg_side_bars)) {
+            page.side_bars = b;
+        }
         roots_to_radicands(doc);
         mark_overlines(doc);
         if tex_math {
@@ -616,14 +622,19 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         let body = doc.body_size;
         for ((page, f), pieces) in doc.pages.iter_mut().zip(figures).zip(&pieces) {
             page.figures = f;
-            boxes_of_text(page, pieces, body);
+            let drawings = boxes_of_text(page, pieces, body);
             // (a grid is a table: no picture with the text as its labels)
             let grids = page.grids.clone();
             page.figures.retain(|f| !grids.iter().any(|g| f.left >= g.xs[0] - 4.0 && f.right <= g.xs[g.xs.len() - 1] + 4.0 && f.top >= g.ys[0] - 4.0 && f.bottom <= g.ys[g.ys.len() - 1] + 4.0));
             // The light panel a table (or the note under it) stands on is
             // no picture: its text is text, not the labels of a drawing.
             let panels: Vec<Rule> = page.shades.iter().filter(|(_, light)| *light >= 0.7).map(|(p, _)| *p).collect();
+            // (a drawing that stands in a box of text, on the box's ground,
+            // is a picture: see `boxes_of_text`)
             page.figures.retain(|f| {
+                if drawings.contains(f) {
+                    return true;
+                }
                 let area = (f.right - f.left) * (f.bottom - f.top);
                 let covered: f32 = panels
                     .iter()
@@ -719,7 +730,7 @@ fn even_margins(doc: &mut Doc) {
                 r.right -= by;
             }
         }
-        for r in page.rules.iter_mut().chain(page.shades.iter_mut().map(|(r, _)| r)) {
+        for r in page.rules.iter_mut().chain(page.shades.iter_mut().map(|(r, _)| r)).chain(page.side_bars.iter_mut()) {
             r.left -= by;
             r.right -= by;
         }
@@ -2361,16 +2372,22 @@ fn take_figure_labels(doc: &mut Doc) {
 /// drawn pieces inside the box that are not as wide or as tall as the
 /// box (its ground, its frame, the bar down its side), those that lie
 /// close together and make something of a picture's size with no
-/// sentence across it.
-fn boxes_of_text(page: &mut Page, pieces: &[Figure], body: f32) {
+/// sentence across it. (A "picture" that is a panel of light grey, edge
+/// to edge, is such a box with one line of a sentence on it: the last
+/// lines of an example at the head of a page, with its drawing.)
+/// The answer: the drawings found in the boxes.
+fn boxes_of_text(page: &mut Page, pieces: &[Figure], body: f32) -> Vec<Figure> {
     let sentence = |l: &Line| (l.size - body).abs() <= 2.0 && l.spans.iter().map(|s| s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count()).sum::<usize>() >= 4;
     // (… or running across its edge: the box is narrower than the text
     // where its "picture" is a bar down its side with the heading's bar
     // and a drawing)
     let within = |l: &Line, f: &Figure| l.top >= f.top - 2.0 && l.top + l.size <= f.bottom + 2.0 && l.left >= f.left - 2.0 && (l.right <= f.right + 2.0 || (l.left < f.right - 2.0 * body && l.right > f.right + 2.0 * body));
     let mut out: Vec<Figure> = Vec::new();
+    let mut drawings: Vec<Figure> = Vec::new();
     for f in std::mem::take(&mut page.figures) {
-        if page.lines.iter().filter(|l| within(l, &f) && sentence(l)).count() < 3 {
+        let ground = page.shades.iter().any(|(p, light)| *light >= 0.7 && (p.left - f.left).abs() <= 8.0 && (p.right - f.right).abs() <= 8.0 && (p.top - f.top).abs() <= 8.0 && (p.bottom - f.bottom).abs() <= 8.0);
+        let sentences = page.lines.iter().filter(|l| within(l, &f) && sentence(l)).count();
+        if sentences < 3 && !(ground && sentences >= 1) {
             out.push(f);
             continue;
         }
@@ -2398,10 +2415,12 @@ fn boxes_of_text(page: &mut Page, pieces: &[Figure], body: f32) {
                 break;
             }
         }
-        out.extend(groups.into_iter().filter(|(g, n)| *n >= 3 && g.right - g.left >= 60.0 && g.bottom - g.top >= 60.0 && !page.lines.iter().any(|l| sentence(l) && l.top >= g.top && l.top + l.size <= g.bottom && l.left < g.right && l.right > g.left)).map(|(g, _)| g));
+        drawings.extend(groups.into_iter().filter(|(g, n)| *n >= 3 && g.right - g.left >= 60.0 && g.bottom - g.top >= 60.0 && !page.lines.iter().any(|l| sentence(l) && l.top >= g.top && l.top + l.size <= g.bottom && l.left < g.right && l.right > g.left)).map(|(g, _)| g));
     }
+    out.extend(drawings.iter().copied());
     out.sort_by(|a, b| a.top.total_cmp(&b.top));
     page.figures = out;
+    drawings
 }
 
 /// A letter or a word or two set as text on top of an embedded picture
@@ -3578,6 +3597,60 @@ fn stroked_rule(tag: &str) -> Option<(Rule, [u8; 3])> {
     ((y1 - y0).abs() < 0.05 && width <= 1.5 && x1 - x0 >= 2.0).then(|| (Rule { left: x0 * 1.5, right: x1 * 1.5, top: (y0 - width / 2.0) * 1.5, bottom: (y0 + width / 2.0) * 1.5 }, ink))
 }
 
+/// A straight stroke that runs across or down the page, of whatever
+/// thickness, as the rectangle of ink it lays (pdftohtml's pixels), and
+/// how light that ink is, 0 (black) to 1 (white).
+fn stroked_band(tag: &str) -> Option<(Rule, f32)> {
+    let attr = |name: &str| tag.split(&format!("{name}=\"")).nth(1)?.split('"').next();
+    if attr("fill") != Some("none") || tag.contains("stroke-dasharray") || attr("stroke-linecap").is_some_and(|c| c != "butt") {
+        return None;
+    }
+    let ink = svg_color(attr("stroke")?)?;
+    let width: f32 = attr("stroke-width")?.parse().ok()?;
+    let d = attr(" d")?;
+    let mut words = d.split_whitespace();
+    let (Some("M"), Some(x0), Some(y0), Some("L"), Some(x1), Some(y1), None) = (words.next(), words.next(), words.next(), words.next(), words.next(), words.next(), words.next()) else { return None };
+    let (x0, y0, x1, y1): (f32, f32, f32, f32) = (x0.parse().ok()?, y0.parse().ok()?, x1.parse().ok()?, y1.parse().ok()?);
+    let m: Vec<f32> = match attr("transform") {
+        Some(t) => t.strip_prefix("matrix(")?.trim_end_matches(')').split(',').filter_map(|v| v.trim().parse().ok()).collect(),
+        None => vec![1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+    };
+    if m.len() != 6 || m[1].abs() > 1e-3 || m[2].abs() > 1e-3 {
+        return None;
+    }
+    let (ax, bx) = (m[0] * x0 + m[4], m[0] * x1 + m[4]);
+    let (ay, by) = (m[3] * y0 + m[5], m[3] * y1 + m[5]);
+    let (half_x, half_y) = if (ay - by).abs() < 0.05 {
+        (0.0, width * m[3].abs() / 2.0)
+    } else if (ax - bx).abs() < 0.05 {
+        (width * m[0].abs() / 2.0, 0.0)
+    } else {
+        return None;
+    };
+    let light = ink.iter().map(|&c| f32::from(c)).sum::<f32>() / 765.0;
+    Some((Rule { left: (ax.min(bx) - half_x) * 1.5, right: (ax.max(bx) + half_x) * 1.5, top: (ay.min(by) - half_y) * 1.5, bottom: (ay.max(by) + half_y) * 1.5 }, light))
+}
+
+/// The bars of grey drawn down each page of `pdftocairo -svg` output, in
+/// pdftohtml's pixels: a straight stroke from top to bottom, 1.5 to 6 pt
+/// thick and two lines of text long at least, of grey ink (a black line
+/// is of a drawing or a table). Such a bar beside the text marks what
+/// stands next to it as a passage set apart.
+pub fn parse_svg_side_bars(svg: &str) -> Vec<Vec<Rule>> {
+    svg_pages(svg)
+        .into_iter()
+        .map(|chunk| {
+            chunk
+                .split("<path ")
+                .skip(1)
+                .filter_map(|tag| stroked_band(tag.split("/>").next().unwrap_or("")))
+                .filter(|(b, light)| (0.2..0.9).contains(light) && (2.25..=9.0).contains(&(b.right - b.left)) && b.bottom - b.top >= 30.0)
+                .map(|(b, _)| b)
+                .collect()
+        })
+        .collect()
+}
+
 /// A colour as the SVG writes it, "rgb(0%, 0%, 100%)": red, green, blue.
 fn svg_color(c: &str) -> Option<[u8; 3]> {
     let parts: Vec<f32> = c.strip_prefix("rgb(")?.trim_end_matches(')').split(',').filter_map(|v| v.trim().trim_end_matches('%').parse().ok()).collect();
@@ -3649,6 +3722,13 @@ pub fn parse_svg_shades(svg: &str) -> Vec<Vec<(Rule, f32)>> {
         let mut shades = Vec::new();
         for tag in chunk.split("<path ").skip(1) {
             let tag = tag.split("/>").next().unwrap_or("");
+            // (a panel laid as one stroke of a very thick pen, as wide as
+            // the panel or as tall: a line of grey 381 pt thick drawn down
+            // the middle of the text is the ground of an example)
+            if let Some((band, light)) = stroked_band(tag).filter(|(b, light)| (0.3..0.98).contains(light) && b.right - b.left >= 30.0 && b.bottom - b.top >= 15.0) {
+                shades.push((band, light));
+                continue;
+            }
             if tag.contains("id=\"") || tag.contains("transform=") {
                 continue;
             }
@@ -4180,6 +4260,7 @@ pub fn parse_xml_with(xml: &str, lost: &HashMap<String, bool>) -> Result<Doc, St
             },
             rules: Vec::new(),
             shades: Vec::new(),
+            side_bars: Vec::new(),
             figures: Vec::new(),
             grids: Vec::new(),
             frames: Vec::new(),

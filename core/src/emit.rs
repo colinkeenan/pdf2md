@@ -1272,6 +1272,7 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
         Block::Quote => out.push(QUOTE_OPEN),
         Block::QuoteEnd => out.push(QUOTE_CLOSE),
         Block::Panel => out.push(PANEL_OPEN),
+        Block::BarPanel => out.push(BAR_OPEN),
         Block::PanelEnd => out.push(PANEL_CLOSE),
         Block::PageNote { label, text } => {
             out.push_str(&format!("{label}. {}\n\n", render_inlines(text)));
@@ -1538,16 +1539,20 @@ const QUOTE_OPEN: char = '\u{3}';
 const QUOTE_CLOSE: char = '\u{4}';
 const PANEL_OPEN: char = '\u{5}';
 const PANEL_CLOSE: char = '\u{6}';
+const BAR_OPEN: char = '\u{7}';
 /// A box of text: the book's panel of grey, drawn by any reader that
 /// shows HTML (the look is written here, so that it needs no style sheet).
 pub const PANEL: &str = "<div class=\"panel\" style=\"background:#8882;padding:0.1em 0.7em;margin:1em 0;border-radius:4px\">\n\n";
+/// A box of text the book marks with a bar of grey down its left side:
+/// that bar, and no ground.
+pub const BAR_PANEL: &str = "<div class=\"panel\" style=\"border-left:3px solid #8889;padding:0.1em 0 0.1em 0.7em;margin:1em 0\">\n\n";
 const PANEL_END: &str = "</div>\n\n";
 
 /// The boxes of a text, marked where they begin and end, as containers
 /// around ordinary Markdown. Each that is opened is closed: at its end,
 /// before the title of a file ("# "), or where the text ends.
 fn panelled(text: &str) -> String {
-    if !text.contains([PANEL_OPEN, PANEL_CLOSE]) {
+    if !text.contains([PANEL_OPEN, BAR_OPEN, PANEL_CLOSE]) {
         return text.to_string();
     }
     let mut out = String::with_capacity(text.len() + 256);
@@ -1558,9 +1563,9 @@ fn panelled(text: &str) -> String {
         out.push_str("\n\n");
         out.push_str(PANEL_END);
     };
-    for (n, part) in text.split_inclusive([PANEL_OPEN, PANEL_CLOSE]).enumerate() {
+    for (n, part) in text.split_inclusive([PANEL_OPEN, BAR_OPEN, PANEL_CLOSE]).enumerate() {
         let (body, mark) = match part.chars().last() {
-            Some(m @ (PANEL_OPEN | PANEL_CLOSE)) => (&part[..part.len() - m.len_utf8()], Some(m)),
+            Some(m @ (PANEL_OPEN | BAR_OPEN | PANEL_CLOSE)) => (&part[..part.len() - m.len_utf8()], Some(m)),
             _ => (part, None),
         };
         let body = if n > 0 { body.trim_start_matches('\n') } else { body };
@@ -1575,11 +1580,11 @@ fn panelled(text: &str) -> String {
             None => out.push_str(body),
         }
         match mark {
-            Some(PANEL_OPEN) if !open => {
+            Some(m @ (PANEL_OPEN | BAR_OPEN)) if !open => {
                 if !out.is_empty() && !out.ends_with("\n\n") {
                     out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
                 }
-                out.push_str(PANEL);
+                out.push_str(if m == BAR_OPEN { BAR_PANEL } else { PANEL });
                 open = true;
             }
             Some(PANEL_CLOSE) if open => {
@@ -2315,6 +2320,8 @@ mod tests {
         // one left open is closed at the end of the text, or before a file's title
         assert_eq!(panelled(&format!("a\n\n{PANEL_OPEN}b\n")), format!("a\n\n{PANEL}b\n\n</div>\n\n"));
         assert_eq!(panelled(&format!("{PANEL_OPEN}b\n\n# Next\n\nc\n")), format!("{PANEL}b\n\n</div>\n\n# Next\n\nc\n"));
+        // (a box marked by a bar down its side)
+        assert_eq!(panelled(&format!("a\n\n{BAR_OPEN}#### Application 2.1\n\nb\n\n{PANEL_CLOSE}c\n")), format!("a\n\n{BAR_PANEL}#### Application 2.1\n\nb\n\n</div>\n\nc\n"));
         // an end without a beginning is nothing
         assert_eq!(panelled(&format!("a\n\n{PANEL_CLOSE}b\n")), "a\n\nb\n");
     }
