@@ -825,6 +825,18 @@ fn emit_line(doc: &Doc, l: &Line, st: &Stats, spans: &[crate::layout::Span], kin
                 // (told by its stacked fraction, or a prime alone: other
                 // raised runs are mostly limits that lost their line)
                 let t = if raised && (t.starts_with("\\tfrac") || t == "\\prime") { format!("{{}}^{{{t}}}") } else { t };
+                // (… and a minus sign with its figures raised behind the
+                // name of a unit: "kg" and a raised −1, "cm" and −3. The
+                // unit's power, written as the raised 3 of m³ is, not a
+                // formula "− 1" standing by itself.)
+                let power: String = t.chars().filter(|c| !c.is_whitespace()).collect();
+                let unit = i > 0 && spans[i - 1].text.trim_end().chars().rev().take_while(|c| c.is_alphabetic()).count() >= 1 && spans[i - 1].text.split_whitespace().last().is_some_and(|w| w.chars().count() <= 4 && w.chars().all(char::is_alphabetic));
+                if raised && unit && spans[i..j].iter().all(|s| s.script == Script::Super) && power.len() >= 2 && power.len() <= 4 && power.starts_with('-') && power[1..].chars().all(|c| c.is_ascii_digit()) {
+                    out.push(Inline::Sup(format!("−{}", &power[1..])));
+                    prev_right = Some(spans[j - 1].right());
+                    i = j;
+                    continue;
+                }
                 if space {
                     push_text(&mut out, " ");
                 }
