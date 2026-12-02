@@ -17,7 +17,7 @@ The books are best read with [mdBun](https://github.com/colinkeenan/mdBun), a sm
 * **Pictures** cut from the PDF into `images/`, with captions numbered through the book. A long caption of the book's own is set single-spaced.
 * **Tables** as tables, each with a picture of the printed table under it to check against. Text set in a drawn frame is a one-cell table. Where the book sets a table's title or its note as part of the table, they are cells across the top and the foot of it. A table that runs over a page turn is one table.
 * **Bulleted lists** as lists: each item with the equations and the paragraphs the book sets in under its bullet.
-* **Footnotes** at the foot of their page, end notes at the end of the chapter that cites them.
+* **Footnotes** at the foot of their page, end notes at the end of the chapter that cites them. Numbered references ("[12]", "[6, 7]", "[11–14]") link to their works, listed at the end of each chapter that cites them; a list the book divides by chapter gives each chapter its own.
 
 An **article** is recognised by itself: it has no chapters, and its sections carry numbers ("IV. The Method"). Two columns are written as one; each numbered section is a file named by its number (`04-the-method.md`), with the title, authors and abstract in `00-front-matter.md` and the list of references in a file of its own at the end. Citations like [9] link to their entry in that list, and "Section IV" to that section. Quotations set apart are block quotations.
 
@@ -188,11 +188,12 @@ For a PDF that holds its math as text (a TeX book), the page reader's recognizer
 * **Recognized math is good, not perfect.** A misread formula does not always look broken. Check equations you rely on against the book; the page markers make that one click.
 * **Bold letters in recognized math are unsure.** The recognizer mixes up bold and ordinary letters, which matters where a bold letter is a vector. pdf2md takes the bold away where the equation's picture has no bold letter at all, and marks doubtful equations in `check-equations.md`, but it cannot tell which letters of an equation are the bold ones.
 * **Articles have been tried on one paper** (two columns, made with TeX). Another journal's layout may need rules of its own.
-* **Each new book brings cases not seen before.** pdf2md has been worked through three books. The rules that tell a heading from a line of text, or a formula from prose, are tuned on those.
+* **Each new book brings cases not seen before.** pdf2md has been worked through eleven books, an article and five lecture courses. The rules that tell a heading from a line of text, or a formula from prose, are tuned on those.
 * **TeX-made PDFs need known math fonts**: Computer Modern, AMS, or fonts named "Math", "Symbol" or "STIX". Other fonts must be added in the source.
 * **Pictures are images**, so the labels inside them cannot be searched. A picture made of only one or two strokes is not found.
 * **Scanned books lose some footnote markers.** A footnote whose marker was not found still stands at the foot of its page and says so. In the test scan, 3 of 119 were left that way.
-* **A scanned book's table of contents** is read from poor text, so an entry can keep a misread character.
+* **A scanned book's table of contents** is read from poor text, so an entry can keep a misread character. Where it cannot be read at all, the contents are made of the book's own chapter and section headings instead. An index in two columns comes out poorly where the scan has no text of its own.
+* **A shaded box** of the book (an example set apart) is written as ordinary text: its bold heading opens it, nothing marks where it ends.
 
 ## How it works
 

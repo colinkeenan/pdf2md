@@ -611,8 +611,10 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
             .into_iter()
             .map(|mut of_page| of_page.pop().unwrap_or_default())
             .unzip();
-        for (page, f) in doc.pages.iter_mut().zip(figures) {
+        let body = doc.body_size;
+        for ((page, f), pieces) in doc.pages.iter_mut().zip(figures).zip(&pieces) {
             page.figures = f;
+            boxes_of_text(page, pieces, body);
             // (a grid is a table: no picture with the text as its labels)
             let grids = page.grids.clone();
             page.figures.retain(|f| !grids.iter().any(|g| f.left >= g.xs[0] - 4.0 && f.right <= g.xs[g.xs.len() - 1] + 4.0 && f.top >= g.ys[0] - 4.0 && f.bottom <= g.ys[g.ys.len() - 1] + 4.0));
@@ -663,6 +665,7 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         // labels of drawn pictures (text pieces); an embedded image has
         // its labels in its pixels, so text around it is never one
         take_figure_labels(doc);
+        letters_on_images(doc);
         place_images(doc);
         join_split_equations(doc);
         title_words(doc);
@@ -2169,6 +2172,27 @@ fn take_figure_labels(doc: &mut Doc) {
                 .filter(|line| line.top < b && line.top + line.size > t && line.left >= l && line.right <= r)
                 .filter(|line| line.spans.iter().map(|s| s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count()).sum::<usize>() >= 6)
                 .count();
+            // A panel of light grey with a few lines of an example on it,
+            // between its formulas, is a shaded box of text and no picture
+            // (the end of an example at the top of a page: three lines of
+            // words, the rest formulas, and all of it went into a "picture").
+            // The "picture" is the panel itself, and two lines on it or
+            // more are sentences' lines, of four words at least.
+            let panel = page.shades.iter().any(|(p, light)| *light >= 0.7 && (p.left - f.left).abs() <= 8.0 && (p.right - f.right).abs() <= 8.0 && (p.top - f.top).abs() <= 8.0 && (p.bottom - f.bottom).abs() <= 8.0);
+            let sentences = page
+                .lines
+                .iter()
+                .filter(|line| line.top >= f.top - 2.0 && line.top + line.size <= f.bottom + 2.0 && line.left >= f.left - 2.0 && line.right <= f.right + 2.0 && (line.size - m).abs() <= 2.0)
+                .filter(|line| line.spans.iter().map(|s| s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count()).sum::<usize>() >= 4)
+                .count();
+            if std::env::var("PDF2MD_IMGDEBUG").is_ok() {
+                eprintln!("FIGURE page {} {:.0}..{:.0} x {:.0}..{:.0} panel {panel} sentences {sentences} prose {prose}", page.number, f.left, f.right, f.top, f.bottom);
+            }
+            // (… or three such lines, where the panel is drawn in a way that
+            // is not known for one)
+            if (panel && sentences >= 2) || sentences >= 3 {
+                return false;
+            }
             // Nor is a frame or rule drawn around a title (the boxed number
             // and the line under a chapter's title): the labels of a drawing
             // are never words set clearly larger than the book's text.
@@ -2296,6 +2320,83 @@ fn take_figure_labels(doc: &mut Doc) {
             }
             page.lines.retain(|l| !l.spans.is_empty());
         }
+    }
+}
+
+/// A "picture" with three lines of sentences on it (of four words at
+/// least, in the size of the book's text, wholly inside it) is a box of
+/// text: an example or an application set apart on a ground of grey, or
+/// in a frame, its formulas between its sentences. Its lines are the
+/// book's text. A drawing that stands in the box is a picture still: the
+/// drawn pieces inside the box that are not as wide as the box (its
+/// ground, its frame, the bar of its heading), those that lie close
+/// together and make something of a picture's size with no sentence
+/// across it.
+fn boxes_of_text(page: &mut Page, pieces: &[Figure], body: f32) {
+    let sentence = |l: &Line| (l.size - body).abs() <= 2.0 && l.spans.iter().map(|s| s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count()).sum::<usize>() >= 4;
+    let within = |l: &Line, f: &Figure| l.top >= f.top - 2.0 && l.top + l.size <= f.bottom + 2.0 && l.left >= f.left - 2.0 && l.right <= f.right + 2.0;
+    let mut out: Vec<Figure> = Vec::new();
+    for f in std::mem::take(&mut page.figures) {
+        if page.lines.iter().filter(|l| within(l, &f) && sentence(l)).count() < 3 {
+            out.push(f);
+            continue;
+        }
+        let wide = 0.9 * (f.right - f.left);
+        let mut groups: Vec<(Figure, usize)> = pieces
+            .iter()
+            .filter(|p| p.left >= f.left - 1.0 && p.right <= f.right + 1.0 && p.top >= f.top - 1.0 && p.bottom <= f.bottom + 1.0 && p.right - p.left < wide)
+            .map(|p| (*p, 1))
+            .collect();
+        let near = |a: &Figure, b: &Figure| a.left <= b.right + 18.0 && b.left <= a.right + 18.0 && a.top <= b.bottom + 18.0 && b.top <= a.bottom + 18.0;
+        loop {
+            let mut merged = false;
+            'outer: for i in 0..groups.len() {
+                for j in i + 1..groups.len() {
+                    if near(&groups[i].0, &groups[j].0) {
+                        let (a, b) = (groups[i], groups[j]);
+                        groups[i] = (Figure { left: a.0.left.min(b.0.left), right: a.0.right.max(b.0.right), top: a.0.top.min(b.0.top), bottom: a.0.bottom.max(b.0.bottom) }, a.1 + b.1);
+                        groups.remove(j);
+                        merged = true;
+                        break 'outer;
+                    }
+                }
+            }
+            if !merged {
+                break;
+            }
+        }
+        out.extend(groups.into_iter().filter(|(g, n)| *n >= 3 && g.right - g.left >= 60.0 && g.bottom - g.top >= 60.0 && !page.lines.iter().any(|l| sentence(l) && l.top >= g.top && l.top + l.size <= g.bottom && l.left < g.right && l.right > g.left)).map(|(g, _)| g));
+    }
+    out.sort_by(|a, b| a.top.total_cmp(&b.top));
+    page.figures = out;
+}
+
+/// A letter or a word or two set as text on top of an embedded picture
+/// (the "A" that names a curve of a plot which is itself an image) is
+/// lettering of that picture, though the picture holds the rest of its
+/// lettering in its pixels: the piece of the page cut out for the picture
+/// shows it, and it is no line of the text. Only a line in the text's
+/// size or smaller that lies wholly inside the picture, on a picture of
+/// some size that is no page's ground.
+fn letters_on_images(doc: &mut Doc) {
+    let body = doc.body_size;
+    for page in doc.pages.iter_mut() {
+        let pictures: Vec<(f32, f32, f32, f32)> = page
+            .images
+            .iter()
+            .filter(|im| im.right - im.left >= 90.0 && im.bottom - im.top >= 90.0 && (im.right - im.left < 0.7 * page.width || im.bottom - im.top < 0.7 * page.height))
+            .map(|im| (im.left, im.right, im.top, im.bottom))
+            .collect();
+        if pictures.is_empty() {
+            continue;
+        }
+        page.lines.retain(|l| {
+            let text = plain_text(l);
+            // (in type no larger than the text's: a chapter's number set in
+            // white on a black tab is the title's)
+            let short = l.size <= 1.2 * body && text.chars().count() <= 24 && text.split_whitespace().count() <= 4 && l.spans.iter().all(|s| s.tex.is_none() && s.picture.is_none());
+            !(short && pictures.iter().any(|p| l.spans.iter().all(|s| s.left >= p.0 + 1.0 && s.right() <= p.1 - 1.0 && s.top >= p.2 + 1.0 && s.bottom() <= p.3 - 1.0)))
+        });
     }
 }
 
