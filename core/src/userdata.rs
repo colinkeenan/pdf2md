@@ -804,6 +804,31 @@ pub fn apply(text: &mut String, data: &UserData, slug: Option<&str>) -> Vec<Note
 }
 
 /// (`book`: the text is book.md's, or a part of it.)
+/// Where the words a fix replaced stand in a paragraph: in its text, not
+/// within a tag (the "1964" of `<a id="ref-feynman-hibbs-1964">`, the words
+/// an earlier fix keeps in its `data-was`) or a link's address
+/// (`](15-bibliography.md#ref-zee-2010)`).
+fn find_words(block: &str, was: &str) -> Option<usize> {
+    if was.is_empty() {
+        return Some(0);
+    }
+    let mut from = 0;
+    while let Some(k) = block[from..].find(was).map(|k| from + k) {
+        let before = &block[..k];
+        let in_tag = before.rfind('<').map(|i| &before[i..]).is_some_and(|t| {
+            // (a tag with attributes, "<a id=…": not the "<" of a formula)
+            let name = t[1..].trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+            !t.contains('>') && t.contains("=\"") && name.len() < t.len() - 1 && name.starts_with(' ')
+        });
+        let in_address = before.rfind("](").map(|i| &before[i..]).is_some_and(|t| !t.contains(')') && !t.contains(char::is_whitespace));
+        if !in_tag && !in_address {
+            return Some(k);
+        }
+        from = k + was.len();
+    }
+    None
+}
+
 fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) -> Vec<Note> {
     let ours = |s: &Option<String>| slug.is_none() || s.as_deref() == slug;
     let mut lost = Vec::new();
@@ -815,7 +840,7 @@ fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) 
             // (the paragraph as converted: a fix put back before this one,
             // near the paragraph's start, changes its first words)
             if fingerprint(&undo_fixes(block)) == f.paragraph {
-                if let Some(k) = block.find(&f.was) {
+                if let Some(k) = find_words(block, &f.was) {
                     let at = pos + k;
                     text.replace_range(at..at + f.was.len(), &f.span);
                     placed = true;
@@ -1299,6 +1324,23 @@ mod tests {
         let mut new = "# Chapter\n\nThe frist word and the lsat one.\n".to_string();
         apply(&mut new, &d, Some("01-chapter"));
         assert_eq!(new, edited);
+    }
+
+    #[test]
+    fn a_fix_is_redone_in_the_text_not_in_a_tag_or_an_address() {
+        // the year of an entry whose anchor has the year too, behind a link
+        // whose address has it, and a second fix of the same words
+        let edited = "# Bibliography\n\n<a id=\"ref-feynman-hibbs-1964\"></a>Feynman and Hibbs (<span class=\"fix\" data-was=\"1964\" data-to=\"improve\">1965</span>), see [Sakurai (1964)](15-bibliography.md#ref-sakurai-1964); of <span class=\"fix\" data-was=\"1964 too\">1965 too</span>.\n";
+        let d = collect_file(edited, &|_| Some("15-bibliography".into()));
+        assert_eq!(d.fixes.len(), 2);
+        let mut new = "# Bibliography\n\n<a id=\"ref-feynman-hibbs-1964\"></a>Feynman and Hibbs (1964), see [Sakurai (1964)](15-bibliography.md#ref-sakurai-1964); of 1964 too.\n".to_string();
+        assert!(apply(&mut new, &d, Some("15-bibliography")).is_empty());
+        assert_eq!(new, edited);
+        assert_eq!(find_words("<a id=\"x-1964\"></a>[in 1964](a.md#y-1964)", "1964"), Some(23));
+        assert_eq!(find_words("if $`a<b`$ and $`c=\"1\"`$ then 1964", "1964"), Some(30));
+        assert_eq!(find_words("<a id=\"x-1964\"></a>none", "1964"), None);
+        // (words that begin with a tag are found at it)
+        assert_eq!(find_words("so <a id=\"ix-1\">Dirac</a> said", "<a id=\"ix-1\">Dirac</a>"), Some(3));
     }
 
     #[test]
