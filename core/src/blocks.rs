@@ -644,14 +644,23 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
                     return K::Marker;
                 }
             }
-            // an accent drawn over a math symbol (˜ over a) is part of it
-            let accent_over_math = matches!(t, "˜" | "ˆ" | "˙" | "¨" | "¯" | "ˇ")
-                && spans.iter().any(|o| doc.is_math(o) && o.left < s.right() && o.right() > s.left);
             // (one letter alone in a bold font is a symbol of a formula: a
-            // vector **r**, with whatever index it bears)
+            // vector **r**, with whatever index it bears; a Greek one too,
+            // and one with its accent in the same piece, a unit vector's hat)
             // (not in a line that is bold altogether, a title)
             let is_bold = |s: &crate::layout::Span| s.bold || crate::layout::is_bold_font(doc.family(s));
-            let bold_letter = is_bold(s) && t.len() == 1 && t.starts_with(|c: char| c.is_ascii_alphabetic()) && s.link.is_none() && spans.iter().any(|o| !doc.is_math(o) && !is_bold(o) && o.text.chars().filter(|c| c.is_alphabetic()).count() >= 3);
+            let accent = |c: char| ('\u{300}'..='\u{36f}').contains(&c) || "ˆ˜˙¨¯ˇ".contains(c);
+            let one_letter = |s: &crate::layout::Span| {
+                let mut letters = s.text.trim().chars().filter(|c| !accent(*c));
+                matches!((letters.next(), letters.next()), (Some(c), None) if c.is_alphabetic())
+            };
+            let prose = spans.iter().any(|o| !doc.is_math(o) && !is_bold(o) && o.text.chars().filter(|c| c.is_alphabetic()).count() >= 3);
+            let bold_symbol = |s: &crate::layout::Span| is_bold(s) && one_letter(s) && s.link.is_none() && prose;
+            let bold_letter = bold_symbol(s);
+            // an accent drawn over a math symbol (˜ over a) is part of it;
+            // so is one over such a bold letter
+            let accent_over_math = matches!(t, "˜" | "ˆ" | "˙" | "¨" | "¯" | "ˇ")
+                && spans.iter().any(|o| (doc.is_math(o) || bold_symbol(o)) && o.left < s.right() && o.right() > s.left);
             // (a sign with its number behind a blank, "= 2463", right before
             // a tall bracket: one piece of the text font between the
             // formula's letters and its bracket. Left as words, it cut the
@@ -662,7 +671,11 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
                 && t.split_whitespace().next().is_some_and(|w| w.chars().count() == 1)
                 && t.split_whitespace().nth(1).is_some_and(|w| w.chars().all(|c| c.is_ascii_digit() || c == '.') && w.starts_with(|c: char| c.is_ascii_digit()) && w.ends_with(|c: char| c.is_ascii_digit()))
                 && spans.get(i + 1).is_some_and(|nx| doc.family(nx).starts_with("CMEX") && matches!(nx.text.trim(), "(" | "[") && nx.left - s.right() < st.body);
-            if math || s.script != Script::Normal || accent_over_math || bold_letter {
+            // (in a line of type twice the text's, a title, a piece set
+            // higher or lower in the text font is words of the title:
+            // "Appendix A" over the title's name, beside its large letter)
+            let titled = l.size >= 2.0 * st.body && !math;
+            if math || (s.script != Script::Normal && !titled) || accent_over_math || (bold_letter && !titled) {
                 K::Math
             } else if !reference(i) && !t.is_empty() && (t.chars().all(|c| c.is_ascii_digit() || "=+−-–()[]/<>|,.;:·×*!′".contains(c)) || before_bracket || signed(t)) {
                 K::Op
@@ -1927,7 +1940,9 @@ fn display_flags(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<bool> {
             // (a line set in with a sum or integral sign of the large kind
             // is set apart, with the few words of a label beside it)
             let big_sign = l.spans.iter().any(|s| doc.family(s).starts_with("CMEX") && matches!(s.text.trim(), "P" | "X" | "Z" | "R" | "Q" | "Y"));
-            tag || (words <= 2 && ((indented(l) && ratio >= 0.25) || ratio >= 0.7)) || (big_sign && words <= 4 && indented(l) && ratio >= 0.25)
+            // (not a line in type twice the text's: a title, though its
+            // first piece be one letter, the "A" of an appendix)
+            l.size < 2.0 * st.body && (tag || (words <= 2 && ((indented(l) && ratio >= 0.25) || ratio >= 0.7)) || (big_sign && words <= 4 && indented(l) && ratio >= 0.25))
         })
         .collect();
     // A line that opens with a word at the margin, in the size of the

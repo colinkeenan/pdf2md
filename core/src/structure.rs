@@ -23,7 +23,11 @@ pub fn split_chapters(blks: Vec<Blk>, chapter_size: Option<f32>) -> Vec<Chapter>
     let first_numbered = blks.iter().position(|b| of_size(b) && has_number(b)).unwrap_or(0);
     let last_numbered = blks.iter().rposition(|b| of_size(b) && has_number(b)).unwrap_or(0);
     for (at, b) in blks.into_iter().enumerate() {
-        let opens_page = matches!(chapters.last().and_then(|c| c.blocks.last()), Some(Blk { block: Block::Anchor(_), .. }) | None);
+        // (the page's ornament may stand before the title, a picture: a
+        // tab in the corner with the chapter's number or letter)
+        // (… and the page's columns open before it, where the title heads
+        // a page set in two: a list of symbols, the index)
+        let opens_page = matches!(chapters.last().and_then(|c| c.blocks.iter().rev().find(|p| !((matches!(&p.block, Block::Figure { area, .. } if area.left <= 1.0 || area.top <= 1.0) || matches!(p.block, Block::Columns(_))) && p.page == b.page))), Some(Blk { block: Block::Anchor(_), .. }) | None);
         let outside = at < first_numbered || at > last_numbered;
         let is_title = of_size(&b) && (!numbered_book || has_number(&b) || (opens_page && outside));
         if !is_title {
@@ -39,6 +43,16 @@ pub fn split_chapters(blks: Vec<Blk>, chapter_size: Option<f32>) -> Vec<Chapter>
         let mut moved = Vec::new();
         // (the title is the first thing in the columns of its page: they
         // open under it)
+        // (a picture that stands on the title's page before the title and
+        // runs off the page at its edge, a black tab in the corner with
+        // the chapter's number, is the page's ornament and no picture of
+        // the book: it is dropped, and the page's anchor found behind it)
+        while let Some(Blk { block: Block::Figure { area, .. }, page, .. }) = prev.blocks.last() {
+            if *page != b.page || !(area.left <= 1.0 || area.top <= 1.0) {
+                break;
+            }
+            prev.blocks.pop();
+        }
         if matches!(prev.blocks.last(), Some(Blk { block: Block::Columns(_), .. })) {
             moved.push(prev.blocks.pop().unwrap());
         }
@@ -51,10 +65,19 @@ pub fn split_chapters(blks: Vec<Blk>, chapter_size: Option<f32>) -> Vec<Chapter>
         // (a title with a formula in it is written with the formula; its
         // name, for the links to it and for its file, is in plain letters)
         let math = text.iter().any(|i| matches!(i, crate::Inline::Math(_) | crate::Inline::Framed(_)));
+        let title = if math { plain_letters(text) } else { plain(&text.iter().map(|i| if *i == crate::Inline::Break { crate::Inline::Text(" ".into()) } else { i.clone() }).collect::<Vec<_>>()) };
+        // (an appendix's letter in large type before its title, and
+        // "Appendix A" once more at the line's end: "A List of Important
+        // Symbols Appendix A" is "Appendix A List of Important Symbols")
+        let words: Vec<&str> = title.split_whitespace().collect();
+        let title = match &words[..] {
+            [letter, name @ .., kind, again] if name.len() >= 2 && kind.eq_ignore_ascii_case("appendix") && letter == again && letter.len() == 1 => format!("{kind} {letter} {}", name.join(" ")),
+            _ => title,
+        };
         chapters.push(Chapter {
             // (the words of a title's next line are other words: "Chapter
             // 3" and, under it, the chapter's name)
-            title: if math { plain_letters(text) } else { plain(&text.iter().map(|i| if *i == crate::Inline::Break { crate::Inline::Text(" ".into()) } else { i.clone() }).collect::<Vec<_>>()) },
+            title,
             heading: if set || math { text.clone() } else { Vec::new() },
             centered: set && b.centered,
             blocks: moved,

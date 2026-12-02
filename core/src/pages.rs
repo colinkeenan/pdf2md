@@ -148,6 +148,11 @@ pub fn prepare(doc: &Doc) -> Vec<PageInfo> {
                 // (the title that opens an article, on its first page, in
                 // larger type and with no page number, is no running head)
                 let title = index == 0 && first.size > doc.body_size + 0.5 && !plain_text(first).split_whitespace().any(is_page_number);
+                // (nor is a line in type half as large again as the text's,
+                // on any page: a chapter's title set high on its page, "24
+                // Lagrangian and Hamiltonian Methods", whose number is no
+                // page number)
+                let title = title || first.size >= 1.5 * doc.body_size;
                 if (first.top < printed * 0.09 || number_alone) && gap_ok && !title {
                     let text = plain_text(first);
                     let words: Vec<&str> = text.split_whitespace().collect();

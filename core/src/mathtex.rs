@@ -57,7 +57,7 @@ impl MSpan {
             math: doc.is_math(s),
             over: s.overline,
             bold: s.bold || crate::layout::is_bold_font(doc.family(s)),
-            upright: (s.bold || crate::layout::is_bold_font(doc.family(s))) && !s.italic && !doc.is_math(s) && crate::blocks::is_text_math(doc),
+            upright: (s.bold || crate::layout::is_bold_font(doc.family(s))) && !s.italic && !crate::layout::is_italic_font(doc.family(s)) && !doc.is_math(s),
             atom: s.tex.clone(),
         }
     }

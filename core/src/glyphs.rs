@@ -330,6 +330,7 @@ fn symbol(name: &str) -> Option<(&'static str, bool)> {
         "multiply" => "×",
         "divide" => "÷",
         "asteriskmath" => "∗",
+        "star" => "⋆",
         "periodcentered" => "·",
         "openbullet" => "∘",
         "bullet" => "•",
@@ -651,7 +652,10 @@ impl Glyphs {
             return Some(shown.to_vec());
         }
         // (in TeX's math fonts the code 32 is a sign: a bracket of CMEX)
-        let space = |f: usize, code: u8| self.fonts[f].name(code) == Some("space") || (code == b' ' && self.fonts[f].name(code).is_none() && !is_math_base(&self.fonts[f].base));
+        // (of a font with two bytes to a character nothing is known: any
+        // of its glyphs may be a blank, a line of them that a PDF editor
+        // put at the foot of every page)
+        let space = |f: usize, code: u8| self.fonts[f].wide || self.fonts[f].name(code) == Some("space") || (code == b' ' && self.fonts[f].name(code).is_none() && !is_math_base(&self.fonts[f].base));
         // Which font of the PDF a font of the drawing is, is learned where
         // it first comes. At a space that is a guess (the space may not be
         // drawn, and the glyph drawn there the next letter's): where the
@@ -700,7 +704,7 @@ impl Glyphs {
             return Some(out);
         }
         // (none of the page's spaces drawn)
-        let plain: Vec<(usize, u8)> = shown.iter().copied().filter(|&(_, code)| code != b' ').collect();
+        let plain: Vec<(usize, u8)> = shown.iter().copied().filter(|&(f, code)| code != b' ' && !self.fonts[f].wide).collect();
         (plain.len() == fonts.len()).then_some(plain)
     }
 }

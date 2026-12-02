@@ -155,7 +155,7 @@ Therefore, $`L_{+}`$ raises the $`z`$ component of angular momentum by one unit 
 
 _Figure 45 (p. 204)_
 
-**Angular momentum is quantized**. Any measurement of a component of angular momentum will give some integer times $`\hbar`$. Any measurement of the total angular momentum gives the somewhat curious result $`\boldsymbol{L}`$
+**Angular momentum is quantized**. Any measurement of a component of angular momentum will give some integer times $`\hbar`$. Any measurement of the total angular momentum gives the somewhat curious result $`\mathbf{L}`$
 
 ```math
 | L | = \sqrt{\ell ( \ell + 1 )} \hbar

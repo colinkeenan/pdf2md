@@ -1435,7 +1435,9 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
             page.lines[li].spans.splice(si..=si, pieces);
         }
         // the glyphs of each piece of text, in pdftohtml's pixels
-        let mut of_span: HashMap<(usize, usize), Vec<(Placed, Glyph)>> = HashMap::new();
+        // (each with its code in the font)
+        type Shown = Vec<(Placed, Glyph, u8)>;
+        let mut of_span: HashMap<(usize, usize), Shown> = HashMap::new();
         for (&(f, code), at) in drawn.iter().zip(&placed) {
             let info = &glyphs.fonts[f];
             if debug_all {
@@ -1467,7 +1469,7 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
                 }
             }
             match best {
-                Some((span, _)) => of_span.entry(span).or_default().push((at, glyph)),
+                Some((span, _)) => of_span.entry(span).or_default().push((at, glyph, code)),
                 None if matches!(glyph, Glyph::Lost(_)) => {
                     missed += 1;
                     if debug {
@@ -1485,15 +1487,38 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
         // piece's place as pdftohtml gave it, the top of what is drawn
         let mut hung: Vec<(usize, f32, f32, f32)> = Vec::new();
         for ((li, si), mut found) in spans {
-            let lost_here = found.iter().filter(|(_, g)| matches!(g, Glyph::Lost(_))).count();
-            if lost_here == 0 {
+            if !found.iter().any(|(_, g, _)| matches!(g, Glyph::Lost(_))) {
                 continue;
             }
             found.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+            // A glyph whose character the font's table lacks may stand in
+            // the text all the same, as the character of its code where
+            // that is one of the keyboard's: the Γ of a font of math
+            // letters at the place of the quotation mark, Σ at "#". In a
+            // font of symbols such a character is that glyph: it is
+            // written right, and no longer lost.
+            if doc.fonts.get(page.lines[li].spans[si].font).is_some_and(|f| f.math) {
+                let text = &mut page.lines[li].spans[si].text;
+                for (_, g, code) in found.iter_mut() {
+                    let Glyph::Lost(t) = *g else { continue };
+                    let raw = char::from(*code);
+                    if !(raw.is_ascii_punctuation() && !"()[]{}|/+-=<>.,;:!*".contains(raw)) || OVER.contains(&t) {
+                        continue;
+                    }
+                    if let Some(at) = text.find(raw) {
+                        text.replace_range(at..at + 1, t);
+                        *g = Glyph::Known(t.to_string());
+                    }
+                }
+            }
+            let lost_here = found.iter().filter(|(_, g, _)| matches!(g, Glyph::Lost(_))).count();
+            if lost_here == 0 {
+                continue;
+            }
             // (a glyph nothing is known of is left out)
             let found: Vec<(Placed, bool, String)> = found
                 .into_iter()
-                .filter_map(|(at, g)| match g {
+                .filter_map(|(at, g, _)| match g {
                     Glyph::Known(t) => Some((at, false, clean_text(&t))),
                     Glyph::Lost(t) => Some((at, true, t.to_string())),
                     Glyph::Unknown => None,
