@@ -644,6 +644,8 @@ fn finish(blks: Vec<Blk>, labels: Vec<Option<String>>, pdf_pages: Vec<u32>, chap
     links::link_equations(&mut chapters);
     if article {
         links::link_article(&mut chapters);
+    } else {
+        links::link_bibliography(&mut chapters);
     }
     book.chapters = chapters;
     book

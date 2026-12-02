@@ -1536,6 +1536,370 @@ fn to_sections(t: &str, sections: &HashMap<String, String>, out: &mut Vec<Inline
     }
 }
 
+/// A work in a list by author and year ("Fetter, A. L., and J. D. Walecka
+/// (2003) …"): the surnames, the year, and where its entry is.
+struct Work {
+    surnames: Vec<String>,
+    year: String,
+    href: String,
+}
+
+/// A year as a list of works gives it: "2003", "1975a".
+fn is_year(t: &str) -> bool {
+    let digits = t.trim_end_matches(|c: char| c.is_ascii_lowercase());
+    digits.len() == 4 && t.len() <= 5 && digits.bytes().all(|c| c.is_ascii_digit()) && matches!(&digits[..2], "16" | "17" | "18" | "19" | "20")
+}
+
+/// The surnames and the year at the head of an entry: "Arfken, G. B., H. J.
+/// Weber, and F. E. Harris (2013)" is Arfken, Weber, Harris, 2013; "Sargent
+/// III, M., …" is Sargent, "H. Van Dam (editors)" is Van Dam.
+fn work_head(t: &str) -> Option<(Vec<String>, String)> {
+    let (at, year) = t.match_indices('(').take_while(|(i, _)| *i <= 200).find_map(|(i, _)| {
+        let inner = t[i + 1..].split_once(')')?.0;
+        is_year(inner).then_some((i, inner))
+    })?;
+    // (what else stands in brackets is no name: "(editor)")
+    let mut names = String::new();
+    let mut depth = 0;
+    for c in t[..at].chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            c if depth == 0 => names.push(c),
+            _ => {}
+        }
+    }
+    let mut surnames = Vec::new();
+    for part in names.replace(" and ", ", ").split(',') {
+        let initial = |w: &str| w.ends_with('.') && w.chars().all(|c| c.is_uppercase() || c == '.' || c == '-');
+        let words: Vec<&str> = part.split_whitespace().filter(|w| !initial(w) && !["Jr.", "Jr", "Sr.", "II", "III", "IV"].contains(w)).collect();
+        if words.is_empty() {
+            continue;
+        }
+        let name = |w: &&str| w.chars().all(|c| c.is_alphabetic() || c == '-' || c == '\'' || c == '’');
+        if !words.iter().all(name) || !words.last()?.starts_with(char::is_uppercase) || words.len() > 4 {
+            return None;
+        }
+        surnames.push(words.join(" "));
+    }
+    (!surnames.is_empty() && surnames.len() <= 8 && t.starts_with(char::is_uppercase)).then(|| (surnames, year.to_string()))
+}
+
+/// The text without the name it ends with ("van der Waerden" is the "Van
+/// der Waerden" of the list).
+fn before_name<'a>(p: &'a str, name: &str) -> Option<&'a str> {
+    let cut = p.len().checked_sub(name.len()).filter(|c| p.is_char_boundary(*c))?;
+    let (rest, tail) = p.split_at(cut);
+    let last = name.rsplit(' ').next()?;
+    (tail.eq_ignore_ascii_case(name) && tail.ends_with(last) && !rest.ends_with(|c: char| c.is_alphanumeric() || c == '-' || c == '\'' || c == '’')).then_some(rest)
+}
+
+/// Where the names of a work begin in the text that ends with them: "Fetter
+/// and Walecka", "Arfken, Weber, and Harris", "Arfken et al.", a given
+/// name before a surname that is not the first ("Fetter and John Dirk
+/// Walecka").
+fn names_start(p: &str, surnames: &[String]) -> Option<usize> {
+    let p = p.trim_end();
+    let full = || -> Option<usize> {
+        let mut rest = p;
+        for (k, s) in surnames.iter().enumerate().rev() {
+            rest = before_name(rest, s)?;
+            if k == 0 {
+                break;
+            }
+            for _ in 0..3 {
+                let t = rest.trim_end();
+                let at = t.rfind(char::is_whitespace).map_or(0, |i| i + 1);
+                let w = &t[at..];
+                if t.len() == rest.len() || !w.starts_with(char::is_uppercase) || !w.chars().all(|c| c.is_alphabetic() || c == '.' || c == '-') {
+                    break;
+                }
+                rest = &t[..at];
+            }
+            let t = rest.trim_end();
+            rest = if k + 1 == surnames.len() {
+                let t = t.strip_suffix("and").or_else(|| t.strip_suffix('&')).filter(|r| r.ends_with(char::is_whitespace) || r.ends_with(','))?;
+                t.trim_end().trim_end_matches(',')
+            } else {
+                t.strip_suffix(',')?
+            };
+        }
+        Some(rest.len())
+    };
+    let others = || -> Option<usize> {
+        let t = p.strip_suffix("et al.").or_else(|| p.strip_suffix("et al")).filter(|_| surnames.len() >= 3)?;
+        before_name(t.trim_end().trim_end_matches(',').trim_end(), &surnames[0]).map(str::len)
+    };
+    full().or_else(others)
+}
+
+/// The citations by year in a piece of text: where each begins and ends,
+/// and which work it names. "Fetter and Walecka (2003)"; within brackets
+/// also "(Gottfried, 1966)" and "(Merzbacher 1970, Problem 17-1)". The
+/// year is that of the work, and the names before it are the work's, all
+/// of them: a "Taylor (2005)" behind "French and" is another work.
+fn citations(t: &str, works: &[Work]) -> Vec<(usize, usize, usize)> {
+    let mut found: Vec<(usize, usize, usize)> = Vec::new();
+    let bytes = t.as_bytes();
+    let mut i = 0;
+    while i + 4 <= bytes.len() {
+        if !bytes[i].is_ascii_digit() || (i > 0 && bytes[i - 1].is_ascii_alphanumeric()) {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < bytes.len() && bytes[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j < bytes.len() && bytes[j].is_ascii_lowercase() && !bytes.get(j + 1).is_some_and(|c| c.is_ascii_alphanumeric()) {
+            j += 1;
+        }
+        let year = &t[i..j];
+        let (before, after) = (&t[..i], &t[j..]);
+        let next = j;
+        i = next;
+        if !is_year(year) || after.starts_with(|c: char| c.is_alphanumeric()) || !works.iter().any(|w| w.year == year) {
+            continue;
+        }
+        let (names, end) = match before.strip_suffix('(') {
+            Some(names) if after.starts_with(')') => (names, j + 1),
+            Some(_) => continue,
+            // (no brackets of its own: within those of a remark)
+            None => {
+                let open = before.matches('(').count() > before.matches(')').count();
+                let names = before.strip_suffix(' ').map(|n| n.strip_suffix(',').unwrap_or(n));
+                match names.filter(|n| open && n.ends_with(char::is_alphabetic)) {
+                    Some(names) => (names, j),
+                    None => continue,
+                }
+            }
+        };
+        let mut starts: Vec<(usize, usize)> = works.iter().enumerate().filter(|(_, w)| w.year == year).filter_map(|(k, w)| Some((names_start(names, &w.surnames)?, k))).collect();
+        starts.sort();
+        let Some(&(start, work)) = starts.first() else { continue };
+        if starts.get(1).is_some_and(|(s, _)| *s == start) || found.last().is_some_and(|(_, e, _)| *e > start) {
+            continue;
+        }
+        // more names before these: the work of other authors
+        let lead = t[..start].trim_end();
+        let joined = lead.strip_suffix("and").or_else(|| lead.strip_suffix('&')).filter(|r| r.ends_with(char::is_whitespace));
+        if let Some(r) = joined {
+            let word = r.trim_end().trim_end_matches(',').rsplit(char::is_whitespace).next().unwrap_or("");
+            if word.starts_with(char::is_uppercase) && word.chars().all(|c| c.is_alphabetic() || c == '-') {
+                continue;
+            }
+        }
+        found.push((start, end, work));
+    }
+    found
+}
+
+/// Markdown of a link's text back to the text it was.
+fn link_plain(t: &str) -> String {
+    let mut out = String::new();
+    let mut chars = t.replace("&lt;", "<").replace("&gt;", ">").chars().collect::<Vec<_>>().into_iter().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('\\', Some(n)) if "\\*_`$".contains(*n) => {}
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// A list of works by author and year that is a chapter of the book
+/// ("Bibliography", "References"): each entry gets an anchor
+/// (`ref-fetter-walecka-2003`), and each citation of it in the text
+/// ("Fetter and Walecka (2003)") is a link to it. A chapter, section or
+/// problem named with the citation ("Section 7.1 of …", "…, Chapter 7") is
+/// the cited work's: a link the PDF has there to the book's own is dropped.
+pub fn link_bibliography(chapters: &mut [Chapter]) {
+    let mut works: Vec<Work> = Vec::new();
+    let mut lists: Vec<usize> = Vec::new();
+    let mut used: HashSet<String> = HashSet::new();
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        if !matches!(key(&ch.title).as_str(), "bibliography" | "references") {
+            continue;
+        }
+        let heads: Vec<(usize, Vec<String>, String)> = ch
+            .blocks
+            .iter()
+            .enumerate()
+            .filter_map(|(bi, b)| match &b.block {
+                Block::Para(inl) => work_head(&plain(inl)).map(|(s, y)| (bi, s, y)),
+                _ => None,
+            })
+            .collect();
+        if heads.len() < 3 {
+            continue;
+        }
+        lists.push(ci);
+        for (bi, surnames, year) in heads {
+            let base = format!("ref-{}", slugify(&format!("{} {year}", surnames.join(" "))));
+            let mut id = base.clone();
+            let mut n = 2;
+            while !used.insert(id.clone()) {
+                id = format!("{base}-{n}");
+                n += 1;
+            }
+            if let Block::Para(inl) = &mut ch.blocks[bi].block {
+                let k = inl.iter().position(|x| !matches!(x, Inline::Anchor(_))).unwrap_or(inl.len());
+                inl.insert(k, Inline::Anchor(id.clone()));
+            }
+            works.push(Work { surnames, year, href: format!("{}.md#{id}", ch.slug) });
+        }
+    }
+    if works.is_empty() {
+        return;
+    }
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        if lists.contains(&ci) || key(&ch.title) == "index" {
+            continue;
+        }
+        for inl in text_runs(ch) {
+            cite_works(inl, &works);
+        }
+    }
+}
+
+/// The citations by year in a run of text, as links to their works.
+fn cite_works(inl: &mut Vec<Inline>, works: &[Work]) {
+    // the text as one piece: an indexed name ("Dirac" in "Dirac (1958)")
+    // and a page's mark do not part a citation, anything else does
+    let mut flat = String::new();
+    let mut at: Vec<(usize, usize)> = Vec::new();
+    for x in inl.iter() {
+        let a = flat.len();
+        match x {
+            Inline::Text(t) => flat.push_str(t),
+            Inline::Target { text, emph: false, .. } => flat.push_str(text),
+            Inline::Anchor(_) | Inline::PageLink(_) => {}
+            _ => flat.push('\u{fffc}'),
+        }
+        at.push((a, flat.len()));
+    }
+    let found = citations(&flat, works);
+    if found.is_empty() {
+        return;
+    }
+    let cited = |href: &str| works.iter().any(|w| w.href == href);
+    let mut out: Vec<Inline> = Vec::new();
+    // (pieces of one citation side by side are one link)
+    let link = |out: &mut Vec<Inline>, text: &str, href: &str| match out.last_mut() {
+        Some(Inline::Link { text: a, href: h }) if h == href => a.push_str(&crate::emit::escape_text(text)),
+        _ => out.push(Inline::Link { text: crate::emit::escape_text(text), href: href.to_string() }),
+    };
+    for (x, (a, b)) in std::mem::take(inl).into_iter().zip(at) {
+        match x {
+            Inline::Text(t) => {
+                let mut pos = a;
+                for &(s, e, w) in found.iter().filter(|(s, e, _)| *s < b && *e > a) {
+                    let (s, e) = (s.max(a), e.min(b));
+                    if s > pos {
+                        out.push(Inline::Text(t[pos - a..s - a].to_string()));
+                    }
+                    link(&mut out, &t[s - a..e - a], &works[w].href);
+                    pos = e;
+                }
+                if pos < b {
+                    out.push(Inline::Text(t[pos - a..].to_string()));
+                }
+            }
+            // (the index's link lands in front of the citation)
+            Inline::Target { id, text, emph: false } if a < b && found.iter().any(|(s, e, _)| *s <= a && b <= *e) => {
+                let w = found.iter().find(|(s, e, _)| *s <= a && b <= *e).map(|(_, _, w)| *w).unwrap_or(0);
+                match out.last() {
+                    Some(Inline::Link { href, .. }) if *href == works[w].href => {
+                        let last = out.pop();
+                        out.push(Inline::Anchor(id));
+                        out.extend(last);
+                    }
+                    _ => out.push(Inline::Anchor(id)),
+                }
+                link(&mut out, &text, &works[w].href);
+            }
+            // (the PDF's own link on the year, to the list's page)
+            Inline::PageLink(_) if found.iter().any(|(s, e, _)| *s < a && a <= *e) => {}
+            x => out.push(x),
+        }
+    }
+    // blanks at a link's ends stand outside it
+    for x in out {
+        match x {
+            Inline::Link { text, href } if cited(&href) && text.trim() != text => {
+                let lead = text.len() - text.trim_start().len();
+                let tail = text.trim_end().len();
+                if lead > 0 {
+                    inl.push(Inline::Text(text[..lead].to_string()));
+                }
+                inl.push(Inline::Link { text: text[lead..tail].to_string(), href });
+                if tail < text.len() {
+                    inl.push(Inline::Text(text[tail..].to_string()));
+                }
+            }
+            x => inl.push(x),
+        }
+    }
+    // "Section 7.1 of Gottfried and Yan (2003)", "Merzbacher (1998),
+    // Chapter 7 and 8": that work's, not the book's own
+    const PARTS: [&str; 13] = ["Chapter", "Chapters", "Section", "Sections", "Problem", "Problems", "Appendix", "Figure", "Figures", "Fig.", "Table", "Tables", "Example"];
+    let part = |x: &Inline| matches!(x, Inline::Link { text, href } if !cited(href) && PARTS.iter().any(|w| text.strip_prefix(w).is_some_and(|r| r.starts_with(' '))));
+    let member = |x: &Inline| matches!(x, Inline::Link { text, href } if !cited(href) && text.starts_with(|c: char| c.is_ascii_alphanumeric()) && text.chars().any(|c| c.is_ascii_digit()) && !text.contains(' '));
+    let unseen = |x: &Inline| matches!(x, Inline::Anchor(_) | Inline::PageLink(_));
+    // the link next to this place, and the text that stands between
+    let beside = |from: usize, back: bool| -> Option<(String, usize)> {
+        let mut between: Vec<&str> = Vec::new();
+        let mut j = from;
+        loop {
+            j = if back { j.checked_sub(1)? } else { j + 1 };
+            match inl.get(j)? {
+                Inline::Text(t) => between.push(t),
+                Inline::Link { .. } => break,
+                x if unseen(x) => {}
+                _ => return None,
+            }
+        }
+        if back {
+            between.reverse();
+        }
+        Some((between.concat().trim().to_string(), j))
+    };
+    let mut plain_again: Vec<usize> = Vec::new();
+    for k in 0..inl.len() {
+        if !matches!(&inl[k], Inline::Link { href, .. } if cited(href)) {
+            continue;
+        }
+        // before: the part (the last of a list of them), "of" or "in", the citation
+        if let Some((_, mut m)) = beside(k, true).filter(|(t, _)| matches!(t.as_str(), "of" | "in")) {
+            let mut run = Vec::new();
+            loop {
+                run.push(m);
+                if part(&inl[m]) {
+                    plain_again.append(&mut run);
+                    break;
+                }
+                match beside(m, true).filter(|(t, _)| member(&inl[m]) && !t.is_empty() && list_joint(t)) {
+                    Some((_, n)) => m = n,
+                    None => break,
+                }
+            }
+        }
+        // behind: the citation, a comma, the part and what is listed with it
+        if let Some((_, mut m)) = beside(k, false).filter(|(t, m)| t == "," && part(&inl[*m])) {
+            plain_again.push(m);
+            while let Some((_, n)) = beside(m, false).filter(|(t, n)| !t.is_empty() && list_joint(t) && member(&inl[*n])) {
+                plain_again.push(n);
+                m = n;
+            }
+        }
+    }
+    for k in plain_again {
+        if let Inline::Link { text, .. } = &inl[k] {
+            inl[k] = Inline::Text(link_plain(text));
+        }
+    }
+}
+
 /// Linked references to equations ("(3.422)" that is a link in the PDF)
 /// become links to the equation's anchor, in whichever chapter it is.
 pub fn link_equations(chapters: &mut [Chapter]) {
@@ -1933,6 +2297,66 @@ mod tests {
         assert_eq!(plain(inl), "As shown in [1, 2] and [3–4], see Section II; x[5] is an entry, [sic] a word.");
         let Block::Para(entry) = &chapters[2].blocks[1].block else { panic!() };
         assert_eq!(entry[0], Inline::Anchor("ref-2".into()));
+    }
+
+    #[test]
+    fn citations_by_year_link_to_the_bibliography() {
+        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false };
+        let t = |t: &str| Inline::Text(t.into());
+        let own = |text: &str| Inline::Link { text: text.into(), href: "02-b.md#s-7-1".into() };
+        let entries = [
+            "Arfken, G. B., H. J. Weber, and F. E. Harris (2013) Mathematical Methods, 7th ed.",
+            "Biedenharn, L. C., and H. Van Dam (editors) (1965) Quantum Theory.",
+            "Fetter, A. L., and J. D. Walecka (2003) Quantum Theory of Systems.",
+            "Gottfried, K. (1966) Quantum Mechanics, vol. I.",
+            "Jackson, J. D. (1975) Classical Electrodynamics, 2nd ed.",
+            "Jackson, J. D. (1998) Classical Electrodynamics, 3rd ed.",
+            "Sargent III, M., M. O. Scully, and W. E. Lamb, Jr. (1974) Laser Physics.",
+            "Taylor, J. R. (2005) Classical Mechanics.",
+            "Van der Waerden, B. L. (editor) (1967) Sources.",
+        ];
+        let text = vec![
+            para(vec![t("See Fetter and John Dirk Walecka (2003), Arfken, Weber, and Harris (2013) or Arfken et al. (2013); Sargent, et al. (1974) and van der Waerden (1967).")]),
+            para(vec![t("In brackets (Gottfried, "), t("1966"), Inline::PageLink(757), t(") and (Jackson 1975, Problem 3); not Gottfried, 1966 without them.")]),
+            para(vec![t("Another year, Jackson (1962); other authors, French and Taylor (2005); a journal, "), Inline::Emph("Phys. Rev.".into()), t(" (1975) 77; no entry, Rabi (1944).")]),
+            para(vec![t("By P. A. M. "), Inline::Target { id: "ix-1".into(), text: "Jackson".into(), emph: false }, t(" (1998) and Biedenharn and Van Dam (1965).")]),
+            para(vec![own("Section 7.1"), t(" of Taylor (2005); Gottfried (1966),"), Inline::PageLink(758), t(" "), own("Sections 7.1"), t(" and "), own("7.2"), t("; "), own("Section 7.1"), t(" above and Gottfried (1966).")]),
+        ];
+        let mut chapters = vec![
+            Chapter { title: "1 Text".into(), slug: "01-text".into(), blocks: text, ..Default::default() },
+            Chapter { title: "Bibliography".into(), slug: "02-bibliography".into(), blocks: std::iter::once("The following list includes textbooks (and more).").chain(entries).map(|e| para(vec![t(e)])).collect(), ..Default::default() },
+        ];
+        let before: Vec<String> = chapters[0].blocks.iter().map(|b| if let Block::Para(inl) = &b.block { plain(inl) } else { String::new() }).collect();
+        link_bibliography(&mut chapters);
+        let links = |k: usize| -> Vec<(String, String)> {
+            let Block::Para(inl) = &chapters[0].blocks[k].block else { panic!() };
+            // (nothing is lost)
+            assert_eq!(plain(inl), before[k]);
+            inl.iter().filter_map(|x| if let Inline::Link { text, href } = x { Some((text.clone(), href.replace("02-bibliography.md#ref-", "#"))) } else { None }).collect()
+        };
+        let l = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            links(0),
+            [
+                l("Fetter and John Dirk Walecka (2003)", "#fetter-walecka-2003"),
+                l("Arfken, Weber, and Harris (2013)", "#arfken-weber-harris-2013"),
+                l("Arfken et al. (2013)", "#arfken-weber-harris-2013"),
+                l("Sargent, et al. (1974)", "#sargent-scully-lamb-1974"),
+                l("van der Waerden (1967)", "#van-der-waerden-1967"),
+            ]
+        );
+        assert_eq!(links(1), [l("Gottfried, 1966", "#gottfried-1966"), l("Jackson 1975", "#jackson-1975")]);
+        assert_eq!(links(2), []);
+        assert_eq!(links(3), [l("Jackson (1998)", "#jackson-1998"), l("Biedenharn and Van Dam (1965)", "#biedenharn-van-dam-1965")]);
+        // the index's link lands in front of the citation it was in
+        let Block::Para(inl) = &chapters[0].blocks[3].block else { panic!() };
+        assert_eq!(inl[1], Inline::Anchor("ix-1".into()));
+        // a part of the cited work is no link to the book's own
+        assert_eq!(links(4), [l("Taylor (2005)", "#taylor-2005"), l("Gottfried (1966)", "#gottfried-1966"), l("Section 7.1", "02-b.md#s-7-1"), l("Gottfried (1966)", "#gottfried-1966")]);
+        let Block::Para(entry) = &chapters[1].blocks[3].block else { panic!() };
+        assert_eq!(entry[0], Inline::Anchor("ref-fetter-walecka-2003".into()));
+        let Block::Para(intro) = &chapters[1].blocks[0].block else { panic!() };
+        assert_eq!(intro.len(), 1);
     }
 
     #[test]

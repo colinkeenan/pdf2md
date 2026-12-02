@@ -173,6 +173,16 @@ A footnote printed at the foot of a page is written at the foot of that page, ju
 
 Only a list of numbered entries ("[12] …"), which the text cites by number, moves in this way. A Bibliography or References chapter listed by author and year (Sakurai's) stays the chapter it is, with its place in the contents. Such a list is set with hanging indents: each entry begins at the margin and its further lines are set in. Where a page has at least three lines set in under a full line and two entries that begin under a short one, with no paragraph's first line among them, each entry is a paragraph (`blocks.rs` `hanging_list`; found on Sakurai's Bibliography, Zee 2's Further Reading and the exercises at the end of Zee 2's chapters).
 
+The text cites such a list by name and year, and each citation is a link to its entry (`links.rs` `link_bibliography`). An entry opens with its authors and the year in brackets — "Fetter, A. L., and J. D. Walecka (2003) …" — and gets an anchor made of the surnames and the year (`ref-fetter-walecka-2003`). A citation is that year with the entry's surnames before it, all of them and in their order: "Fetter and Walecka (2003)", "Arfken, Weber, and Harris (2013)", or the first with "et al." where there are three or more; a given name may stand before a later surname ("Fetter and John Dirk Walecka (2003)"), and a small "van" is the list's "Van". Within the brackets of a remark the year needs none of its own: "(Gottfried, 1966)", "(Merzbacher 1970, Problem 17-1)". The link is the names and the year together. What is no link:
+
+* a year the list does not have under those names ("Jackson (1962)" beside the list's 1975 and 1998; Sakurai's "Feynman and Hibbs (1965)", which the list gives as 1964) — the same authors wrote other things;
+* a name with more names before it ("French and Taylor (2005)" is not the list's "Taylor (2005)");
+* a year behind a journal's name and volume.
+
+A name the index points at ("Dirac" in "Dirac (1958)") keeps the index's anchor, in front of the link. Where the PDF has a link of its own on the year (to the list's page), the citation's link takes its place.
+
+A chapter, section or problem named with a citation is the cited book's: "Section 7.1 of Gottfried and Yan (2003)", "Merzbacher (1998), Chapter 7". The PDF links some of these to the book's own Section 7.1 and Chapter 7; such a link is dropped (the part, then "of" or "in", then the citation; or the citation, a comma, then the part and what is listed with it).
+
 ### Contents, index and cross-references
 
 *Worked out on: Dyson (index), Sakurai (cross-references that are links in the PDF), Zee 2 (contents). Fitted: the reference words ("Section", "Figure", …) are English, and a book whose PDF carries no links gets none.*
