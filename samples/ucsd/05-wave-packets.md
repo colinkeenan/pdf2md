@@ -777,7 +777,7 @@ Given the following one dimensional probability amplitude in the position variab
 
 ## <a id="s-5-7-4-can-i-see-inside-an-atom"></a>5.7.4 Can I “See” inside an Atom
 
-To see inside an atom, we must use light with a wavelength smaller than the size of the atom. With normal light, once a surface is polished down to the .25 micron level, it looks shiny. You can no longer see defects. So to see inside the atom, we would need light with $`\lambda = \tfrac{h}{p} = 0 . 1`$ A.$`( )`$˚
+To see inside an atom, we must use light with a wavelength smaller than the size of the atom. With normal light, once a surface is polished down to the .25 micron level, it looks shiny. You can no longer see defects. So to see inside the atom, we would need light with $`\lambda = \tfrac{h}{p} = 0 . 1`$ ˚A.
 
 ```math
 p = \frac{2 \pi \hbar}{0 . 1}
