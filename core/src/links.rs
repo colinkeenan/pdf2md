@@ -1947,6 +1947,13 @@ pub fn link_equations(chapters: &mut [Chapter]) {
                     home.entry(t.clone()).or_insert_with(|| (ch.slug.clone(), t));
                 }
             }
+            // (… and an equation that stands as a line of text, under the
+            // anchor of its number: see `scan::own_number`)
+            if let Block::Anchor(id) = &b.block {
+                if let Some(t) = id.strip_prefix("eq-") {
+                    home.entry(t.to_string()).or_insert_with(|| (ch.slug.clone(), t.to_string()));
+                }
+            }
         }
     }
     // "(3.425)" for the group (3.425a), (3.425b) …: its first member
