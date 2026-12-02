@@ -2440,8 +2440,9 @@ fn heading_size(
 
 /// Footnotes at the bottom of a page: the last lines, in a smaller font,
 /// starting with a marker. Returns the index where they start.
-/// `note_open`: the page before ended in a note (which may go on here).
-fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, rules: &[Rule]) -> usize {
+/// `note_open`: the page before ended in a note (which may go on here);
+/// `mid_sentence`: and that note did not end its sentence there.
+fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, mid_sentence: bool, rules: &[Rule]) -> usize {
     // a line's type size, not counting equation images (given body size)
     let text_size = |l: &Line| {
         l.spans.iter().filter(|s| s.tex.is_none()).map(|s| doc.size_of(s)).fold(0.0f32, f32::max).max(if l.spans.iter().all(|s| s.tex.is_some()) { l.size } else { 0.0 })
@@ -2452,9 +2453,29 @@ fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, rule
     }
     // a whole page of small type: notes continued from the page before,
     // if a note is open (not a copyright page, and not a full-page picture
-    // with its caption)
-    if k == 0 && lines.len() >= 3 && note_open && !crate::links::starts_like_caption(&plain_text(&lines[0])) {
+    // with its caption; nor a page of exercises in small type after a
+    // note that was at its end: a note that goes on over the page stops in
+    // the middle of a sentence)
+    if k == 0 && lines.len() >= 3 && note_open && mid_sentence && !crate::links::starts_like_caption(&plain_text(&lines[0])) {
         return 0;
+    }
+    // (the small pieces of a displayed formula right above the notes, the
+    // limits under its sums and integrals "k=1 k=1", "−∞", are no notes:
+    // the notes start under them, at the first small line that has a
+    // note's number before its words)
+    let numbered = |l: &Line| {
+        let first = l.spans.first().map(|s| s.text.trim().to_string()).unwrap_or_default();
+        !first.is_empty() && first.chars().all(|c| c.is_ascii_digit() || "*∗†‡§¶".contains(c)) && math_info(doc, l, st).1 >= 2
+    };
+    if k < lines.len() && !numbered(&lines[k]) {
+        let pieces = lines[k..].iter().take_while(|l| !numbered(l) && math_info(doc, l, st).1 < 2).count();
+        if pieces > 0 && lines.get(k + pieces).is_some_and(numbered) {
+            k += pieces;
+        } else if let Some(j) = (k + 1..lines.len()).find(|&j| numbered(&lines[j]) && lines[j].top - lines[j - 1].top >= 1.8 * lines[j].size) {
+            // (nor is other small type above them, a caption or a list of
+            // further reading: the notes stand apart under it, numbered)
+            k = j;
+        }
     }
     let ok = lines.get(k).is_some_and(|l| {
         let first = l.spans.first().map(|s| s.text.trim().to_string()).unwrap_or_default();
@@ -2473,6 +2494,12 @@ fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, rule
         let lone = l.spans.len() == 1 && lines.get(k + 1).is_some_and(|n| math_info(doc, n, st).1 >= 2);
         marker && (words >= 2 || lone)
     });
+    if std::env::var_os("PDF2MD_NOTEDEBUG").is_some() {
+        eprintln!("NOTES k {k} of {} ok {ok} body {:.1}", lines.len(), st.body);
+        for l in lines.iter().skip(lines.len().saturating_sub(4)) {
+            eprintln!("   top {:.0} size {:.1} text_size {:.1} {:?}", l.top, l.size, text_size(l), plain_text(l).chars().take(50).collect::<String>());
+        }
+    }
     if ok {
         k
     } else {
@@ -3085,6 +3112,16 @@ impl Builder<'_> {
         if p.page != pi && (l.size - p.size).abs() > 0.5 {
             return true;
         }
+        // (over a page, after a sentence's end: a line that begins with a
+        // word in bold and goes on in the text's type is the head of the
+        // next entry, "Section 18.2 For more on …", not more of that sentence)
+        if p.page != pi && p.ends_sentence {
+            let is_bold = |s: &crate::layout::Span| s.bold || crate::layout::is_bold_font(self.doc.family(s));
+            let mut words = l.spans.iter().filter(|s| !s.text.trim().is_empty());
+            if words.next().is_some_and(|s| is_bold(s) && s.text.chars().filter(|c| c.is_alphabetic()).count() >= 4) && words.any(|s| !is_bold(s)) {
+                return true;
+            }
+        }
         // (a line with a column of two or three rows set in it stands
         // further from its neighbours: the distance is that of the rows)
         if p.page == pi && l.top - p.top > 1.6 * st.spacing && row_tops(self.doc, l).0 - p.low > 1.6 * st.spacing {
@@ -3406,7 +3443,11 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         }
         let lines = &attach_fraction_rows(doc, &page.lines, &doc.pages[page.index].rules);
         let note_open = matches!(b.out.last(), Some(Blk { block: Block::PageNote { .. }, .. }));
-        let mut end = page_notes_start(doc, lines, st, note_open, &doc.pages[page.index].rules);
+        let mid_sentence = match b.out.last() {
+            Some(Blk { block: Block::PageNote { text, .. }, .. }) => !crate::plain(text).trim_end().ends_with(['.', '?', '!', '”', ')', ']']),
+            _ => false,
+        };
+        let mut end = page_notes_start(doc, lines, st, note_open, mid_sentence, &doc.pages[page.index].rules);
         // tables set on a panel of grey, with a rule under each cell of
         // their head: real tables. (A raised mark in such a table, or the
         // note under it on a panel of its own, is not where the page's
@@ -3429,7 +3470,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         if let Some(last) = panels.iter().map(|t| t.1).max().filter(|last| end < *last) {
             let on_panel = |l: &Line| doc.pages[page.index].shades.iter().any(|(p, _)| l.top >= p.top - 3.0 && l.top < p.bottom && l.left >= p.left - 3.0 && l.right <= p.right + 3.0);
             let below = last + lines[last..].iter().take_while(|l| on_panel(l)).count();
-            end = below + page_notes_start(doc, &lines[below..], st, false, &[]);
+            end = below + page_notes_start(doc, &lines[below..], st, false, false, &[]);
         }
         let mut disp = display_flags(doc, &lines[..end], st);
         let hanging = hanging_list(&lines[..end], &disp, st);

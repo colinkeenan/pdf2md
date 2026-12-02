@@ -1400,7 +1400,11 @@ pub fn link_statements(chapters: &mut [Chapter]) {
                 labels.insert(name.clone());
                 target.entry(name.clone()).or_default().push((ci, format!("{slug}.md#{id}")));
             } else if let Some((word, number)) = name.rsplit_once(' ') {
-                if number.starts_with(|c: char| c.is_ascii_digit()) && !word.contains(' ') && word.chars().all(char::is_alphabetic) {
+                // (a part of the book is no statement: "Section 2.6" at the
+                // head of an entry of a list of further reading is not what
+                // "see Section 2.6" in the text speaks of)
+                let part_of_book = ["Section", "Sections", "Chapter", "Chapters", "Appendix", "Part", "Figure", "Table", "Equation"].contains(&word);
+                if !part_of_book && number.starts_with(|c: char| c.is_ascii_digit()) && !word.contains(' ') && word.chars().all(char::is_alphabetic) {
                     words.insert(word.to_string());
                     target.entry(name.to_lowercase()).or_default().push((ci, format!("{slug}.md#{id}")));
                 }
