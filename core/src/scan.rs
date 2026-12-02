@@ -435,7 +435,10 @@ fn running_heads(pages: &mut [PageRead]) {
             // another piece of the head on this page: a section's title at
             // the top of a page that has its running head is like the
             // heads of the pages after it, and is no head)
-            let numbered_beside = pages[k].blocks.get(at + 1).is_some_and(|n| (n.top - b.top).abs() < 8.0 && number_in(&plain(&all_inline(&n.html))).is_some());
+            // (… the number after it, or before it and known for the head's:
+            // "361", and in its line "5.9. EXERCISES" read as a heading)
+            let numbered_beside = pages[k].blocks.get(at + 1).is_some_and(|n| (n.top - b.top).abs() < 8.0 && number_in(&plain(&all_inline(&n.html))).is_some())
+                || pages[k].blocks[..at].iter().any(|n| n.kind == "PageHeader" && (n.top - b.top).abs() < 8.0 && number_in(&plain(&all_inline(&n.html))).is_some());
             let has_head = pages[k].blocks.iter().any(|o| o.kind == "PageHeader");
             let near = near && (numbered_beside || found_here || !has_head && number_in(&text).is_some());
             // (not "Chapter 2" over its title: that number is the chapter's)
@@ -2789,8 +2792,10 @@ fn toc(blks: &mut Vec<Blk>, pi: usize, entries: Vec<TocEntry>, anchor: &mut Opti
 /// entries read, the contents are made of the headings instead — every
 /// chapter and every numbered section, in the book's order, with the
 /// page it stands on — and what was read on the pages of the contents is
-/// left out (their page marks stay).
-fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>]) {
+/// left out. Each of those pages keeps its own entries, though: what was
+/// read of a page is enough to tell where in the list it begins (see
+/// `pages_of_contents`).
+fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>], pages: &[PageRead]) {
     let letters = |t: &str| -> String { t.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() };
     let read: std::collections::HashSet<String> = blks
         .iter()
@@ -2799,14 +2804,16 @@ fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>]) {
         .map(|e| letters(&format!("{}{}", e.number, plain(&e.title))))
         .collect();
     // (the chapters and the numbered sections: the page, how deep, the words)
-    let headings: Vec<(usize, usize, Vec<Inline>)> = blks
-        .iter()
-        .filter_map(|b| match &b.block {
-            Block::Heading { size, text, .. } if *size == CHAPTER => Some((b.page, 0, text.clone())),
-            Block::Heading { text, .. } => crate::structure::section_depth(&plain(text)).map(|depth| (b.page, depth, text.clone())),
-            _ => None,
-        })
-        .collect();
+    let collect = |blks: &[Blk]| -> Vec<(usize, usize, Vec<Inline>)> {
+        blks.iter()
+            .filter_map(|b| match &b.block {
+                Block::Heading { size, text, .. } if *size == CHAPTER => Some((b.page, 0, text.clone())),
+                Block::Heading { text, .. } => crate::structure::section_depth(&plain(text)).map(|depth| (b.page, depth, text.clone())),
+                _ => None,
+            })
+            .collect()
+    };
+    let headings = collect(blks);
     let numbered = headings.iter().filter(|h| h.1 > 0).count();
     let found = headings.iter().filter(|h| h.1 > 0 && read.contains(&letters(&plain(&h.2)))).count();
     let Some(first) = blks.iter().position(|b| matches!(b.block, Block::Toc(_))) else { return };
@@ -2828,6 +2835,34 @@ fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>]) {
     while with_entries.contains(&(to + 1)) {
         to += 1;
     }
+    // (what was read of each of those pages, line by line as far as that
+    // is known — a line is an entry, also one that was read as part of
+    // the entry before it; and what is known of each heading)
+    let mut read: Vec<(usize, String, String)> = Vec::new();
+    for pi in from..=to {
+        let lines: Vec<&String> = pages.get(pi).into_iter().flat_map(|p| &p.blocks).filter(|b| matches!(b.kind.as_str(), "Table" | "Form" | "TableOfContents")).flat_map(|b| &b.text).collect();
+        if lines.len() >= 3 {
+            for line in lines {
+                // (the page at the line's end, also right behind the dots: "……13")
+                let t = line.trim_end();
+                let digits = t.chars().rev().take_while(char::is_ascii_digit).count();
+                let (words, page) = t.split_at(t.len() - digits);
+                let apart = !words.ends_with(|c: char| c.is_alphanumeric());
+                let (words, page) = if apart { (words, page) } else { (t, "") };
+                // (not the page's running head, "CONTENTS vii")
+                let w = letters(words);
+                if !w.is_empty() && !(w.chars().count() < 16 && w.contains("contents")) {
+                    read.push((pi, w, page.to_string()));
+                }
+            }
+        } else {
+            let entries = blks[first..].iter().filter(|b| b.page == pi).filter_map(|b| if let Block::Toc(entries) = &b.block { Some(entries) } else { None }).flatten();
+            read.extend(entries.map(|e| (pi, letters(&format!("{}{}", e.number, plain(&e.title))), e.page.trim().to_string())));
+        }
+    }
+    // (a heading that lost its number has it again from its line there)
+    restore_numbers(blks, &read.iter().map(|r| r.1.as_str()).collect::<Vec<_>>());
+    let headings = collect(blks);
     let entries: Vec<TocEntry> = headings
         .iter()
         .map(|(page, depth, text)| TocEntry {
@@ -2841,21 +2876,183 @@ fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>]) {
             part: false,
         })
         .collect();
-    let page = blks[first].page;
+    let made: Vec<(Vec<String>, String, usize)> = headings
+        .iter()
+        .zip(&entries)
+        .map(|((_, depth, text), e)| {
+            let words = plain(text);
+            // ("Chapter 2: Mathematical Tools" is "2 Mathematical Tools" there)
+            let short = self::numbered(words.trim()).map(|(number, rest)| letters(&format!("{number}{rest}")));
+            (std::iter::once(letters(&words)).chain(short).collect(), e.page.clone(), *depth)
+        })
+        .collect();
+    let starts = pages_of_contents(&read, &made, from, to);
     let mut kept: Vec<Blk> = Vec::with_capacity(blks.len());
-    let mut placed = false;
+    let mut placed = from;
     for (k, b) in std::mem::take(blks).into_iter().enumerate() {
         // (of those pages, the entries and what else was read between
         // them: nothing there is text of the book)
         let on_contents = b.page >= from && b.page <= to && k >= first;
         if !on_contents || matches!(b.block, Block::Anchor(_)) {
             kept.push(b);
-        } else if !placed {
-            placed = true;
-            kept.push(Blk { block: Block::Toc(entries.clone()), page, centered: false, goes_on: false });
+        } else if b.page >= placed {
+            placed = b.page + 1;
+            let (a, z) = (starts[b.page - from], starts[b.page - from + 1]);
+            if a < z {
+                kept.push(Blk { block: Block::Toc(entries[a..z].to_vec()), page: b.page, centered: false, goes_on: false });
+            }
         }
     }
     *blks = kept;
+}
+
+/// A numbered heading whose number the reader of the page left out
+/// ("Eigenfunctions of the Orbital Angular Momentum" between "5.6.4 …"
+/// and "5.7.1 …") has it again from the contents: there is a line that
+/// is this title (`lines`: their letters and figures), after a number
+/// that can follow the numbered heading above ("57eigenfunctions…": 5.7,
+/// after 5.6.4) and that no other heading has.
+fn restore_numbers(blks: &mut [Blk], lines: &[&str]) {
+    let letters = |t: &str| -> String { t.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() };
+    let number = |t: &str| t.split_whitespace().next().unwrap_or_default().trim_end_matches('.').to_string();
+    let mut taken: std::collections::HashSet<String> =
+        blks.iter().filter_map(|b| if let Block::Heading { text, .. } = &b.block { Some(plain(text)) } else { None }).filter(|t| crate::structure::section_depth(t).is_some()).map(|t| number(&t)).collect();
+    let mut above: Option<String> = None;
+    for b in blks.iter_mut() {
+        let Block::Heading { size, text, .. } = &mut b.block else { continue };
+        let words = plain(text);
+        if *size == CHAPTER {
+            above = numbered(words.trim()).map(|(n, _)| n);
+            continue;
+        }
+        if crate::structure::section_depth(&words).is_some() {
+            above = Some(number(&words));
+            continue;
+        }
+        let Some(a) = &above else { continue };
+        let title = letters(&words);
+        if title.chars().count() < 6 {
+            continue;
+        }
+        // what can follow "5.6.4": 5.6.4.1, 5.6.5, 5.7
+        let parts: Vec<&str> = a.split('.').collect();
+        let mut next = vec![format!("{a}.1")];
+        for k in (1..parts.len()).rev() {
+            if let Ok(n) = parts[k].parse::<u32>() {
+                next.push(format!("{}.{}", parts[..k].join("."), n + 1));
+            }
+        }
+        let found = next.into_iter().filter(|n| !taken.contains(n)).find(|n| {
+            let line = format!("{}{title}", letters(n));
+            lines.iter().any(|l| l.starts_with(&line))
+        });
+        if let Some(n) = found {
+            text.insert(0, Inline::Text(format!("{n} ")));
+            taken.insert(n.clone());
+            above = Some(n);
+        }
+    }
+}
+
+/// Where each page of the printed contents begins in the list made of the
+/// book's headings: the first entry of every page `from..=to`, and the
+/// list's length at the end.
+///
+/// `read`: the entries read on those pages, in order — the page of the
+/// contents, the letters of the entry, the page it gives. `made`: the
+/// list — the letters of each heading (in the ways the contents may write
+/// it), its page, how deep its number is. Many of the entries read are
+/// right, or right enough: the same letters, or the same page with letters
+/// much alike, or only one of the two. The two lists are laid along each
+/// other in order, so that as much as possible agrees; a page of the
+/// contents then begins with the heading its first entry is. Where that
+/// entry is none of the headings, the headings between the nearest ones
+/// that are known go to the two pages as the entries read there do; a
+/// heading deeper than any the contents list (they stop at "1.3.2", the
+/// book has "1.3.2.1") stays with the one it stands under.
+fn pages_of_contents(read: &[(usize, String, String)], made: &[(Vec<String>, String, usize)], from: usize, to: usize) -> Vec<usize> {
+    let pairs = |t: &str| -> Vec<(char, char)> {
+        let c: Vec<char> = t.chars().collect();
+        c.windows(2).map(|w| (w[0], w[1])).collect()
+    };
+    // how alike two rows of letters are, 0 to 1 (the pairs of neighbours they share)
+    let alike = |a: &[(char, char)], b: &[(char, char)]| -> f32 {
+        if a.is_empty() || b.is_empty() {
+            return 0.0;
+        }
+        let mut rest = b.to_vec();
+        let mut shared = 0;
+        for p in a {
+            if let Some(k) = rest.iter().position(|q| q == p) {
+                rest.swap_remove(k);
+                shared += 1;
+            }
+        }
+        2.0 * shared as f32 / (a.len() + b.len()) as f32
+    };
+    let read_pairs: Vec<Vec<(char, char)>> = read.iter().map(|r| pairs(&r.1)).collect();
+    let made_pairs: Vec<Vec<Vec<(char, char)>>> = made.iter().map(|m| m.0.iter().map(|t| pairs(t)).collect()).collect();
+    let worth = |i: usize, j: usize| -> u32 {
+        let (r, m) = (&read[i], &made[j]);
+        let same_page = !r.2.is_empty() && r.2 == m.1;
+        if m.0.contains(&r.1) {
+            return if same_page { 5 } else { 4 };
+        }
+        // (as far as the heading goes: what follows a title on its line,
+        // the dots that lead to the page, is read as letters too)
+        let likeness = made_pairs[j].iter().map(|p| alike(&read_pairs[i][..read_pairs[i].len().min(p.len() + 1)], p)).fold(0.0, f32::max);
+        match (same_page, likeness) {
+            (true, l) if l >= 0.5 => 3,
+            (false, l) if l >= 0.7 => 2,
+            (true, _) => 1,
+            _ => 0,
+        }
+    };
+    // the best way to lay the lists along each other
+    let (n, m) = (read.len(), made.len());
+    let mut best = vec![vec![0u32; m + 1]; n + 1];
+    let mut gain = vec![vec![0u32; m]; n];
+    for i in 0..n {
+        for j in 0..m {
+            gain[i][j] = worth(i, j);
+            let with = if gain[i][j] > 0 { best[i][j] + gain[i][j] } else { 0 };
+            best[i + 1][j + 1] = with.max(best[i][j + 1]).max(best[i + 1][j]);
+        }
+    }
+    let mut is: Vec<Option<usize>> = vec![None; n];
+    let (mut i, mut j) = (n, m);
+    while i > 0 && j > 0 {
+        if gain[i - 1][j - 1] > 0 && best[i][j] == best[i - 1][j - 1] + gain[i - 1][j - 1] {
+            is[i - 1] = Some(j - 1);
+            i -= 1;
+            j -= 1;
+        } else if best[i][j] == best[i - 1][j] {
+            i -= 1;
+        } else {
+            j -= 1;
+        }
+    }
+    // (how deep the contents go)
+    let deepest = is.iter().flatten().map(|&j| made[j].2).max().unwrap_or(usize::MAX);
+    let mut starts = vec![0];
+    for page in from + 1..=to {
+        let at = read.iter().position(|r| r.0 >= page).unwrap_or(n);
+        let before = is[..at].iter().rposition(Option::is_some);
+        let after = is[at..].iter().position(Option::is_some).map(|k| at + k);
+        // the headings between the two known ones that the contents list,
+        // and how many of the entries read between them are of the page before
+        let (lo, hi) = (before.and_then(|i| is[i]).map_or(0, |j| j + 1), after.and_then(|i| is[i]).unwrap_or(m));
+        let listed: Vec<usize> = (lo..hi).filter(|&j| made[j].2 <= deepest).collect();
+        let (left, right) = (at - before.map_or(0, |i| i + 1), after.unwrap_or(n) - at);
+        let take = (listed.len() * left + (left + right) / 2).checked_div(left + right).unwrap_or(listed.len());
+        let start = listed.get(take).copied().unwrap_or(hi);
+        starts.push(start.max(*starts.last().unwrap()));
+    }
+    starts.push(m);
+    if std::env::var_os("PDF2MD_TOCDEBUG").is_some() {
+        eprintln!("TOC pages begin at {starts:?} of {m}; {} of {n} entries read are headings", is.iter().flatten().count());
+    }
+    starts
 }
 
 /// How much of block `a` lies inside block `b`, 0 to 1.
@@ -3252,7 +3449,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
         blks.iter().filter_map(|b| if let Block::Heading { size, text, .. } = &b.block { opening(*size).then(|| (labels[b.page].clone(), text.clone())) } else { None }).collect();
     name_entries(&mut blks, &opened);
     if openers.is_some() {
-        contents_from_headings(&mut blks, &labels);
+        contents_from_headings(&mut blks, &labels, pages);
     }
     Scan { equations: checked, blks, labels, pdf_pages: pages.iter().map(|p| p.number).collect(), chapter_size }
 }
@@ -3319,6 +3516,63 @@ mod tests {
             pages[0].blocks[0].html,
             "<p>found by Rutherford <sup>20</sup> in 1911, the <i>Pauli equation</i><sup>67</sup> and by Becquerel<sup>14</sup> in 1896, about 15 of them and <math display=\"inline\">x^{15}</math> were known.</p>"
         );
+    }
+
+    #[test]
+    fn made_contents_keep_their_pages() {
+        // a list of headings, and what a poor reading of three pages of
+        // contents gives: titles followed by letters read out of the
+        // leader dots, a page misread, a line that is nothing at all
+        let made: Vec<(Vec<String>, String, usize)> = [
+            ("chapter1waves", "1", 0),
+            ("11introduction", "1", 1),
+            ("12planewaves", "4", 1),
+            ("121phase", "5", 2),
+            ("1211asidenote", "5", 3),
+            ("122groupvelocity", "9", 2),
+            ("13exercises", "12", 1),
+            ("chapter2particles", "15", 0),
+            ("21introduction", "15", 1),
+            ("22collisions", "18", 1),
+        ]
+        .iter()
+        .map(|(t, p, d)| (vec![t.to_string(), t.trim_start_matches("chapter").to_string()], p.to_string(), *d))
+        .collect();
+        let read: Vec<(usize, String, String)> = [
+            (7, "1waves", "1"),
+            (7, "11introductionvvsvv", "1"),
+            (7, "12planewavesvvo", "4"),
+            (7, "121phasesvvw", "6"),
+            (8, "contents", ""),
+            (8, "i22qroupvelocitu", "9"),
+            (8, "13exercisesvv", "12"),
+            (9, "xqzzy", ""),
+            (9, "21introductionvso", "15"),
+            (9, "22collisionsv", "18"),
+        ]
+        .iter()
+        .map(|(page, t, p)| (*page, t.to_string(), p.to_string()))
+        .collect();
+        // (the heading the contents do not list stays under "1.2.1"; the
+        // chapter whose line was not read begins the third page)
+        assert_eq!(pages_of_contents(&read, &made, 7, 9), vec![0, 5, 7, 10]);
+    }
+
+    #[test]
+    fn a_heading_has_its_number_from_the_contents() {
+        let heading = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false };
+        let mut blks = vec![
+            heading("Chapter 5: Angular Momentum", CHAPTER),
+            heading("5.6 Spin", SECTION),
+            heading("5.6.4 Equation with Spin", SECTION),
+            heading("Remark", SECTION),
+            heading("Eigenfunctions of the Momentum", SECTION),
+            heading("5.7.1 Eigenvalues", SECTION),
+        ];
+        restore_numbers(&mut blks, &["56spinvvvv120", "564equationwithspinvv", "57eigenfunctionsofthemomentumvsvs", "571eigenvaluesvv"]);
+        let titles: Vec<String> = blks.iter().map(|b| if let Block::Heading { text, .. } = &b.block { plain(text) } else { String::new() }).collect();
+        assert_eq!(titles[3], "Remark");
+        assert_eq!(titles[4], "5.7 Eigenfunctions of the Momentum");
     }
 
     #[test]

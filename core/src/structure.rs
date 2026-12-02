@@ -506,6 +506,8 @@ pub fn levels_by_numbers(chapters: &mut [Chapter]) {
 /// How deep a numbered section title is: "1.3 Base Kets" 1, "1.3.1
 /// Eigenkets" 2, "A.2 Units" 1; a title without such a number, none (nor
 /// a chapter's "2 Quantum Dynamics", a year, or a decimal like "1.5 times").
+/// The title may begin with a figure, if words follow it: "6.2 3D Problems
+/// in Cartesian Coordinates", "1.1.1 1859-1900: Failure of Classical Physics".
 pub fn section_depth(title: &str) -> Option<usize> {
     let t = title.trim_start();
     let number: &str = t.split_whitespace().next()?;
@@ -516,7 +518,8 @@ pub fn section_depth(title: &str) -> Option<usize> {
     let parts: Vec<&str> = parts.collect();
     let numbered = chapter && !parts.is_empty() && parts.iter().all(|p| !p.is_empty() && p.len() <= 2 && p.chars().all(|c| c.is_ascii_digit()));
     // a title follows the number
-    (numbered && rest.starts_with(|c: char| c.is_alphabetic())).then_some(parts.len())
+    let word = rest.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() >= 3);
+    (numbered && (rest.starts_with(|c: char| c.is_alphabetic()) || (rest.starts_with(|c: char| c.is_ascii_digit()) && word))).then_some(parts.len())
 }
 
 /// The level of every section heading (chapter titles keep theirs).
@@ -680,6 +683,9 @@ mod tests {
         assert_eq!(super::section_depth("1.5 times the width"), Some(1)); // a title all the same, if it is a heading
         assert_eq!(super::section_depth("1925 Heisenberg"), None);
         assert_eq!(super::section_depth("3.14"), None);
+        assert_eq!(super::section_depth("6.2 3D Problems in Cartesian Coordinates"), Some(1));
+        assert_eq!(super::section_depth("1.1.1 1859-1900: Failure of Classical Physics"), Some(2));
+        assert_eq!(super::section_depth("3.14 2.72"), None);
     }
 
     #[test]
