@@ -268,6 +268,11 @@ impl FontInfo {
         }
         match self.slot(code) {
             Some(slot) if sized_slot(slot) && slot > 32 => Some(char::from(slot).to_string()),
+            // (the four tips of a brace laid on its side, under or over
+            // part of a formula: `mathtex` knows them by their places'
+            // letters, "|", "{z" and "}", and a table has no character
+            // for them)
+            Some(slot @ 122..=125) => Some(char::from(slot).to_string()),
             _ => Some(known),
         }
     }

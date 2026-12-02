@@ -3171,13 +3171,16 @@ pub fn parse_svg_delims(svg: &str) -> Vec<Vec<Delim>> {
             // bracket come between its pieces: search all narrow stacks)
             let mut stacks: Vec<Outline> = Vec::new();
             for o in placed {
-                let (l, r, t, _) = bbox(&o);
-                let narrow = r - l <= 8.0;
+                let (l, r, t, b) = bbox(&o);
+                // (a piece wider than it is tall is no piece of a tall
+                // bracket: the end of a brace laid under a bracketed term
+                // stands right under the bracket's foot, in the same font)
+                let narrow = r - l <= 8.0 && r - l <= b - t;
                 // (the pieces of one bracket are glyphs of one font: the
                 // prime of the line below, right under a bracket's foot,
                 // is no piece of it)
                 let joined = narrow
-                    && stacks.iter_mut().rev().filter(|s| s.bbox.1 - s.bbox.0 <= 8.0 && s.bbox.3 >= t - 3.0 && s.font == o.font).any(|s| {
+                    && stacks.iter_mut().rev().filter(|s| s.bbox.1 - s.bbox.0 <= 8.0 && s.bbox.1 - s.bbox.0 <= s.bbox.3 - s.bbox.2 && s.bbox.3 >= t - 3.0 && s.font == o.font).any(|s| {
                         let (sl, sr, _, sb) = bbox(s);
                         let overlap = r.min(sr) - l.max(sl);
                         // (the pieces of a brace share only its thin stem)
@@ -3268,6 +3271,11 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
     let size_of = |s: &Span| fonts.get(s.font).map_or(s.height, |f| f.size);
     for (page, ds) in doc.pages.iter_mut().zip(delims) {
         let mut changed = vec![false; page.lines.len()];
+        // (the pieces of a brace laid on its side, "|", "{z" and "}" in a
+        // row: no bracket takes the place of one, though the end of the
+        // brace stand right under a tall bracket's foot)
+        let brace_rows: Vec<f32> = page.lines.iter().flat_map(|l| &l.spans).filter(|s| is_cmex(s) && s.text.contains('z') && s.text.trim().chars().all(|c| "|{}z ".contains(c))).map(|s| s.top).collect();
+        let of_a_brace = |s: &Span| is_cmex(s) && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| "|{}z ".contains(c)) && brace_rows.iter().any(|t| (t - s.top).abs() <= 2.0);
         // (a bracket no taller than the book's type, where the text has an
         // empty piece of the big-symbol font, is that piece: "\\big[" in
         // small type, and the outline says which bracket. So is its
@@ -3367,7 +3375,7 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
                 l.spans.retain(|s| {
                     // (… or the character of a tall bracket's place in TeX's
                     // font: "!" for the tallest ")")
-                    !(is_cmex(s) && overlaps(s) && (s.text.trim().is_empty() || "()[]|{}⟨⟩DE!\"#".contains(s.text.trim())))
+                    !(is_cmex(s) && overlaps(s) && !of_a_brace(s) && (s.text.trim().is_empty() || "()[]|{}⟨⟩DE!\"#".contains(s.text.trim())))
                 });
                 changed[k] |= l.spans.len() != before;
             }
@@ -3403,6 +3411,20 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
                 .unwrap_or(0);
             page.lines[k].spans.push(span);
             changed[k] = true;
+        }
+        // The pieces of one brace stand in one line, the line of its
+        // middle piece: an end that stands where a letter or a bracket of
+        // the formula stands had gone to the line below.
+        let middles: Vec<(usize, f32)> = page.lines.iter().enumerate().flat_map(|(k, l)| l.spans.iter().filter(|s| of_a_brace(s) && s.text.contains('z')).map(move |s| (k, s.top))).collect();
+        for (k, top) in middles {
+            for j in (0..page.lines.len()).filter(|j| *j != k) {
+                let (mine, rest): (Vec<Span>, Vec<Span>) = std::mem::take(&mut page.lines[j].spans).into_iter().partition(|s| of_a_brace(s) && (s.top - top).abs() <= 2.0);
+                page.lines[j].spans = rest;
+                if !mine.is_empty() {
+                    page.lines[k].spans.extend(mine);
+                    (changed[j], changed[k]) = (true, true);
+                }
+            }
         }
         for (k, l) in page.lines.iter_mut().enumerate() {
             if changed[k] && !l.spans.is_empty() {
