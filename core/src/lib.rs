@@ -456,7 +456,9 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
         let (first, last) = pages.unwrap_or((1, doc.pages.len() as u32));
         let read = scan::read(path, first, last.min(first + doc.pages.len() as u32 - 1))?;
         progress::report(progress::Step::Book, 0, 1);
-        finish(read.blks, read.labels, read.pdf_pages, read.chapter_size)
+        let mut book = finish(read.blks, read.labels, read.pdf_pages, read.chapter_size);
+        structure::levels_by_numbers(&mut book.chapters);
+        book
     } else {
         layout::read_drawings(&mut doc, path, pages);
         progress::report(progress::Step::Book, 0, 1);

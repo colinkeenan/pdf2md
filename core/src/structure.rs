@@ -461,6 +461,39 @@ pub fn assign_slugs(chapters: &mut [Chapter]) {
     }
 }
 
+/// The headings of a book read from pictures of its pages all come in
+/// one size (the height of a heading's box says too little). Where the
+/// book numbers its sections, the numbers say how they lie: "2.4
+/// Operators" is a section of its chapter, "2.4.1 General Definitions" a
+/// part of that section, and a heading without a number ("Remark",
+/// "Example 2.8", "Solution", "(a) Addition rule") belongs to the numbered
+/// one it stands under, a level below it. In a book whose sections have
+/// no numbers the headings stay as they are.
+pub fn levels_by_numbers(chapters: &mut [Chapter]) {
+    let numbered = |b: &Blk| matches!(&b.block, Block::Heading { text, .. } if section_depth(&plain(text)).is_some());
+    let all = chapters.iter().skip(1).flat_map(|c| &c.blocks).filter(|b| matches!(b.block, Block::Heading { .. })).count();
+    let with_number = chapters.iter().skip(1).flat_map(|c| &c.blocks).filter(|b| numbered(b)).count();
+    if with_number < 10 || with_number * 8 < all {
+        return;
+    }
+    for ch in chapters.iter_mut().skip(1) {
+        if !ch.blocks.iter().any(numbered) {
+            continue;
+        }
+        let mut under = 1;
+        for b in ch.blocks.iter_mut() {
+            let Block::Heading { level, text, .. } = &mut b.block else { continue };
+            match section_depth(&plain(text)) {
+                Some(depth) => {
+                    under = (1 + depth).min(4);
+                    *level = under;
+                }
+                None => *level = (under + 1).min(5),
+            }
+        }
+    }
+}
+
 /// How deep a numbered section title is: "1.3 Base Kets" 1, "1.3.1
 /// Eigenkets" 2, "A.2 Units" 1; a title without such a number, none (nor
 /// a chapter's "2 Quantum Dynamics", a year, or a decimal like "1.5 times").

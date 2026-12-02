@@ -225,6 +225,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
         }
         pages.push(page);
     }
+    running_heads(&mut pages);
     // Footnotes whose marks marker did not read: looked for on the
     // pictures of their pages.
     find_marks(path, &dir, &py, &mut pages);
@@ -277,6 +278,44 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
     let mut scan = build(&pages, &book_name(&dir));
     check_equations(path, &mut scan);
     Ok(scan)
+}
+
+/// A running head that marker took for a line of text or for a heading:
+/// the first thing on its page, no lower than the running heads of the
+/// book's other pages stand, a line of a few words with the page's number
+/// at one end ("F.3. CANONICAL QUANTIZATION … 991") or like the head of a
+/// page near it, or with no words read at all. It is a running head.
+/// (Left a heading, it opened a "chapter" in the middle of a section: a
+/// page that begins with a heading and has no running head.)
+fn running_heads(pages: &mut [PageRead]) {
+    let mut bottoms: Vec<f32> = pages.iter().flat_map(|p| p.blocks.iter().filter(|b| b.kind == "PageHeader").map(|b| b.bottom)).collect();
+    if bottoms.len() < 10 {
+        return;
+    }
+    bottoms.sort_by(f32::total_cmp);
+    // (where the heads end on most pages; a scan's pages lie a little
+    // higher or lower, so a line that begins above that and ends no more
+    // than a line's height under it stands with them)
+    let line = bottoms[bottoms.len() / 2];
+    let letters = |t: &str| -> String { t.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect() };
+    let heads: Vec<Vec<String>> = pages.iter().map(|p| p.blocks.iter().filter(|b| b.kind == "PageHeader").map(|b| letters(&plain(&all_inline(&b.html)))).filter(|t| t.len() >= 6).collect()).collect();
+    for k in 0..pages.len() {
+        // (the head's words and the page's number may be two such pieces)
+        for _ in 0..3 {
+            let Some(at) = pages[k].blocks.iter().position(|b| b.kind != "PageHeader" && b.kind != "PageFooter") else { break };
+            let b = &pages[k].blocks[at];
+            if !(b.kind == "Text" || b.kind == "SectionHeader") || b.top > line - 2.0 || b.bottom > line + 0.02 * pages[k].height || b.lines > 1 {
+                break;
+            }
+            let text = plain(&all_inline(&b.html));
+            let mine = letters(&text);
+            let near = heads[k.saturating_sub(4)..(k + 5).min(heads.len())].iter().flatten().any(|h| *h == mine || (mine.len() >= 8 && (h.contains(&mine) || mine.contains(h.as_str()))));
+            if text.split_whitespace().count() > 14 || !(text.trim().is_empty() || number_in(&text).is_some() || near) {
+                break;
+            }
+            pages[k].blocks[at].kind = "PageHeader".into();
+        }
+    }
 }
 
 /// Is this a page file of the first kind (no lines of blocks in it) with
@@ -1098,11 +1137,50 @@ fn all_inline(html: &str) -> Vec<Inline> {
     let mut out = Vec::new();
     for p in parts(html) {
         match p {
-            Part::Inline(i) => out.extend(i),
-            Part::Display(tex) => out.push(Inline::Math(tex)),
+            Part::Inline(i) => {
+                for x in i {
+                    match x {
+                        Inline::Math(tex) if tex.contains("\\tag{") || tex.contains("\\eqno") => {
+                            let (tex, number) = untagged(&tex);
+                            out.push(Inline::Math(tex));
+                            if let Some(n) = number {
+                                out.push(Inline::Text(format!(" ({n})")));
+                            }
+                        }
+                        other => out.push(other),
+                    }
+                }
+            }
+            // (a formula set apart inside an item of a list or a note is
+            // written in the line: its number, which the model wrote
+            // into it as only a formula on its own can have it, stands
+            // behind it in words)
+            Part::Display(tex) => {
+                let (tex, number) = untagged(&tex);
+                out.push(Inline::Math(tex));
+                if let Some(n) = number {
+                    out.push(Inline::Text(format!(" ({n})")));
+                }
+            }
         }
     }
     tidy(out)
+}
+
+/// A formula without the number written into it ("\tag{2.4}",
+/// "\eqno(2.4)"), and that number.
+fn untagged(tex: &str) -> (String, Option<String>) {
+    for (open, close) in [("\\tag{", '}'), ("\\eqno{(", ')'), ("\\eqno(", ')')] {
+        if let Some((before, after)) = tex.split_once(open) {
+            if let Some((inside, rest)) = after.split_once(close) {
+                let rest = rest.trim_start_matches('}');
+                if !inside.trim().is_empty() && inside.len() <= 12 {
+                    return (format!("{}{}", before.trim_end(), rest).trim().to_string(), Some(inside.trim().to_string()));
+                }
+            }
+        }
+    }
+    (tex.to_string(), None)
 }
 
 /// "(12)", "(I.2.15)", "(3a)" at the end of what stands beside a formula.
@@ -1130,6 +1208,13 @@ fn equation(maths: &[String], beside: &str, key: String) -> Block {
         if let (true, Some((inside, rest))) = (maths.len() == 1, after.split_once('}')) {
             tag.get_or_insert(inside.trim().to_string());
             latex = format!("{}{}", before.trim_end(), rest).trim().to_string();
+        }
+    }
+    // (… or in plain TeX's way, "\eqno(2.4)")
+    if maths.len() == 1 && latex.contains("\\eqno") {
+        if let (bare, Some(number)) = untagged(&latex) {
+            tag.get_or_insert(number);
+            latex = bare;
         }
     }
     // (a name for the equation, which only LaTeX itself can use)
@@ -2046,6 +2131,79 @@ fn toc(blks: &mut Vec<Blk>, pi: usize, entries: Vec<TocEntry>, anchor: &mut Opti
     blks.push(Blk { block: Block::Toc(entries), page: pi, centered: false, goes_on: false });
 }
 
+/// The contents of a scanned book whose own pages of contents could not
+/// be read: lines of leader dots between a title and its page are hard on
+/// a reader of pictures, and where the PDF has no text of its own under
+/// the pictures there is nothing to set them right by ("121
+/// BlackbodyRadiation......13", "21 INHOBUCHOW + o woxiv"). The headings
+/// in the book itself are read well, and such a book numbers them: where
+/// fewer than three in five of its numbered headings are found among the
+/// entries read, the contents are made of the headings instead — every
+/// chapter and every numbered section, in the book's order, with the
+/// page it stands on — and what was read on the pages of the contents is
+/// left out (their page marks stay).
+fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>]) {
+    let letters = |t: &str| -> String { t.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() };
+    let read: std::collections::HashSet<String> = blks
+        .iter()
+        .filter_map(|b| if let Block::Toc(entries) = &b.block { Some(entries) } else { None })
+        .flatten()
+        .map(|e| letters(&format!("{}{}", e.number, plain(&e.title))))
+        .collect();
+    // (the chapters and the numbered sections: the page, how deep, the words)
+    let headings: Vec<(usize, usize, Vec<Inline>)> = blks
+        .iter()
+        .filter_map(|b| match &b.block {
+            Block::Heading { size, text, .. } if *size == CHAPTER => Some((b.page, 0, text.clone())),
+            Block::Heading { text, .. } => crate::structure::section_depth(&plain(text)).map(|depth| (b.page, depth, text.clone())),
+            _ => None,
+        })
+        .collect();
+    let numbered = headings.iter().filter(|h| h.1 > 0).count();
+    let found = headings.iter().filter(|h| h.1 > 0 && read.contains(&letters(&plain(&h.2)))).count();
+    let Some(first) = blks.iter().position(|b| matches!(b.block, Block::Toc(_))) else { return };
+    if numbered < 20 || found * 5 >= numbered * 3 {
+        return;
+    }
+    // (the pages of the contents: from the first on, page after page, as
+    // long as each has entries; what looks like entries further on, a
+    // list of section numbers in the preface, stays what it was read as)
+    let with_entries: std::collections::HashSet<usize> = blks.iter().filter(|b| matches!(b.block, Block::Toc(_))).map(|b| b.page).collect();
+    let from = blks[first].page;
+    let mut to = from;
+    while with_entries.contains(&(to + 1)) {
+        to += 1;
+    }
+    let entries: Vec<TocEntry> = headings
+        .iter()
+        .map(|(page, depth, text)| TocEntry {
+            title: vec![Inline::Text(plain(text).trim().to_string())],
+            page: labels.get(*page).cloned().flatten().unwrap_or_default(),
+            left: 12.0 * depth.saturating_sub(1) as f32,
+            size: if *depth == 0 { BODY + 3.0 } else { BODY },
+            columns: false,
+            number: String::new(),
+            label: Vec::new(),
+            part: false,
+        })
+        .collect();
+    let page = blks[first].page;
+    let mut kept: Vec<Blk> = Vec::with_capacity(blks.len());
+    let mut placed = false;
+    for (k, b) in std::mem::take(blks).into_iter().enumerate() {
+        // (of those pages, the entries and what else was read between
+        // them: nothing there is text of the book)
+        let on_contents = b.page >= from && b.page <= to && k >= first;
+        if !on_contents || matches!(b.block, Block::Anchor(_)) {
+            kept.push(b);
+        } else if !placed {
+            placed = true;
+            kept.push(Blk { block: Block::Toc(entries.clone()), page, centered: false, goes_on: false });
+        }
+    }
+    *blks = kept;
+}
+
 /// How much of block `a` lies inside block `b`, 0 to 1.
 fn inside(a: &Raw, b: &Raw) -> f32 {
     let w = (a.right.min(b.right) - a.left.max(b.left)).max(0.0);
@@ -2328,6 +2486,20 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     } else {
                         for p in ps {
                             match p {
+                                // (a block that is one formula with its number
+                                // written into it, and nothing else: an
+                                // equation set apart, which marker took for
+                                // a line of text. Its key is made of what
+                                // it says, so the keys of the equations
+                                // counted through the book stay as they are.)
+                                Part::Inline(i) if matches!(tidy(i.clone()).as_slice(), [Inline::Math(t)] if untagged(t).1.is_some()) => {
+                                    let one = tidy(i);
+                                    let [Inline::Math(tex)] = one.as_slice() else { unreachable!() };
+                                    let k = format!("{:016x}", fnv(format!("{book} {} numbered {tex}", page.number).as_bytes()));
+                                    checked.push((k.clone(), page.number, Figure { left: b.left, right: b.right, top: b.top, bottom: b.bottom }));
+                                    let (tex, number) = untagged(tex);
+                                    made.push(equation(&[tex], &number.map(|n| format!("({n})")).unwrap_or_default(), k));
+                                }
                                 Part::Inline(i) => {
                                     let i = symbols(breaks(b, tidy(i)));
                                     if has_words(&i) {
@@ -2416,6 +2588,9 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
     let opened: Vec<(Option<String>, Vec<Inline>)> =
         blks.iter().filter_map(|b| if let Block::Heading { size, text, .. } = &b.block { opening(*size).then(|| (labels[b.page].clone(), text.clone())) } else { None }).collect();
     name_entries(&mut blks, &opened);
+    if openers.is_some() {
+        contents_from_headings(&mut blks, &labels);
+    }
     Scan { equations: checked, blks, labels, pdf_pages: pages.iter().map(|p| p.number).collect(), chapter_size }
 }
 
