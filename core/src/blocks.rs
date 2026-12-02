@@ -463,6 +463,19 @@ fn greek_apart(doc: &Doc, spans: &[crate::layout::Span]) -> Vec<crate::layout::S
             out.push(piece);
         }
     }
+    // (an accent drawn over such a letter, a piece of its own that came
+    // behind the letter's whole piece, stands right behind the letter:
+    // before the words that were of that piece, "Ω̇ and the ring area")
+    for k in 2..out.len() {
+        if !matches!(out[k].text.trim(), "˜" | "ˆ" | "˙" | "¨" | "¯" | "ˇ") {
+            continue;
+        }
+        let under = (0..k - 1).rev().find(|&j| !out[j].text.trim().is_empty() && out[j].text.trim().chars().all(|c| GREEK_CAPITALS.contains(c)) && out[j].left < out[k].right() && out[j].right() > out[k].left);
+        if let Some(j) = under {
+            let accent = out.remove(k);
+            out.insert(j + 1, accent);
+        }
+    }
     out
 }
 
@@ -483,7 +496,12 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             let cut = if lead { 1 } else { t.chars().count() - 1 };
             let a: String = t.chars().take(cut).collect();
             let b: String = t.chars().skip(cut).collect();
-            let split_x = s.left + s.width * cut as f32 / n;
+            let mut split_x = s.left + s.width * cut as f32 / n;
+            // (an accent of TeX's is half the type's size wide, whatever
+            // blank the piece has before it: "[ ˆ" and the f under the hat)
+            if trail && !lead && doc.family(s).to_uppercase().starts_with("CM") && b.starts_with(['˜', 'ˆ', '¨', 'ˇ', '¯']) {
+                split_x = split_x.min(s.right() - 0.5 * doc.size_of(s)).max(s.left + 1.0);
+            }
             let mut sa = s.clone();
             sa.text = a;
             sa.width = split_x - s.left;
@@ -492,7 +510,21 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             sb.left = split_x;
             sb.width = s.right() - split_x;
             pieces.push(sa);
-            pieces.push(sb);
+            // ("](ˆ": the closing bracket goes to the formula before it,
+            // and the accent at the other end to the symbol after it)
+            let m = sb.text.chars().count();
+            if lead && m > 1 && sb.text.ends_with(['˜', 'ˆ', '˙', '¨', 'ˇ', '¯']) && sb.text.chars().take(m - 1).any(|c| !c.is_whitespace()) {
+                let cut_x = sb.left + sb.width * (m - 1) as f32 / m as f32;
+                let mut accent = sb.clone();
+                accent.text = sb.text.chars().skip(m - 1).collect();
+                (accent.left, accent.width) = (cut_x, sb.right() - cut_x);
+                sb.text = sb.text.chars().take(m - 1).collect();
+                sb.width = cut_x - sb.left;
+                pieces.push(sb);
+                pieces.push(accent);
+            } else {
+                pieces.push(sb);
+            }
         } else {
             pieces.push(s.clone());
         }
@@ -654,7 +686,9 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
                 let mut letters = s.text.trim().chars().filter(|c| !accent(*c));
                 matches!((letters.next(), letters.next()), (Some(c), None) if c.is_alphabetic())
             };
-            let prose = spans.iter().any(|o| !doc.is_math(o) && !is_bold(o) && o.text.chars().filter(|c| c.is_alphabetic()).count() >= 3);
+            // (or a line with letters of a math font in it: the end of a
+            // sentence, all formula)
+            let prose = spans.iter().any(|o| !is_bold(o) && (o.text.chars().filter(|c| c.is_alphabetic()).count() >= 3 || (doc.is_math(o) && o.text.chars().any(char::is_alphabetic))));
             let bold_symbol = |s: &crate::layout::Span| is_bold(s) && one_letter(s) && s.link.is_none() && prose;
             let bold_letter = bold_symbol(s);
             // an accent drawn over a math symbol (˜ over a) is part of it;
@@ -693,6 +727,15 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         let scripted = spans.get(i + 1).is_some_and(|nx| nx.script != Script::Normal);
         if kinds[i] == K::Text && greek.starts_with(|c: char| GREEK_CAPITALS.contains(c)) && greek.chars().all(|c| GREEK_CAPITALS.contains(c) || ('\u{300}'..='\u{36f}').contains(&c)) && (greek == text || scripted) {
             kinds[i] = K::Math;
+        }
+    }
+    // (… and the accent drawn over it is of that symbol: the hat of Π̂)
+    for i in 0..n {
+        if kinds[i] != K::Math && matches!(spans[i].text.trim(), "˜" | "ˆ" | "˙" | "¨" | "¯" | "ˇ") {
+            let s = &spans[i];
+            if (0..n).any(|j| j != i && kinds[j] == K::Math && spans[j].script == Script::Normal && spans[j].text.trim().chars().all(|c| GREEK_CAPITALS.contains(c)) && spans[j].left < s.right() && spans[j].right() > s.left) {
+                kinds[i] = K::Math;
+            }
         }
     }
     // What stands between two tall brackets of the big-symbol font is the

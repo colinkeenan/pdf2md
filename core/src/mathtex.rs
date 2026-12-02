@@ -1480,7 +1480,10 @@ fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
             let n = s.text.chars().count();
             match s.text.chars().last() {
                 Some(c) if n > 1 && accent(&c.to_string()).is_some() => {
-                    let w = (s.right - s.left) / n as f32;
+                    // (as wide as TeX's accents are, half the type's size:
+                    // "[ ˆ" before an f has a blank of no known width in it)
+                    let even = (s.right - s.left) / n as f32;
+                    let w = if s.family.to_uppercase().starts_with("CM") && c != '˙' { (0.5 * s.size).min(s.right - s.left - 1.0).max(even) } else { even };
                     let mut a = s.clone();
                     a.text = s.text.chars().take(n - 1).collect();
                     a.right = s.right - w;
@@ -1676,7 +1679,8 @@ fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
                 // (over a tall slanted letter, b or d, the bar stands to the
                 // right: its middle may fall just behind the letter's box,
                 // over the letter's index — it begins well inside the letter)
-                let leans = name == "bar" && spans[j].size >= 0.9 * a.size && a.left < spans[j].right - 0.15 * a.size && mid - spans[j].right <= 0.15 * a.size;
+                // (so does a hat or a tilde over an f, which leans furthest)
+                let leans = !matches!(name, "vec" | "not") && spans[j].size >= 0.9 * a.size && a.left < spans[j].right - 0.15 * a.size && mid - spans[j].right <= 0.15 * a.size;
                 spans[j].left <= mid && (spans[j].right >= mid || leans) && ((spans[j].top - a.top).abs() <= 0.75 * a.size || drawn_over)
             })
             // (of a letter and its index, both under the accent's middle,
@@ -5675,6 +5679,22 @@ mod groups_accents_underbraces {
             mk("kµ", 373.0, 387.0, 183.0, 193.0, 10.0, "CMMI7"),
         ];
         assert_eq!(build(&v), "\\tilde{a}_{k\\mu}");
+    }
+
+    #[test]
+    fn hat_over_a_leaning_f() {
+        // [f̂_k(η): the hat comes at the end of the bracket's piece, "[ ˆ",
+        // and stands so far right over the f that its middle is over the
+        // index behind the letter
+        let v = vec![
+            mk("[ ˆ", 253.0, 268.0, 212.0, 225.0, 15.0, "CMR10"),
+            mk("f", 257.0, 264.0, 212.0, 225.0, 15.0, "CMMI10"),
+            mk("k", 264.0, 271.0, 216.0, 226.0, 10.0, "CMMI7"),
+            mk("(", 272.0, 278.0, 212.0, 225.0, 15.0, "CMR10"),
+            mk("η", 278.0, 285.0, 212.0, 225.0, 15.0, "CMMI10"),
+            mk(")", 286.0, 292.0, 212.0, 225.0, 15.0, "CMR10"),
+        ];
+        assert_eq!(build(&v), "[ \\hat{f}_{k} ( \\eta )");
     }
 
     #[test]
