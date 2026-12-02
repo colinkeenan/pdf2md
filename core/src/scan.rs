@@ -112,6 +112,9 @@ struct PageRead {
     blocks: Vec<Raw>,
     /// the page's columns, where the PDF's own text says how they lie
     laid: Option<Laid>,
+    /// all of the sheet is a picture: its ground is not the paper the
+    /// book is printed on (see [`picture_sheet`])
+    ground: bool,
 }
 
 /// The columns of a page set in columns, from the places of the words in
@@ -224,6 +227,10 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
             }
         }
         pages.push(page);
+    }
+    no_blank_pictures(path, &mut pages);
+    if let Some(sheet) = picture_sheet(path, &pages) {
+        pages[0].ground = sheet;
     }
     chapter_labels(&mut pages);
     running_heads(&mut pages);
@@ -997,6 +1004,127 @@ fn place_mark(page: &mut PageRead, words: &[String], label: &str) -> bool {
     }
     page.blocks[k].html.insert_str(at, &format!("<sup>{label}</sup>"));
     true
+}
+
+/// A page, or a piece of one (left, top, right, bottom in points), as the
+/// shades of its dots from 0 (black) to 255 (white), at `dpi` dots per
+/// inch.
+fn shades(path: &Path, page: u32, area: Option<(f32, f32, f32, f32)>, dpi: u32) -> Option<Vec<u8>> {
+    let page = page.to_string();
+    let mut cmd = Command::new("pdftoppm");
+    cmd.args(["-f", &page, "-l", &page, "-r", &dpi.to_string(), "-gray"]);
+    if let Some((left, top, right, bottom)) = area {
+        let k = dpi as f32 / 72.0;
+        let arg = |v: f32| ((v * k).round() as i64).max(0).to_string();
+        cmd.args(["-x", &arg(left), "-y", &arg(top), "-W", &arg(right - left), "-H", &arg(bottom - top)]);
+    }
+    let out = cmd.arg(path).output().ok()?;
+    pgm(&out.stdout).map(<[u8]>::to_vec)
+}
+
+/// The dots of a picture as `pdftoppm -gray` writes it ("P5", how wide,
+/// how high, "255", then a byte for each dot).
+fn pgm(data: &[u8]) -> Option<&[u8]> {
+    let mut at = 0;
+    let mut field = || -> Option<&str> {
+        let start = at + data.get(at..)?.iter().position(|c| !c.is_ascii_whitespace())?;
+        let end = start + data[start..].iter().position(u8::is_ascii_whitespace)?;
+        at = end;
+        std::str::from_utf8(&data[start..end]).ok()
+    };
+    if field()? != "P5" {
+        return None;
+    }
+    let (wide, high): (usize, usize) = (field()?.parse().ok()?, field()?.parse().ok()?);
+    if field()? != "255" {
+        return None;
+    }
+    data.get(at + 1..at + 1 + wide * high).filter(|dots| !dots.is_empty())
+}
+
+/// The shade of the paper among these dots: the shade in the middle of
+/// them all, from the darkest to the lightest.
+fn paper(dots: &[u8]) -> u8 {
+    let mut count = [0usize; 256];
+    for d in dots {
+        count[usize::from(*d)] += 1;
+    }
+    let mut below = 0;
+    (0..=255u8)
+        .find(|shade| {
+            below += count[usize::from(*shade)];
+            2 * below >= dots.len()
+        })
+        .unwrap_or(255)
+}
+
+/// The share of these dots that is darker than a shade.
+fn darker(dots: &[u8], than: f32) -> f32 {
+    dots.iter().filter(|d| f32::from(**d) < than).count() as f32 / dots.len().max(1) as f32
+}
+
+/// Is there nothing in these dots but light paper: not one in a thousand
+/// is darker than it by a tenth? (A drawing of a few thin lines has thirty
+/// in a thousand.)
+fn bare(dots: &[u8]) -> bool {
+    let paper = paper(dots);
+    paper >= 200 && darker(dots, 0.9 * f32::from(paper)) < 0.001
+}
+
+/// A picture with nothing in it is no picture. marker reads an empty page
+/// of a scan (the back of the cover, the last leaf) as one picture of all
+/// the page: the page is empty. What lies within a twenty-fifth of the
+/// sheet from its edges is not looked at: the shadow of the fold, the
+/// edge of the leaf.
+fn no_blank_pictures(path: &Path, pages: &mut [PageRead]) {
+    // (page and block in these lists, the PDF's page, the piece of it)
+    type Piece = (usize, usize, u32, (f32, f32, f32, f32));
+    let todo: Vec<Piece> = pages
+        .iter()
+        .enumerate()
+        .flat_map(|(pi, page)| {
+            let (x, y) = (0.04 * page.width, 0.04 * page.height);
+            page.blocks.iter().enumerate().filter(|(_, b)| matches!(b.kind.as_str(), "Picture" | "Figure")).filter_map(move |(bi, b)| {
+                let area = (b.left.max(x), b.top.max(y), b.right.min(page.width - x), b.bottom.min(page.height - y));
+                (area.2 - area.0 >= 8.0 && area.3 - area.1 >= 8.0).then_some((pi, bi, page.number, area))
+            })
+        })
+        .collect();
+    // looked at on all processors
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let blank: std::sync::Mutex<Vec<(usize, usize)>> = Default::default();
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()).min(todo.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((pi, bi, number, area)) = todo.get(i) else { break };
+                if shades(path, *number, Some(*area), 100).is_some_and(|dots| bare(&dots)) {
+                    blank.lock().unwrap_or_else(|e| e.into_inner()).push((*pi, *bi));
+                }
+            });
+        }
+    });
+    let mut blank = blank.into_inner().unwrap_or_default();
+    // (from the last to the first: the places before one taken out stay)
+    blank.sort();
+    for (pi, bi) in blank.into_iter().rev() {
+        pages[pi].blocks.remove(bi);
+    }
+}
+
+/// Is the first sheet of the PDF a picture from edge to edge — a cover,
+/// with the title lettered on a photograph or a ground of colour? More
+/// than half of it is darker by a fifth than the paper of the pages after
+/// it (of the five next, the one in the middle by its paper). A page of
+/// text is ink over a fifth of it at most. None: these pages do not begin
+/// with the first sheet, or it could not be looked at.
+fn picture_sheet(path: &Path, pages: &[PageRead]) -> Option<bool> {
+    let first = pages.first().filter(|p| p.number == 1)?;
+    let cover = shades(path, first.number, None, 25)?;
+    let mut after: Vec<u8> = pages.iter().skip(1).take(5).filter_map(|p| shades(path, p.number, None, 25)).map(|dots| paper(&dots)).collect();
+    after.sort_unstable();
+    let white = after.get(after.len() / 2).copied().unwrap_or(255);
+    Some(darker(&cover, 0.8 * f32::from(white)) > 0.5)
 }
 
 /// The words in a block's area of a page (see [`area_lines`]).
@@ -2331,12 +2459,14 @@ fn inside(a: &Raw, b: &Raw) -> f32 {
 
 /// Is this page the book's cover? The first sheet of the PDF, a picture
 /// over a third of it or more, and only a few words (the title, the
-/// author) besides.
+/// author) besides. Or all of the sheet is a picture, whatever marker
+/// took for the picture on it (the drawing in the middle of a photograph,
+/// with the title above it as headings).
 fn is_cover(page: &PageRead) -> bool {
     let sheet = page.width * page.height;
     let picture = page.blocks.iter().filter(|b| b.kind == "Picture" || b.kind == "Figure").map(|b| (b.right - b.left) * (b.bottom - b.top)).fold(0.0, f32::max);
     let words: usize = page.blocks.iter().filter(|b| b.kind != "Picture" && b.kind != "Figure").map(|b| plain(&all_inline(&b.html)).split_whitespace().count()).sum();
-    page.number == 1 && sheet > 0.0 && picture >= sheet / 3.0 && words <= 30
+    page.number == 1 && sheet > 0.0 && (picture >= sheet / 3.0 || page.ground) && words <= 30
 }
 
 fn ends_sentence(t: &str) -> bool {
@@ -3026,6 +3156,26 @@ mod tests {
     }
 
     #[test]
+    fn bare_paper_is_no_picture() {
+        // (as pdftoppm writes it)
+        let file = |dots: &[u8]| [b"P5\n40 25\n255\n".as_slice(), dots].concat();
+        let mut dots = vec![254u8; 1000];
+        assert_eq!(pgm(&file(&dots)), Some(dots.as_slice()));
+        assert_eq!(pgm(b"P6\n40 25\n255\n"), None);
+        assert_eq!(pgm(&file(&dots)[..500]), None);
+        // paper with the grain of a scan, and a crease in it
+        dots[17] = 239;
+        assert!(bare(&dots));
+        // a thin line drawn across it
+        dots[400..440].fill(90);
+        assert_eq!(paper(&dots), 254);
+        assert!(!bare(&dots));
+        // a photograph in the dark is not paper
+        assert!(!bare(&[12u8; 1000]));
+        assert!(darker(&[12u8; 1000], 0.8 * 254.0) > 0.5);
+    }
+
+    #[test]
     fn the_cover_is_one_picture() {
         let cover = parse_page(
             1,
@@ -3046,6 +3196,15 @@ mod tests {
             })
             .collect();
         assert_eq!(kinds, ["figure 398x600", "figure 396x377", "para A. Zee"]);
+        // The title read as headings over a small picture, on a sheet that
+        // is all a picture: the cover. On a sheet of paper: a title page.
+        let read = "page\t595.3\t841.9\nblock\tText\t225.6\t98.2\t359.1\t125.9\t1\t<p>THIRD EDITION</p>\nblock\tSectionHeader\t81.7\t168.1\t505.8\t335.1\t2\t<h1>UANTUM MECHANICS</h1>\nblock\tFigure\t103.5\t497.2\t487.1\t673.6\t3\t\nblock\tText\t479.0\t766.7\t581.8\t792.1\t1\t<p>WILEY</p>";
+        let mut photograph = parse_page(1, read);
+        photograph.ground = true;
+        let scan = build(&[photograph], "book");
+        assert!(matches!(scan.blks.as_slice(), [Blk { block: Block::Figure { area, .. }, .. }] if area.right - area.left > 890.0 && area.bottom - area.top > 1260.0));
+        let scan = build(&[parse_page(1, read)], "book");
+        assert!(scan.blks.iter().any(|b| matches!(b.block, Block::Heading { .. })));
         // words that lie on a picture are part of it
         let lettered = parse_page(3, "page\t400.0\t600.0\nblock\tPicture\t50.0\t50.0\t350.0\t300.0\t0\t\nblock\tText\t100.0\t100.0\t200.0\t120.0\t1\t<p>x axis</p>\nblock\tText\t50.0\t320.0\t350.0\t340.0\t1\t<p>Below it.</p>");
         let scan = build(&[lettered], "book");
