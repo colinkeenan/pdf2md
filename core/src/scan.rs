@@ -3222,9 +3222,15 @@ fn imprints(pages: &[PageRead]) -> Vec<PageRead> {
 
 /// How wide the text is set: the usual width of a full paragraph.
 fn measure(pages: &[PageRead]) -> Option<f32> {
-    let mut widths: Vec<f32> = pages.iter().flat_map(|p| p.blocks.iter().filter(|b| b.kind == "Text" && b.right - b.left > 0.7 * p.width).map(|b| b.right - b.left)).collect();
-    widths.sort_by(f32::total_cmp);
-    widths.get(widths.len() / 2).copied()
+    let middle = |mut widths: Vec<f32>| {
+        widths.sort_by(f32::total_cmp);
+        widths.get(widths.len() / 2).copied()
+    };
+    let wider = |share: f32, high: f32| pages.iter().flat_map(|p| p.blocks.iter().filter(move |b| b.kind == "Text" && b.right - b.left > share * p.width && b.bottom - b.top >= high).map(|b| b.right - b.left)).collect::<Vec<f32>>();
+    // (A book that sets its text beside a wide margin has no block seven
+    // tenths of the page wide: its measure is that of its paragraphs of
+    // several lines, which are all as wide as it.)
+    middle(wider(0.7, 0.0)).or_else(|| middle(wider(0.4, 30.0)))
 }
 
 /// Where the text starts on a page, and where its lines end at the latest.
@@ -5011,6 +5017,19 @@ mod tests {
         let mut pages = vec![page(21, &text), page(22, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n")), page(23, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n"))];
         repeated_foot_lines(&mut pages);
         assert!(pages.iter().all(|p| p.blocks.iter().all(|b| b.kind != "FootLine")));
+    }
+
+    #[test]
+    fn the_measure_of_a_book_set_beside_a_wide_margin() {
+        let text = |left: f32, right: f32, top: f32, bottom: f32| format!("block\tText\t{left}\t{top}\t{right}\t{bottom}\t0\t<p>Words of a paragraph.</p>\n");
+        let page = |blocks: &str| parse_page(1, &format!("page\t514.0\t700.0\n{blocks}"));
+        // paragraphs of several lines, 325 wide in a page of 514; a line
+        // and a narrow note beside them tell nothing
+        let beside = page(&format!("{}{}{}{}", text(148.0, 473.0, 40.0, 100.0), text(148.0, 472.0, 110.0, 180.0), text(148.0, 300.0, 190.0, 201.0), text(20.0, 130.0, 300.0, 380.0)));
+        assert_eq!(measure(std::slice::from_ref(&beside)), Some(325.0));
+        // (blocks seven tenths of the page wide: theirs, as before)
+        let across = page(&format!("{}{}", text(60.0, 480.0, 40.0, 52.0), text(148.0, 473.0, 110.0, 180.0)));
+        assert_eq!(measure(&[across]), Some(420.0));
     }
 
     #[test]

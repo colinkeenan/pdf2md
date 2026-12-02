@@ -2081,27 +2081,31 @@ pub fn caption(inl: &[Inline]) -> Option<(&'static str, String)> {
     // spacetime diagram …")
     let whole = |n: &str| n.strip_suffix('.').is_some_and(|d| !d.is_empty() && d.len() <= 3 && d.bytes().all(|c| c.is_ascii_digit()));
     let colon = |t: &str| t.split_whitespace().nth(1).is_some_and(|n| (n.ends_with(':') && n.len() > 1) || (whole(n) && t.split_whitespace().nth(2).is_some_and(|w| w.starts_with(char::is_uppercase))));
+    // (… or the word in capitals, as some books set it over a caption:
+    // "FIGURE 1.7 A Lorentz transformation …" — no sentence begins so)
+    let capitals = |t: &str| ["FIGURE ", "TABLE "].iter().any(|w| t.trim_start().strip_prefix(w).is_some_and(|r| r.trim_start().starts_with(|c: char| c.is_ascii_digit() || (c.is_ascii_uppercase() && r.trim_start()[1..].starts_with('.')))));
     let t = match first {
         Inline::Strong(t) => t,
-        Inline::Text(t) if colon(t) => t,
+        Inline::Text(t) if colon(t) || capitals(t) => t,
         _ => return None,
     };
     let (kind, rest) = match t.trim_start() {
-        t if t.starts_with("Figure ") => ("figure", &t[7..]),
-        t if t.starts_with("Table ") => ("table", &t[6..]),
+        t if t.starts_with("Figure ") || t.starts_with("FIGURE ") => ("figure", &t[7..]),
+        t if t.starts_with("Table ") || t.starts_with("TABLE ") => ("table", &t[6..]),
         _ => return None,
     };
     let n: String = rest.trim_start().chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '.').collect();
-    let numbered = whole(&n);
+    // (in capitals a whole number is enough: "TABLE 3 Units")
+    let numbered = whole(&n) || (capitals(t) && n.trim_end_matches('.').bytes().all(|c| c.is_ascii_digit()) && !n.is_empty());
     let n = n.trim_end_matches('.');
     ((n.contains('.') || numbered) && n.starts_with(|c: char| c.is_ascii_alphanumeric())).then(|| (kind, n.to_string()))
 }
 
-/// Does a line start like a caption ("Fig. 1.1", "Figure 4.1", "Table 2.1")?
-/// Such a line is no heading, however short and bold.
+/// Does a line start like a caption ("Fig. 1.1", "Figure 4.1", "Table 2.1",
+/// "FIGURE 4.1")? Such a line is no heading, however short and bold.
 pub fn starts_like_caption(t: &str) -> bool {
     let t = t.trim_start();
-    ["Fig. ", "Figure ", "Table "].iter().any(|w| {
+    ["Fig. ", "Figure ", "Table ", "FIGURE ", "TABLE "].iter().any(|w| {
         t.strip_prefix(w).is_some_and(|r| {
             let n: String = r.trim_start().chars().take_while(|c| !c.is_whitespace()).collect();
             n.starts_with(|c: char| c.is_ascii_alphanumeric()) && n.contains('.') && n.chars().any(|c| c.is_ascii_digit())
@@ -2527,6 +2531,14 @@ mod tests {
         assert_eq!(caption(&[Inline::Text("Figure 4.1 shows the levels".into())]), None);
         assert_eq!(caption(&[Inline::Text("Figure 4.1: The levels".into())]), Some(("figure", "4.1".into())));
         assert_eq!(caption(&[Inline::Text("Table B.2: Constants".into())]), Some(("table", "B.2".into())));
+        // the word in capitals, bold or not: a caption (a number follows it)
+        assert_eq!(caption(&[Inline::Text("FIGURE 1.1 In Newtonian spacetime there is".into())]), Some(("figure", "1.1".into())));
+        assert_eq!(caption(&[Inline::Strong("FIGURE 1.7".into()), Inline::Text(" A Lorentz transformation".into())]), Some(("figure", "1.7".into())));
+        assert_eq!(caption(&[Inline::Text("TABLE 3 Units of the fields".into())]), Some(("table", "3".into())));
+        assert_eq!(caption(&[Inline::Text("FIGURE B.2 The exponential map".into())]), Some(("figure", "B.2".into())));
+        assert_eq!(caption(&[Inline::Text("FIGURE SKATING is a sport".into())]), None);
+        assert_eq!(caption(&[Inline::Text("TABLE OF CONTENTS".into())]), None);
+        assert!(starts_like_caption("FIGURE 2.21 The line element"));
         assert!(starts_like_caption("Fig. 3.12 Energy levels"));
         assert!(starts_like_caption("Table 2.1 Solutions"));
         assert!(!starts_like_caption("Figures of merit"));
