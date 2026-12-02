@@ -126,6 +126,11 @@ struct Laid {
     top: f32,
     bottom: f32,
     columns: Vec<Vec<(bool, String)>>,
+    /// the entries of an index read from where its lines stand (see
+    /// [`lay_index`]), column by column: how deep each is set in under
+    /// the entry above it (0: an entry, 1: one under it), and its text.
+    /// Empty: `columns` says it all.
+    entries: Vec<Vec<(usize, Vec<Inline>)>>,
 }
 
 fn parse_page(number: u32, text: &str) -> PageRead {
@@ -234,8 +239,9 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
     }
     chapter_labels(&mut pages);
     running_heads(&mut pages);
-    // Footnotes whose marks marker did not read: looked for on the
-    // pictures of their pages.
+    // Footnotes whose marks marker did not read as marks: those it read
+    // as something else; then looked for on the pictures of their pages.
+    marks_in_text(&mut pages);
     find_marks(path, &dir, &py, &mut pages);
     // A line of which marker read too little for the room it takes
     // ("cm." in a box four times as wide: the page says "p.   cm."): the
@@ -260,7 +266,23 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
     }
     // A page in columns (an index): how its columns lie, by the words
     // of the PDF's own text.
+    // The index: from the page headed "Index" on, while the pages are
+    // columns of entries with page numbers and no other heading comes.
+    let mut in_index = false;
     for page in pages.iter_mut() {
+        let heads: Vec<String> = page.blocks.iter().filter(|b| b.kind == "SectionHeader").map(|b| plain(&all_inline(&b.html)).trim().to_lowercase()).collect();
+        let opens = heads.iter().any(|h| h == "index");
+        if opens {
+            in_index = true;
+        } else if heads.iter().any(|h| h.chars().count() > 2) {
+            in_index = false;
+        }
+        if in_index {
+            page.laid = lay_index(page, &index_lines(path, &dir, page.number));
+            in_index = page.laid.is_some() || opens;
+        }
+    }
+    for page in pages.iter_mut().filter(|p| p.laid.is_none()) {
         let many_lines = page.blocks.iter().any(|b| b.lines >= 20 && b.right - b.left > 0.6 * page.width);
         if columns(page).is_some() || many_lines {
             page.laid = lay_columns(page, &page_words(path, page.number));
@@ -681,7 +703,319 @@ fn lay_columns(page: &PageRead, words: &[Word]) -> Option<Laid> {
             .collect()
     };
     let columns = vec![column(l), column(r)];
-    Some(Laid { top, bottom, columns })
+    Some(Laid { top, bottom, columns, entries: Vec::new() })
+}
+
+/// The words Tesseract sees on a page, in its own lines, each from the
+/// left, in points. Kept in the cache beside the pages (`ixNNNN.tsv`):
+/// they are asked for where a page's columns must be known and the PDF
+/// has no text of its own to say how the words stand.
+fn seen_lines(path: &Path, dir: &Path, page: u32) -> Vec<Vec<Word>> {
+    let file = dir.join(format!("ix{page:04}.tsv"));
+    let tsv = match std::fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(_) => {
+            let n = page.to_string();
+            let Ok(cut) = Command::new("pdftoppm").args(["-f", &n, "-l", &n, "-r", "300", "-gray", "-png"]).arg(path).output() else { return Vec::new() };
+            let read = Command::new("tesseract").args(["-", "-", "--psm", "6", "tsv"]).env("OMP_THREAD_LIMIT", "1").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn();
+            let Ok(mut read) = read else { return Vec::new() };
+            if let Some(mut pipe) = read.stdin.take() {
+                use std::io::Write;
+                let _ = pipe.write_all(&cut.stdout);
+            }
+            let Ok(out) = read.wait_with_output() else { return Vec::new() };
+            let t = String::from_utf8_lossy(&out.stdout).into_owned();
+            if !t.trim().is_empty() {
+                let _ = std::fs::write(&file, &t);
+            }
+            t
+        }
+    };
+    seen_words(&tsv)
+}
+
+/// Tesseract's table of what it read (`tsv`: level, page, block,
+/// paragraph, line, word, left, top, width, height, confidence, text, in
+/// the pixels of a picture at 300 dots per inch): the words, line by line.
+fn seen_words(tsv: &str) -> Vec<Vec<Word>> {
+    let k = 72.0 / 300.0;
+    let mut lines: Vec<((u32, u32, u32), Vec<Word>)> = Vec::new();
+    for row in tsv.lines().skip(1) {
+        let f: Vec<&str> = row.split('\t').collect();
+        if f.len() < 12 || f[0] != "5" || f[11].trim().is_empty() {
+            continue;
+        }
+        let num = |i: usize| f[i].parse::<f32>().unwrap_or(0.0);
+        let key = (f[2].parse().unwrap_or(0), f[3].parse().unwrap_or(0), f[4].parse().unwrap_or(0));
+        let w = Word { left: num(6) * k, top: num(7) * k, right: (num(6) + num(8)) * k, bottom: (num(7) + num(9)) * k, text: f[11].trim().to_string() };
+        match lines.last_mut() {
+            Some((at, line)) if *at == key => line.push(w),
+            _ => lines.push((key, vec![w])),
+        }
+    }
+    lines.into_iter().map(|(_, l)| l).collect()
+}
+
+/// The words of a page line by line, for reading the columns of an index:
+/// the PDF's own where it has text (words at one height are a line), else
+/// what Tesseract sees.
+fn index_lines(path: &Path, dir: &Path, page: u32) -> Vec<Vec<Word>> {
+    let mut own = page_words(path, page);
+    if own.len() < 20 {
+        return seen_lines(path, dir, page);
+    }
+    let middle = |w: &Word| (w.top + w.bottom) / 2.0;
+    own.sort_by(|a, b| middle(a).total_cmp(&middle(b)));
+    let mut lines: Vec<Vec<Word>> = Vec::new();
+    for w in own {
+        match lines.last_mut() {
+            Some(line) if middle(&w) - middle(&line[0]) < 0.6 * (line[0].bottom - line[0].top).max(4.0) => line.push(w),
+            _ => lines.push(vec![w]),
+        }
+    }
+    for line in lines.iter_mut() {
+        line.sort_by(|a, b| a.left.total_cmp(&b.left));
+    }
+    lines
+}
+
+/// For each of `own` (lines as one reader has them, in order) the line of
+/// `read` (another reader's, in the same order, some missing on either
+/// side) that is the same line: the pairing, in order, in which the
+/// paired lines are most alike.
+fn pair_lines(own: &[String], read: &[String]) -> Vec<Option<usize>> {
+    let (n, m) = (own.len(), read.len());
+    let score: Vec<Vec<f32>> = own.iter().map(|a| read.iter().map(|b| alike(a, b) - 0.4).collect()).collect();
+    let mut best = vec![vec![0.0f32; m + 1]; n + 1];
+    for i in 1..=n {
+        for j in 1..=m {
+            best[i][j] = best[i - 1][j].max(best[i][j - 1]).max(best[i - 1][j - 1] + score[i - 1][j - 1]);
+        }
+    }
+    let mut out = vec![None; n];
+    let (mut i, mut j) = (n, m);
+    while i > 0 && j > 0 {
+        if best[i][j] == best[i - 1][j] {
+            i -= 1;
+        } else if best[i][j] == best[i][j - 1] {
+            j -= 1;
+        } else {
+            out[i - 1] = Some(j - 1);
+            i -= 1;
+            j -= 1;
+        }
+    }
+    out
+}
+
+/// A page of an index, read from where its lines stand: marker gives
+/// such a page as a table, row by row across its columns, and an entry
+/// that is set in under another, or goes on in a second line, looks like
+/// any other. `lines`: the page's words in lines (see [`index_lines`]).
+///
+/// A line is cut where a wide gap parts its words: the pieces are the
+/// lines of the columns. The places where many pieces begin show the
+/// columns (those far apart) and, within a column, how deep a line is
+/// set in. The deepest step, if it is much deeper than the first, is that
+/// of a line that goes on from the one before; where there is but one
+/// step, such a line follows a comma or a hyphen, or begins with a page
+/// number, and any other line set in is an entry under the one above.
+/// The text of a line is marker's where it has the line (it reads
+/// better): the cells of its table column by column, in order, paired
+/// with the lines found here; else the words as they were seen, mended
+/// by marker's.
+fn lay_index(page: &PageRead, lines: &[Vec<Word>]) -> Option<Laid> {
+    let table = |b: &Raw| matches!(b.kind.as_str(), "Table" | "TableOfContents" | "Form");
+    let mut body: Vec<&Raw> = page.blocks.iter().filter(|b| !matches!(b.kind.as_str(), "PageHeader" | "PageFooter" | "SectionHeader" | "Picture" | "Figure") && b.bottom > 0.06 * page.height).collect();
+    // (a table down half the page and more is the index: a line of text
+    // under it, the publisher's at the foot of the page, is not)
+    if body.iter().filter(|b| table(b)).map(|b| b.bottom - b.top).sum::<f32>() >= 0.5 * page.height {
+        body.retain(|b| table(b));
+    }
+    if body.is_empty() {
+        return None;
+    }
+    let (top, bottom) = (body.iter().map(|b| b.top).fold(f32::MAX, f32::min) - 3.0, body.iter().map(|b| b.bottom).fold(0.0, f32::max) + 5.0);
+    // the pieces: (where it begins, how high it stands, its words, how
+    // wide a letter of it is)
+    let mut pieces: Vec<(f32, f32, String, f32)> = Vec::new();
+    for line in lines {
+        let mut run: Vec<&Word> = Vec::new();
+        let mut flush = |run: &mut Vec<&Word>| {
+            if let Some(first) = run.first() {
+                let text = run.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ");
+                let letter = (run[run.len() - 1].right - first.left) / text.chars().count().max(1) as f32;
+                pieces.push((first.left, (first.top + first.bottom) / 2.0, text, letter));
+            }
+            run.clear();
+        };
+        for w in line.iter().filter(|w| (top..=bottom).contains(&((w.top + w.bottom) / 2.0)) && w.text.chars().any(char::is_alphanumeric)) {
+            if run.last().is_some_and(|p| w.left - p.right > 14.0) {
+                flush(&mut run);
+            }
+            run.push(w);
+        }
+        flush(&mut run);
+    }
+    if pieces.len() < 12 {
+        return None;
+    }
+    // where pieces begin: places three of them or more share
+    let mut starts: Vec<f32> = pieces.iter().map(|p| p.0).collect();
+    starts.sort_by(f32::total_cmp);
+    let mut groups: Vec<Vec<f32>> = Vec::new();
+    for s in starts {
+        match groups.last_mut() {
+            Some(g) if s - g[g.len() - 1] <= 3.5 => g.push(s),
+            _ => groups.push(vec![s]),
+        }
+    }
+    let places: Vec<(f32, usize)> = groups.iter().filter(|g| g.len() >= 3).map(|g| (g.iter().sum::<f32>() / g.len() as f32, g.len())).collect();
+    // the columns: a place far to the right of the one before begins one
+    let mut cols: Vec<Vec<(f32, usize)>> = Vec::new();
+    for p in places {
+        match cols.last_mut() {
+            Some(c) if p.0 - c[c.len() - 1].0 <= 60.0 => c.push(p),
+            _ => cols.push(vec![p]),
+        }
+    }
+    cols.retain(|c| c.iter().map(|p| p.1).sum::<usize>() >= 6);
+    if cols.len() < 2 {
+        return None;
+    }
+    // (a column with one entry or two, all else set in under them: the
+    // column begins where those begin. And the columns of a page stand
+    // evenly apart: a middle one that would begin a step late, with no
+    // entry at all, begins where the others say.)
+    for k in 0..cols.len() {
+        let (first, after) = (cols[k][0].0, if k > 0 { cols[k - 1][cols[k - 1].len() - 1].0 + 40.0 } else { f32::MIN });
+        let lone: Vec<f32> = pieces.iter().map(|p| p.0).filter(|x| *x < first - 5.0 && *x > first - 30.0 && *x > after).collect();
+        if !lone.is_empty() {
+            cols[k].insert(0, (lone.iter().sum::<f32>() / lone.len() as f32, lone.len()));
+        }
+    }
+    for k in 1..cols.len().saturating_sub(1) {
+        let even = cols[0][0].0 + (cols[cols.len() - 1][0].0 - cols[0][0].0) * k as f32 / (cols.len() - 1) as f32;
+        if cols[k][0].0 - even > 4.0 && cols[k][0].0 - even < 30.0 {
+            cols[k].insert(0, (even, 0));
+        }
+    }
+    // how deep lines are set in, on this page: the steps (a place few
+    // lines share is none: a smudge at the edge of a scan moves a line)
+    let mut offsets: Vec<f32> = cols.iter().flat_map(|c| c.iter().skip(1).filter(|p| p.1 >= 4).map(|p| p.0 - c[0].0)).filter(|o| *o > 4.0).collect();
+    offsets.sort_by(f32::total_cmp);
+    let mut steps: Vec<Vec<f32>> = Vec::new();
+    for o in offsets {
+        match steps.last_mut() {
+            Some(g) if o - g[0] <= 6.5 => g.push(o),
+            _ => steps.push(vec![o]),
+        }
+    }
+    let steps: Vec<f32> = steps.iter().map(|g| g.iter().sum::<f32>() / g.len() as f32).collect();
+    let goes_on_at = (steps.len() >= 2 && steps[steps.len() - 1] >= 2.5 * steps[0]).then_some(steps.len());
+    if std::env::var_os("PDF2MD_SCANDEBUG").is_some() {
+        eprintln!("INDEX page {} columns {:?} steps {steps:?} goes on at {goes_on_at:?}", page.number, cols);
+    }
+    // marker's reading: the cells of its table, column by column
+    let tables: Vec<&&Raw> = body.iter().filter(|b| matches!(b.kind.as_str(), "Table" | "TableOfContents" | "Form")).collect();
+    let mut read: Vec<Vec<String>> = vec![Vec::new(); cols.len()];
+    let mut pool: Vec<String> = Vec::new();
+    for b in &tables {
+        let rows: Vec<Vec<String>> = b
+            .html
+            .split("<tr")
+            .skip(1)
+            .map(|row| {
+                let row = row.split("</tr>").next().unwrap_or("");
+                row.split("<td").flat_map(|p| p.split("<th")).skip(1).filter_map(|cell| cell.split_once('>')).map(|(_, rest)| plain(&all_inline(rest.split("</td>").next().unwrap_or("").split("</th>").next().unwrap_or(""))).trim().to_string()).collect()
+            })
+            .collect();
+        let even = rows.iter().filter(|r| r.len() == cols.len()).count() * 10 >= rows.len() * 9;
+        for row in rows {
+            for (c, cell) in row.into_iter().enumerate().filter(|(_, cell)| !cell.is_empty()) {
+                if even && tables.len() == 1 && c < cols.len() {
+                    read[c].push(cell);
+                } else {
+                    pool.push(cell);
+                }
+            }
+        }
+    }
+    for b in body.iter().filter(|b| !matches!(b.kind.as_str(), "Table" | "TableOfContents" | "Form")) {
+        pool.extend(if b.text.len() >= 2 { b.text.clone() } else { vec![plain(&all_inline(&b.html))] });
+    }
+    let known = Known::of(&read.iter().flatten().chain(&pool).cloned().collect::<Vec<_>>());
+    let mut entries: Vec<Vec<(usize, Vec<Inline>)>> = Vec::new();
+    for (ci, c) in cols.iter().enumerate() {
+        let (edge, right) = (c[0].0, cols.get(ci + 1).map_or(f32::MAX, |n| n[0].0 - 6.0));
+        let mut mine: Vec<&(f32, f32, String, f32)> = pieces.iter().filter(|p| p.0 >= edge - 6.0 && p.0 < right).collect();
+        mine.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let own: Vec<String> = mine.iter().map(|p| p.2.clone()).collect();
+        let paired = pair_lines(&own, &read[ci]);
+        // (level, the lines of the entry: the first, and those that go on)
+        let mut column: Vec<(usize, Vec<(bool, String)>)> = Vec::new();
+        // (the end of a cell of marker's that is the next line too, which
+        // marker read into the cell of the line above: that line's text)
+        let mut carried: Option<String> = None;
+        for (k, p) in mine.iter().enumerate() {
+            // (a line is read once: what was seen at the height of a line
+            // that marker has, beside it, is a piece of that line torn off
+            // by a blot; and a letter or two alone are none)
+            let torn = paired[k].is_none() && (0..mine.len()).any(|o| paired[o].is_some() && (mine[o].1 - p.1).abs() < 4.5);
+            if torn || (paired[k].is_none() && p.2.chars().filter(|c| c.is_alphanumeric()).count() < 3) {
+                continue;
+            }
+            let mut begins = p.0;
+            let text = match (carried.take(), paired[k]) {
+                (Some(rest), None) => rest,
+                (_, Some(j)) => {
+                    let cell = &read[ci][j];
+                    // (seen without its first letters, lost in the shadow
+                    // of the binding: it begins that much further left)
+                    let head: String = p.2.chars().filter(|c| c.is_alphanumeric()).take(6).flat_map(char::to_lowercase).collect();
+                    let flat: String = cell.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect();
+                    if let Some(lost) = flat.find(&head).filter(|at| head.chars().count() >= 4 && *at > 0 && *at <= 4) {
+                        begins -= lost as f32 * p.3;
+                    }
+                    // (two lines in one cell: the words at its end that
+                    // are the next line, which has no cell of its own)
+                    let next = mine.get(k + 1).filter(|_| paired.get(k + 1) == Some(&None)).map(|n| n.2.as_str());
+                    let cut = next.and_then(|next| {
+                        cell.char_indices().filter(|(_, c)| *c == ' ').map(|(at, _)| (alike(&cell[at..], next), at)).filter(|(score, at)| *score >= 0.7 && cell[..*at].chars().count() >= 4).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, at)| at)
+                    });
+                    match cut {
+                        Some(at) => {
+                            carried = Some(cell[at..].trim().to_string());
+                            cell[..at].trim().to_string()
+                        }
+                        // (marker's cell, unless it holds far more than this line)
+                        None if cell.chars().count() <= 3 * p.2.chars().count() / 2 + 6 => cell.clone(),
+                        None => known.mend(&p.2),
+                    }
+                }
+                (None, None) => match pool.iter().enumerate().map(|(j, t)| (alike(t, &p.2), j)).max_by(|a, b| a.0.total_cmp(&b.0)) {
+                    Some((score, j)) if score >= 0.72 => pool.swap_remove(j),
+                    _ => known.mend(&p.2),
+                },
+            };
+            let set_in = begins - edge;
+            let level = if set_in <= steps.first().map_or(4.0, |s| (0.35 * s).max(4.0)) { 0 } else { 1 + (0..steps.len()).min_by(|a, b| (steps[*a] - set_in).abs().total_cmp(&(steps[*b] - set_in).abs())).unwrap_or(0) };
+            let goes_on = level > 0
+                && column.last().is_some_and(|(_, lines)| {
+                    let before = lines[lines.len() - 1].1.trim_end();
+                    goes_on_at == Some(level) || before.ends_with([',', '-', '–']) || text.starts_with(|ch: char| ch.is_ascii_digit())
+                });
+            match column.last_mut() {
+                Some((_, lines)) if goes_on => lines.push((true, text)),
+                _ => column.push((level.min(goes_on_at.map_or(usize::MAX, |g| g - 1)), vec![(false, text)])),
+            }
+        }
+        entries.push(column.into_iter().flat_map(|(level, lines)| join_lines(&lines).into_iter().map(move |t| (level, t))).filter(|(_, t)| has_words(t)).collect());
+    }
+    // (an index: its entries have page numbers)
+    let all = entries.iter().flatten().count();
+    let numbered = entries.iter().flatten().filter(|(_, t)| plain(t).chars().any(|c| c.is_ascii_digit())).count();
+    (all >= 10 && numbered * 5 >= all * 2).then_some(Laid { top, bottom, columns: vec![Vec::new(); entries.len()], entries })
 }
 
 /// The displayed equations read a second time, by the math recognizer
@@ -794,6 +1128,85 @@ fn unmarked(page: &PageRead) -> Vec<String> {
     out
 }
 
+/// A footnote's mark that marker read, but not as a raised number: the
+/// number of a note of this page (or of the page before or after) that
+/// has no mark,
+///
+/// * as a formula that is nothing but an exponent, `^{20}`;
+/// * as the exponent of words read as a formula, `Pauli\ equation^{67}`
+///   (the words are the text's, in italics);
+/// * as a plain number of two figures right behind a word, "by Becquerel
+///   14 in 1896", if the page has that number so only once.
+///
+/// It is made the raised number it is.
+fn marks_in_text(pages: &mut [PageRead]) {
+    let missing: Vec<Vec<String>> = pages.iter().map(unmarked).collect();
+    let body = |b: &Raw| !matches!(b.kind.as_str(), "Footnote" | "PageHeader" | "PageFooter" | "Equation" | "Table" | "TableOfContents" | "Form" | "Picture" | "Figure" | "Code");
+    const OPEN: &str = "<math display=\"inline\">";
+    for (i, labels) in missing.iter().enumerate() {
+        'label: for label in labels {
+            let around = [Some(i), i.checked_sub(1), (i + 1 < pages.len()).then_some(i + 1)];
+            // a formula that is the mark, or ends in it behind words
+            for p in around.iter().flatten() {
+                for b in pages[*p].blocks.iter_mut().filter(|b| body(b)) {
+                    for end in [format!("^{{{label}}}</math>"), format!("^{label}</math>")] {
+                        let Some(at) = b.html.find(&end) else { continue };
+                        let Some(from) = b.html[..at].rfind(OPEN) else { continue };
+                        let base = b.html[from + OPEN.len()..at].trim().trim_end_matches("{}").trim().to_string();
+                        let words = !base.is_empty() && base.chars().all(|c| c.is_alphabetic() || c == '\\' || c == ' ') && base.chars().filter(|c| c.is_alphabetic()).count() >= 4 && !base.contains("\\\\");
+                        if !(base.is_empty() || words) {
+                            continue;
+                        }
+                        let text = base.replace("\\ ", " ").replace('\\', " ");
+                        let written = if base.is_empty() { format!("<sup>{label}</sup>") } else { format!("<i>{}</i><sup>{label}</sup>", text.split_whitespace().collect::<Vec<_>>().join(" ")) };
+                        b.html.replace_range(from..at + end.len(), &written);
+                        continue 'label;
+                    }
+                }
+            }
+            // a plain number behind a word, once on the page
+            if label.len() != 2 {
+                continue;
+            }
+            for p in around.iter().flatten() {
+                let mut places: Vec<(usize, usize)> = Vec::new();
+                let mut elsewhere = 0;
+                for (k, b) in pages[*p].blocks.iter().enumerate().filter(|(_, b)| body(b)) {
+                    let h = &b.html;
+                    for (at, _) in h.match_indices(label.as_str()) {
+                        let before = &h[..at];
+                        let after = &h[at + label.len()..];
+                        if before.ends_with(|c: char| c.is_ascii_digit() || c == '.' || c == ',') || after.starts_with(|c: char| c.is_ascii_digit()) {
+                            continue;
+                        }
+                        // (not in a formula or a tag)
+                        if before.rfind("<math").is_some_and(|m| !before[m..].contains("</math>")) || before.rfind('<').is_some_and(|m| !before[m..].contains('>')) {
+                            continue;
+                        }
+                        let word: String = before.trim_end_matches(' ').chars().rev().skip_while(|c| ".,;:)”\"'".contains(*c)).take_while(|c| c.is_alphabetic()).collect();
+                        let spaced = before.len() - before.trim_end_matches(' ').len() <= 1;
+                        let ends = after.is_empty() || after.starts_with([' ', '.', ',', ';', ':', ')', '<']);
+                        let word: String = word.chars().rev().collect::<String>().to_lowercase();
+                        // (not what a number follows in a sentence: "Chapter 12", "about 15")
+                        let counted = ["page", "pages", "chapter", "chapters", "section", "sections", "figure", "figures", "table", "tables", "problem", "problems", "example", "examples", "equation", "equations", "appendix", "least", "most", "about", "than", "over", "under", "nearly", "only", "with", "from", "into", "between", "volume", "number", "order", "step", "case", "rule", "level", "state", "when", "that", "this", "these", "those", "have", "some", "were", "been", "each", "there", "their", "what", "which", "where", "while", "after", "before", "until", "around", "almost", "roughly", "exactly", "another", "other", "first", "last", "next", "took", "takes", "needs", "need", "gives", "contains", "has", "had", "are", "was", "the", "and", "for", "all"].contains(&word.as_str());
+                        if spaced && ends && word.chars().count() >= 4 && !counted {
+                            places.push((k, at));
+                        } else {
+                            elsewhere += 1;
+                        }
+                    }
+                }
+                if let ([(k, at)], 0) = (places.as_slice(), elsewhere) {
+                    let h = &mut pages[*p].blocks[*k].html;
+                    let from = h[..*at].trim_end_matches(' ').len();
+                    h.replace_range(from..*at + label.len(), &format!("<sup>{label}</sup>"));
+                    continue 'label;
+                }
+            }
+        }
+    }
+}
+
 /// The small raised number that points to a footnote is often not read
 /// by marker. Where a page has a footnote without its mark in the text,
 /// the mark is looked for on the picture of the page, and of the page
@@ -824,8 +1237,8 @@ fn find_marks(path: &Path, dir: &Path, py: &Path, pages: &mut [PageRead]) {
     let head = |i: usize| {
         let mut labels = wanted[i].clone();
         labels.sort();
-        // ("want2": looked at by the second way of looking, see `scan_marks.py`)
-        format!("want2\t{}\t{:.0}", labels.join(","), limit(&pages[i]))
+        // ("want3": looked at by the third way of looking, see `scan_marks.py`)
+        format!("want3\t{}\t{:.0}", labels.join(","), limit(&pages[i]))
     };
     // (looked at before, for the same marks: kept)
     let todo: Vec<usize> = (0..pages.len()).filter(|i| !wanted[*i].is_empty() && std::fs::read_to_string(file(pages[*i].number)).ok().and_then(|t| t.lines().next().map(str::to_string)) != Some(head(*i))).collect();
@@ -836,7 +1249,7 @@ fn find_marks(path: &Path, dir: &Path, py: &Path, pages: &mut [PageRead]) {
         }
         eprintln!("Looking for the marks of footnotes on {} pages…", todo.len());
         progress::report(Step::Marks, 0, todo.len());
-        let requests: String = todo.iter().map(|i| format!("{}\n", head(*i).replacen("want2", &pages[*i].number.to_string(), 1))).collect();
+        let requests: String = todo.iter().map(|i| format!("{}\n", head(*i).replacen("want3", &pages[*i].number.to_string(), 1))).collect();
         let child = Command::new(py).arg(&script).arg(path).arg(dir).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).spawn();
         let Ok(mut child) = child else { return };
         if let Some(mut pipe) = child.stdin.take() {
@@ -2539,13 +2952,14 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
         // A page in columns keeps them: what spans the page above them,
         // then the left column, then the right, side by side.
         // (laid by the PDF's own words: the entries are known already)
-        let in_laid = |b: &Raw| page.laid.as_ref().is_some_and(|l| matches!(b.kind.as_str(), "Text" | "TextInlineMath" | "ListItem" | "Code") && b.top >= l.top - 1.0 && b.bottom <= l.bottom + 1.0);
+        // (… or read from where its lines stand, tables and all: an index)
+        let in_laid = |b: &Raw| page.laid.as_ref().is_some_and(|l| (matches!(b.kind.as_str(), "Text" | "TextInlineMath" | "ListItem" | "Code") || (!l.entries.is_empty() && matches!(b.kind.as_str(), "Table" | "TableOfContents" | "Form"))) && b.top >= l.top - 1.0 && b.bottom <= l.bottom + 1.0);
         let cols = if page.laid.is_some() { None } else { columns(page) };
         let order: Vec<(Option<usize>, Option<Block>)> = match (&page.laid, &cols) {
             (Some(laid), _) => {
                 // (entries with page numbers: an index, a list; else paragraphs)
                 let lines = laid.columns.iter().flatten().count().max(1);
-                let numbered = laid.columns.iter().flatten().filter(|(_, t)| t.chars().any(|c| c.is_ascii_digit())).count() * 5 >= lines * 2;
+                let numbered = !laid.entries.is_empty() || laid.columns.iter().flatten().filter(|(_, t)| t.chars().any(|c| c.is_ascii_digit())).count() * 5 >= lines * 2;
                 let entry = |text: Vec<Inline>| (None, Some(if numbered { Block::Item { level: 0, text } } else { Block::Para(text) }));
                 let mark = |b: Block| (None, Some(b));
                 let outside = |above: bool| (0..page.blocks.len()).filter(move |i| !in_laid(&page.blocks[*i]) && (page.blocks[*i].top < laid.top) == above).map(|i| (Some(i), None));
@@ -2555,7 +2969,10 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     if k > 0 {
                         order.push(mark(Block::ColumnBreak));
                     }
-                    order.extend(join_lines(column).into_iter().filter(|t| has_words(t)).map(entry));
+                    match laid.entries.get(k) {
+                        Some(found) => order.extend(found.iter().map(|(level, text)| mark(Block::Item { level: *level, text: text.clone() }))),
+                        None => order.extend(join_lines(column).into_iter().filter(|t| has_words(t)).map(entry)),
+                    }
                 }
                 order.push(mark(Block::ColumnsEnd));
                 order.extend(outside(false));
@@ -2863,6 +3280,46 @@ fn join_titles(blks: &mut Vec<Blk>, chapter_size: Option<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_index_read_as_a_table_is_a_list_in_its_columns() {
+        // marker gives a page of an index as a table, row by row across
+        // its columns; where the lines stand says which column a line is
+        // of, what is an entry under another (set in by one step) and what
+        // goes on from the line before (set in by three)
+        let rows = [("Acceleration", "Axions, 359"), ("inflation, 368", "Basis vectors, 16–17,"), ("Newton's theory, 1, 151", "74, 483"), ("Achronal set, 79", "Bell, Jocelyn, 235")];
+        let html: String = rows.iter().map(|(a, b)| format!("<tr><td>{a}</td><td>{b}</td></tr>")).collect();
+        let page = parse_page(9, &format!("page\t487.0\t842.0\nblock\tSectionHeader\t200.0\t40.0\t280.0\t60.0\t1\t<h1>Index</h1>\nblock\tTable\t20.0\t100.0\t470.0\t700.0\t4\t<table><tbody>{html}</tbody></table>"));
+        // (as another reader saw them: a letter wrong here and there)
+        let seen = [(27.0, "Acceleration"), (36.0, "inflation, 368"), (36.0, "Newton’s theory, l, 151"), (27.0, "Achronal set, 79"), (247.0, "Axions, 359"), (247.0, "Basis vectors, 16-17,"), (274.0, "74, 483"), (247.0, "Bell, Jocelyn, 235")];
+        let mut lines: Vec<Vec<Word>> = Vec::new();
+        for round in 0..4 {
+            for (k, (left, text)) in seen.iter().enumerate() {
+                let top = 110.0 + 12.0 * (k % 4) as f32 + 60.0 * round as f32;
+                let mut x = *left;
+                lines.push(text.split(' ').map(|w| {
+                    let word = Word { left: x, top, right: x + 5.0 * w.chars().count() as f32, bottom: top + 9.0, text: w.to_string() };
+                    x = word.right + 3.0;
+                    word
+                }).collect());
+            }
+        }
+        let laid = lay_index(&page, &lines).expect("columns");
+        let shown: Vec<Vec<String>> = laid.entries.iter().map(|c| c.iter().take(3).map(|(level, t)| format!("{level} {}", plain(t))).collect()).collect();
+        assert_eq!(shown, [["0 Acceleration", "1 inflation, 368", "1 Newton's theory, 1, 151"], ["0 Axions, 359", "0 Basis vectors, 16–17, 74, 483", "0 Bell, Jocelyn, 235"]]);
+    }
+
+    #[test]
+    fn a_mark_read_as_a_formula_or_a_plain_number_is_a_mark() {
+        let note = |n: u32| format!("block\tFootnote\t60.0\t{}.0\t500.0\t{}.0\t1\t<p><sup>{n}</sup>A note.</p>\n", 700 + n, 710 + n);
+        let text = "block\tText\t60.0\t100.0\t500.0\t300.0\t6\t<p>found by Rutherford <math display=\"inline\">^{20}</math> in 1911, the <math display=\"inline\">Pauli\\ equation^{67}</math> and by Becquerel 14 in 1896, about 15 of them and <math display=\"inline\">x^{15}</math> were known.</p>\n";
+        let mut pages = vec![parse_page(3, &format!("page\t560.0\t800.0\n{text}{}{}{}{}", note(14), note(15), note(20), note(67)))];
+        marks_in_text(&mut pages);
+        assert_eq!(
+            pages[0].blocks[0].html,
+            "<p>found by Rutherford <sup>20</sup> in 1911, the <i>Pauli equation</i><sup>67</sup> and by Becquerel<sup>14</sup> in 1896, about 15 of them and <math display=\"inline\">x^{15}</math> were known.</p>"
+        );
+    }
 
     #[test]
     fn an_index_in_two_columns_keeps_them() {

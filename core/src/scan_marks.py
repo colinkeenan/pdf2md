@@ -12,7 +12,7 @@ first sheet), the marks looked for ("1,3"), and how far down the page to
 look, in points (where its footnotes begin; 0: all of it). For each page
 OUT_DIR/mNNNN.txt is written:
 
-    want2 <TAB> LABELS <TAB> LIMIT
+    want3 <TAB> LABELS <TAB> LIMIT
     mark <TAB> LABEL <TAB> the two words before it and the word it follows
 
 How far it is goes to stderr: "  marks 3/12".
@@ -38,42 +38,49 @@ def page_picture(pdf: str, page: int):
 def raised_pieces(gray, limit: int):
     """Pieces of ink that are small, stand high in their line and come
     right behind another piece: (x, y, w, h, top and bottom of the line,
-    height of the line's small letters)."""
+    height of the line's small letters).
+
+    The line of a piece is told by the pieces just left of it, not by the
+    rows of the page that have ink: the shadow of a binding or the edge
+    of the sheet has ink in every row, and on a page that lies a little
+    askew, or is set close, no row between two lines is empty."""
     ink = (gray < 140).astype(np.uint8)
     height = ink.shape[0] if limit <= 0 else min(ink.shape[0], limit)
-    rows = ink[:height].sum(axis=1) > 0
-    lines = []
-    y = 0
-    while y < height:
-        if rows[y]:
-            y0 = y
-            while y < height and rows[y]:
-                y += 1
-            if y - y0 >= 12:
-                lines.append((y0, y))
-        else:
-            y += 1
     _, _, stats, _ = cv2.connectedComponentsWithStats(ink, 8)
-    pieces = [(int(s[0]), int(s[1]), int(s[2]), int(s[3])) for s in stats[1:] if s[4] >= 12]
+    tall = 0.05 * ink.shape[0]
+    pieces = sorted((int(s[0]), int(s[1]), int(s[2]), int(s[3])) for s in stats[1:] if s[4] >= 12 and s[3] <= tall and s[2] <= 0.5 * ink.shape[1] and s[1] + s[3] <= height)
+    if len(pieces) < 50:
+        return []
+    heights = sorted(p[3] for p in pieces)
+    small = heights[len(heights) // 2]
+    lefts = [p[0] for p in pieces]
+    import bisect
+
     out = []
-    for y0, y1 in lines:
-        of_line = sorted((p for p in pieces if p[1] >= y0 - 2 and p[1] + p[3] <= y1 + 2), key=lambda p: p[0])
-        if len(of_line) < 8:
+    for x, y, w, h in pieces:
+        if not (0.6 * small <= h <= 1.25 * small and w <= small):
             continue
-        heights = sorted(p[3] for p in of_line)
-        small = heights[len(heights) // 2]
-        bottoms = sorted(p[1] + p[3] for p in of_line)
+        middle = y + h / 2
+        # the letters of its line before it: a little lower than the piece
+        # would be if it is raised, not a line higher or lower
+        k0 = bisect.bisect_left(lefts, x - 10 * small)
+        k1 = bisect.bisect_left(lefts, x)
+        near = [p for p in pieces[k0:k1] if p[0] + p[2] <= x + 2 and middle - 0.4 * small <= p[1] + p[3] / 2 <= middle + 1.1 * small and p[3] >= 0.6 * small]
+        if len(near) < 3:
+            continue
+        bottoms = sorted(p[1] + p[3] for p in near)
         base = bottoms[len(bottoms) // 2]
-        for k, (x, y, w, h) in enumerate(of_line):
-            if k == 0:
-                continue
-            high = y + h <= base - 0.45 * small
-            little = 0.45 * small <= h <= 1.25 * small and w <= small
-            px, py, pw, ph = of_line[k - 1]
-            # (not behind a raised stroke: the 1 of an exponent "-1")
-            minus = py + ph <= base - 0.45 * small and ph <= 0.3 * small and pw >= 2 * ph
-            if high and little and not minus and -2 <= x - (px + pw) <= 0.6 * small:
-                out.append((x, y, w, h, y0, y1, small))
+        if not y + h <= base - 0.45 * small:
+            continue
+        # the piece right before it, of its line (a stop too)
+        before = [p for p in pieces[k0:k1] if base - 2.2 * small <= p[1] and p[1] + p[3] <= base + 0.6 * small]
+        if not before:
+            continue
+        px, py, pw, ph = max(before, key=lambda p: p[0] + p[2])
+        # (not behind a raised stroke: the 1 of an exponent "-1")
+        minus = py + ph <= base - 0.45 * small and ph <= 0.3 * small and pw >= 2 * ph
+        if not minus and -2 <= x - (px + pw) <= 0.6 * small:
+            out.append((x, y, w, h, int(base - 1.7 * small), int(base + 0.4 * small), small))
     return out
 
 
@@ -166,7 +173,7 @@ def main():
     def look(request):
         page, labels, limit = request
         gray = page_picture(pdf, int(page))
-        lines = [f"want2\t{labels}\t{limit}"]
+        lines = [f"want3\t{labels}\t{limit}"]
         if gray is not None:
             for label, words in marks(gray, labels.split(","), int(float(limit) * DPI / 72)):
                 lines.append(f"mark\t{label}\t{' '.join(words)}")
