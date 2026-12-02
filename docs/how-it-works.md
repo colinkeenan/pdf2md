@@ -80,12 +80,24 @@ Lucid's *Advanced Theoretical Physics* is again a TeX book, and again its math a
 * its pictures are JPEGs, and only PNGs were read (the equation pictures of an ebook are PNGs);
 * its body type is 12 pt, and a "tall bracket" was anything over 10.8 pt: every italic f became a bracket (now: taller than the book's own type).
 
+### What four more books showed
+
+Four textbooks and a solutions manual came in December 2026: Baumann's *Cosmology* (TeX, the text in Latin Modern), Zangwill's *Modern Electrodynamics* (MathTime, a file a PDF editor has been through) with its solutions manual (TeX, its pages cut out of larger sheets), and two scans, Zettili's *Quantum Mechanics* (no text under the pictures) and Carroll's *Spacetime and Geometry* (the Internet Archive's scan, with a hidden text). Again the prose and most of the math carried over at once, and again what failed was what had never been seen:
+
+* **what a file has been through.** A seller's word stamped in a corner of every page, a line stamped under every page's foot, a line of blanks a PDF editor leaves at the foot: none is the book's, and each upset something (the stamp stood at every page turn; the two lines made every page's glyphs miscount, so no lost sign was found again in two whole books);
+* **pages cut out of larger sheets.** The text is given by its place on the sheet, the drawing by its place on the page as cut: in the solutions manual every fraction bar and bracket stood 108 px beside its letters;
+* **the publisher's design.** A black tab with the chapter's number in the corner of each opening page is a "picture" before the title; a title set a little higher than the others is a "running head"; a shaded box of text with fractions in it is a "table";
+* **references by chapter**, the numbers beginning again in each;
+* **a scan without any text of its own**, where the contents pages cannot be read at all and the running heads stand lower than a twentieth of the page.
+
+Each is now a rule stated by what is on the page; the sections below have them. About 600 lines of the nine older books changed with these rules, all toward the page: capital Greek letters and figures taken into the formulas of sentences, bold letters upright.
+
 ### Known weak points for another book
 
 * **Which path a text PDF takes** is decided by whether it has Computer Modern or AMS fonts. Without them it is read as an ebook-made PDF. Zee 2 takes the right path only because it uses a few Computer Modern symbols beside its MathTime fonts. A book set wholly in another publisher's math fonts would be sent down the ebook path and its math fonts ignored (`blocks.rs` `is_text_math`).
 * **Math fonts are known by name**: Computer Modern, AMS, Euler, RSFS and MathTime (`layout.rs` `is_math_font`). Text in any other math font is taken for prose.
 * **Glyph names** are known for the fonts of Zee 2. Another font family names its glyphs differently, and unknown names are left out (`PDF2MD_GLYPHDEBUG=1` lists them).
-* **The scan path** depends on marker 1.10.2 and was fitted to one scan that is gone.
+* **The scan path** depends on marker 1.10.2 and was fitted to three scans (one of them gone).
 * **Sizes in pixels** assume equation pictures at 96 dpi, as calibre makes them.
 
 ## The source
@@ -397,7 +409,11 @@ What these rules do not mend, and stays corrected by hand in the user's book (se
 
 A font names the glyph each character draws ("summationdisplay", "angbracketleft") and usually also gives its Unicode character. Where a font gives no characters, or not for all its glyphs, `pdftohtml` gives an empty piece of text. Some publishers' math fonts do this for the big symbols (∫, Σ, ∏, large brackets and roots), the angle brackets, the prime, the arrow over a vector and the stroke of the Feynman slash.
 
-pdf2md reads the names from the PDF's fonts. The PDF lists the glyphs of a page in the order they are drawn, and so does the SVG, which also says where each one is. Each lost glyph is written into the empty piece at its place. A page where the two lists differ in length is left alone. The fraction bars of such a book may be drawn as thin lines, not as filled rectangles; both are read.
+pdf2md reads the names from the PDF's fonts. The PDF lists the glyphs of a page in the order they are drawn, and so does the SVG, which also says where each one is. Each lost glyph is written into the empty piece at its place. The fraction bars of such a book may be drawn as thin lines, not as filled rectangles; both are read.
+
+The two lists must be of the same glyphs. A blank draws nothing and may be missing from the SVG; so may any glyph of a font with two bytes to a character, of which nothing is known (a PDF editor's line of blanks at the foot of every page of Zangwill), and all the glyphs of one font that is no font of formulas, where each font of the drawing is then one font of the PDF throughout (words stamped beyond the page's edge: shown, never drawn). A page where the lists still differ is left alone.
+
+A glyph whose character the font's table lacks can stand in the text all the same, as the keyboard character of its code (Γ of the math letters as a quotation mark, Σ as "#"): in a font of symbols it is written as what its name says. TeX's big-symbol font cut down to the glyphs used and numbered anew, with a table for the pieces of tall brackets only, gives its integral and sum signs as empty pieces: they are written by their names. An ε the table of TeX's math letters leaves out is found as where the font has no table.
 
 An arrow or a stroke belongs to the letter it is drawn over: `\vec{k}`, `\not{p}`.
 
@@ -561,6 +577,21 @@ What is left on a list after this is mostly the recognizer's misreading, and the
 
 What the hand corrections were, most often: systems between braces that stand one under the other and came side by side; the upper indices of three rows gathered into a column on the middle row; an exponent, index or limit of a line that went to the line above or below it (the ∞ of an integral in a sentence, the ½ of Z^½, the root of √Z₃); a bracket closed by a bar of "taken at"; a bar over |ℳ|² or over a ψ behind a comma; drawings inside an equation (Feynman rules), whose labels alone come out; small ruled tables set as formulas.
 
+### From four more books: stamps, cut pages, boxes, references by chapter
+
+*Worked out on: Baumann, Zangwill and its solutions manual. General where it says what a file or a page is; one kind of PDF where it names a design.*
+
+* **A stamp.** A word in a corner of nearly every page, the cover and the empty pages too, in a typeface nothing else is set in and beside the type area, is not the book's: it is dropped (the line a book ends its own pages with is shown at the page turn). Words beyond the sheet's edge are not on the page.
+* **Pages cut out of larger sheets** (the crop box is not the media box) are read from a copy of the PDF, in the cache, whose sheets are the pages as cut; the same copy turns sideways pages upright. Text and drawing then have one corner to measure from.
+* **A shaded box of text** is no table: the rules under the head of a table on a grey panel stand side by side across the panel, the bars of fractions in an example set apart do not. **A frame around an equation** whose cases are named in words is the boxed equation, not a table of one cell: the figures and signs between its letters count as symbols.
+* **Pictures.** A shape filled with the white of the paper is cut to its clipping frame before it counts as a piece of a picture (the ground under a small emblem, drawn far wider, took a caption and the heading after it). Sentences in a font that otherwise only letters pictures are text (the publisher's page under its emblem). LaTeX's fonts of circle arcs and lines draw: the corner of a caption's tab is no letter. A word or two alone at the side of a picture, within its height, name an axis.
+* **Chapters.** A line in type half as large again as the text's is no running head, and one in type twice the text's no formula. A picture before the title that runs off the page at its edge is the page's ornament and is dropped; the title of a page in two columns opens a chapter too. "A List of Important Symbols Appendix A" is "Appendix A List of Important Symbols"; the contents' "Appendix A …" is the chapter headed "A …". A part's title page ("PART I" and its name) heads the file of the chapter the part begins with.
+* **References by chapter.** A References chapter with a heading for each chapter of the book, its numbers beginning at 1 again under each, is as many lists: each chapter cites its own and has all of them at its end. "[6, 7]" and "[11–14]" link each number. A number the PDF itself links is found between its brackets.
+* **Formulas in sentences.** TeX sets the capital Greek letters of a formula from its text font, in one piece with the words around them: each is cut out and is a symbol ("where Σ is a sum", "∆" before a t, "Φ = 4"). Figures and signs with blanks between them in one piece join the formula they touch where a relation or a sign is among them ("(4) =" between ζ and π⁴/90). One bold letter is a symbol also where it is Greek or bears its accent, and the accent over it is the formula's (n̂, φ̂). A bold upright letter of a text font is `\mathbf`, in every book; bold Greek is `\boldsymbol`.
+* **A book of solutions.** Each paragraph that opens with a bold number and name is a problem, `problem-8.25`, with no heading "Problems" over them.
+
+Not done: the shading of a box is not shown (its heading in bold opens it, nothing closes it); equation numbers that begin again in every problem of the solutions manual give the same anchor several times in a file; an axis label of more than two words still falls out under its picture.
+
 ## PDFs made from ebooks
 
 A PDF made from an ebook, with calibre or from Kindle, holds its prose as text but its math in two other ways: larger formulas as small pictures, and simple math inside sentences in the ordinary text font. pdf2md takes this path when the book has no Computer Modern fonts.
@@ -634,7 +665,7 @@ An EPUB is a zip file of XHTML pages, a list of their reading order, and a table
 
 ## Scanned books
 
-*All of this section was worked out on one scan (Zee 1), which has since been lost; nothing here has been run on a second scan.*
+*Most of this section was worked out on one scan (Zee 1), which has since been lost. Two more came in December 2026, Zettili (pictures only) and Carroll (with a hidden text): what they showed is under "What two more scans showed".*
 
 A scan is a PDF whose pages are pictures. pdf2md recognizes one by itself: next to no text, and an image on nearly every page. It has the pages read by [marker](https://github.com/datalab-to/marker), a page-reading model that runs locally. marker gives the prose, the formulas as LaTeX, the headings, the footnotes and the places of the pictures. pdf2md builds chapters, page markers, links and files from that as for any other book.
 
@@ -682,6 +713,22 @@ marker does not see every small raised number in the text. Where a page has a fo
 
 * **The table of contents** is read line by line from the PDF's hidden text or by Tesseract, because marker reads tables cell by cell, which shuffles a contents page. That text is poor, so an entry whose page opens with a title takes the title as marker read it. Contents set in columns are written as a table of number, title and pages.
 * **Other tables** are kept as marker read them if their rows and cells hold together: at least two rows and two columns, rows of similar length, most cells filled. A table that does not hold together stays a picture. A table numbered like an equation, "(16)" beside or under it, has that number written under it as an equation number, so references to it find the table.
+
+### What two more scans showed
+
+*Worked out on: Zettili (1,026 pages, no text under the pictures) and Carroll (526 pages, a hidden text). Fitted to what marker 1.10.2 gives for them.*
+
+* **Running heads read as headings.** The first thing on a page, in the band where the heads of the other pages stand or in the page's top tenth (a scan's heads lie lower than a twentieth of the page, and its sheets do not all lie alike), is a running head, whatever marker called it, if it is a few words with the page's number at an end, a speck of a "table", or nothing read at all. Words like the head of a page near it count only with the page's number beside them in the same line: the head's words and the number may be two pieces, but a section's title under its own running head is like the heads of the pages after it, and stays a heading. Left a heading, a running head opened a chapter in the middle of a section; left text ("xii Contents"), it cut the contents in two.
+* **"CHAPTER", a number, a title.** The word alone in the corner of a page (marker calls it a running head), the chapter's number as a piece of its own and the title as a heading are one title, "Chapter 2: Manifolds". The word may be misread by a letter or two ("CHAPTFR"); an appendix's large letter may have been taken for a small picture or not seen: it is the next in order if a head of the pages that follow has it, else the letter most of them have. A square set as an ornament between a section's number and its title is dropped.
+* **Levels by numbers.** Where a scanned book numbers its sections, "2.4" is a section, "2.4.1" a part of it, and a heading without a number belongs to the numbered one above it, a level below.
+* **Contents from the headings.** Leader dots are hard on a reader of pictures, and without a text of the PDF's own nothing sets the lines right. Where fewer than three in five of the book's numbered headings are found among the entries read (or most entries lost their page), the contents are made of the headings themselves: every chapter and numbered section in the book's order, with its page. The pages of the contents keep their marks; what looks like entries further on (a list of section numbers in a preface) stays text.
+* **A number written into a formula** ("\tag{1.141}", "\eqno(2.4)"): a block that is nothing but such a formula is an equation set apart; inside a sentence the number stands behind the formula in words. The key of such an equation is made of what it says, so the keys counted through the book do not move.
+
+Not done: an index in two columns without a hidden text is read line across line (Zettili's is poor, and stands at the end of the last appendix's file; Carroll's stands in its Bibliography's); footnote marks marker did not read are found for a few only (Carroll 2 of 11).
+
+| Variable | Shows |
+|---|---|
+| `PDF2MD_TOCDEBUG=1` | how many numbered headings a scan has, and how many of them the contents read have |
 
 ## What is kept between conversions
 

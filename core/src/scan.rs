@@ -225,6 +225,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
         }
         pages.push(page);
     }
+    chapter_labels(&mut pages);
     running_heads(&mut pages);
     // Footnotes whose marks marker did not read: looked for on the
     // pictures of their pages.
@@ -280,6 +281,84 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
     Ok(scan)
 }
 
+/// The word "CHAPTER" (or "APPENDIX", "PART") alone at the head of a page,
+/// with a number or letter as a piece of its own and the chapter's title
+/// as a heading after them, is the chapter's label: "Chapter 2" over
+/// "Manifolds". marker takes the word for a running head (it stands in
+/// the corner of the page, as one does) and the number for a line of
+/// text, and the page then opened no chapter: a page that begins with a
+/// heading and has no running head does. They are one heading, "Chapter
+/// 2", which the title under it joins.
+///
+/// A square set between a section's number and its title as an ornament
+/// ("1.1 ■ PRELUDE") is no part of the title.
+fn chapter_labels(pages: &mut [PageRead]) {
+    let text = |b: &Raw| plain(&all_inline(&b.html)).trim().to_string();
+    // (the word as it stands, or read with a letter or two wrong: "CHAPTFR")
+    let kind = |t: &str| -> Option<&'static str> {
+        let letters = t.chars().all(|c| c.is_ascii_uppercase()) && t.len() >= 4;
+        let off = |name: &str| t.len().abs_diff(name.len()) + t.chars().zip(name.chars()).filter(|(a, b)| a != b).count();
+        match () {
+            _ if !letters => None,
+            _ if off("CHAPTER") <= 2 => Some("Chapter"),
+            _ if off("APPENDIX") <= 2 => Some("Appendix"),
+            _ if t == "PART" => Some("Part"),
+            _ => None,
+        }
+    };
+    // (the last number of each kind, to count on from where one was not read)
+    let (mut chapter, mut appendix) = (0u32, None::<char>);
+    for k in 0..pages.len() {
+        for b in pages[k].blocks.iter_mut().filter(|b| b.kind == "SectionHeader" && b.html.contains('■')) {
+            b.html = b.html.replace(" ■ ", " ").replace('■', "");
+        }
+        let page = &pages[k];
+        let Some(word) = page.blocks.first().filter(|b| b.kind == "PageHeader").map(text).and_then(|t| kind(&t)) else { continue };
+        // the number: a piece of its own, read or (a large letter) taken for
+        // a small picture, or not seen at all; then the title
+        let second = page.blocks.get(1);
+        let read = second.map(text).filter(|t| !t.is_empty() && t.chars().count() <= 4 && t.chars().all(char::is_alphanumeric));
+        let pictured = second.is_some_and(|b| matches!(b.kind.as_str(), "Picture" | "Figure") && b.right - b.left < 0.15 * page.width && b.bottom - b.top < 0.15 * page.height);
+        let title_at = if read.is_some() || pictured { 2 } else { 1 };
+        let Some(title) = page.blocks.get(title_at).filter(|b| b.kind == "SectionHeader").map(text) else { continue };
+        let number = match (read, word) {
+            (Some(n), _) => n,
+            (None, "Chapter") => (chapter + 1).to_string(),
+            (None, "Appendix") => {
+                // (by the heads of the pages that follow, "Appendix I The
+                // Parallel Propagator": the letter next in order if one of
+                // them has it, else the one most of them have)
+                let next = appendix.map_or('A', |c| (c as u8 + 1) as char);
+                let letters = |t: &str| -> String { t.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect() };
+                let seen: Vec<char> = pages[k + 1..(k + 9).min(pages.len())]
+                    .iter()
+                    .flat_map(|p| p.blocks.iter().filter(|b| b.kind == "PageHeader").map(text))
+                    .filter(|h| letters(h).contains(&letters(&title)))
+                    .filter_map(|h| {
+                        let words: Vec<&str> = h.split_whitespace().collect();
+                        words.iter().position(|w| w.eq_ignore_ascii_case("appendix")).and_then(|at| words.get(at + 1)).filter(|w| w.len() == 1).and_then(|w| w.chars().next()).filter(char::is_ascii_uppercase)
+                    })
+                    .collect();
+                let most = seen.iter().copied().max_by_key(|c| seen.iter().filter(|o| *o == c).count());
+                if seen.contains(&next) { next } else { most.unwrap_or(next) }.to_string()
+            }
+            (None, _) => continue,
+        };
+        match word {
+            "Chapter" => chapter = number.parse().unwrap_or(chapter + 1),
+            "Appendix" => appendix = number.chars().next().filter(char::is_ascii_uppercase).or(appendix),
+            _ => {}
+        }
+        let page = &mut pages[k];
+        let label = &mut page.blocks[0];
+        label.kind = "SectionHeader".into();
+        label.html = format!("<h1>{word} {number}</h1>");
+        if title_at == 2 {
+            page.blocks.remove(1);
+        }
+    }
+}
+
 /// A running head that marker took for a line of text or for a heading:
 /// the first thing on its page, no lower than the running heads of the
 /// book's other pages stand, a line of a few words with the page's number
@@ -298,22 +377,50 @@ fn running_heads(pages: &mut [PageRead]) {
     // than a line's height under it stands with them)
     let line = bottoms[bottoms.len() / 2];
     let letters = |t: &str| -> String { t.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect() };
-    let heads: Vec<Vec<String>> = pages.iter().map(|p| p.blocks.iter().filter(|b| b.kind == "PageHeader").map(|b| letters(&plain(&all_inline(&b.html)))).filter(|t| t.len() >= 6).collect()).collect();
+    let mut heads: Vec<Vec<String>> = pages.iter().map(|p| p.blocks.iter().filter(|b| b.kind == "PageHeader").map(|b| letters(&plain(&all_inline(&b.html)))).filter(|t| t.len() >= 6).collect()).collect();
     for k in 0..pages.len() {
         // (the head's words and the page's number may be two such pieces)
+        let mut found_here = false;
+        let mut row: Option<f32> = None;
         for _ in 0..3 {
             let Some(at) = pages[k].blocks.iter().position(|b| b.kind != "PageHeader" && b.kind != "PageFooter") else { break };
             let b = &pages[k].blocks[at];
-            if !(b.kind == "Text" || b.kind == "SectionHeader") || b.top > line - 2.0 || b.bottom > line + 0.02 * pages[k].height || b.lines > 1 {
+            // (… or a speck of a "table" there: the page's number read as one)
+            let speck = matches!(b.kind.as_str(), "Table" | "TableOfContents" | "Form") && b.bottom - b.top < 16.0 && b.right - b.left < 0.1 * pages[k].width;
+            // (the sheets of a scan do not all lie alike: a line that ends in
+            // the top tenth of its page is high enough, too)
+            // (a second piece stands in the first one's line: under it comes
+            // the page's text, which may open with a section's title)
+            if row.is_some_and(|top| (b.top - top).abs() >= 8.0) {
+                break;
+            }
+            let in_band = b.top <= line - 2.0 && b.bottom <= line + 0.02 * pages[k].height;
+            if !(b.kind == "Text" || b.kind == "SectionHeader" || speck) || !(in_band || b.bottom <= 0.1 * pages[k].height) || b.lines > 2 {
                 break;
             }
             let text = plain(&all_inline(&b.html));
             let mine = letters(&text);
             let near = heads[k.saturating_sub(4)..(k + 5).min(heads.len())].iter().flatten().any(|h| *h == mine || (mine.len() >= 8 && (h.contains(&mine) || mine.contains(h.as_str()))));
-            if text.split_whitespace().count() > 14 || !(text.trim().is_empty() || number_in(&text).is_some() || near) {
+            // (words like a head's are a head only with the page's number
+            // beside them, a piece of its own in the same line, or after
+            // another piece of the head on this page: a section's title at
+            // the top of a page that has its running head is like the
+            // heads of the pages after it, and is no head)
+            let numbered_beside = pages[k].blocks.get(at + 1).is_some_and(|n| (n.top - b.top).abs() < 8.0 && number_in(&plain(&all_inline(&n.html))).is_some());
+            let has_head = pages[k].blocks.iter().any(|o| o.kind == "PageHeader");
+            let near = near && (numbered_beside || found_here || !has_head && number_in(&text).is_some());
+            // (not "Chapter 2" over its title: that number is the chapter's)
+            if text.split_whitespace().count() > 14 || !(speck || text.trim().is_empty() || number_in(&text).is_some() || near) || (names_chapter(&text) && text.split_whitespace().count() <= 2) {
                 break;
             }
+            row.get_or_insert(b.top);
             pages[k].blocks[at].kind = "PageHeader".into();
+            found_here = true;
+            // (a head found so is a head for the pages after it: "xii
+            // Contents", and "Contents" alone two pages on)
+            if mine.len() >= 6 {
+                heads[k].push(mine);
+            }
         }
     }
 }
@@ -2162,7 +2269,13 @@ fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>]) {
     let numbered = headings.iter().filter(|h| h.1 > 0).count();
     let found = headings.iter().filter(|h| h.1 > 0 && read.contains(&letters(&plain(&h.2)))).count();
     let Some(first) = blks.iter().position(|b| matches!(b.block, Block::Toc(_))) else { return };
-    if numbered < 20 || found * 5 >= numbered * 3 {
+    // (… or where most of the entries read have lost their page)
+    let entries_read: Vec<&TocEntry> = blks.iter().filter_map(|b| if let Block::Toc(entries) = &b.block { Some(entries) } else { None }).flatten().collect();
+    let paged = entries_read.iter().filter(|e| !e.page.trim().is_empty()).count();
+    if std::env::var_os("PDF2MD_TOCDEBUG").is_some() {
+        eprintln!("TOC headings {} numbered {numbered} found among {} entries read: {found}; with a page {paged} of {}", headings.len(), read.len(), entries_read.len());
+    }
+    if numbered < 20 || (found * 5 >= numbered * 3 && paged * 2 >= entries_read.len()) {
         return;
     }
     // (the pages of the contents: from the first on, page after page, as
