@@ -667,7 +667,7 @@ A page takes about 3 seconds on a recent graphics card. Pages read are cached in
 *Worked out on: Zee 1. One kind of PDF: answers what marker left as plain text in that book.*
 
 * **Symbols marker left as plain text** are made formulas by their shape: a letter or two followed by an argument in brackets (`J(x)`, `SU(2)`); a single letter other than "a", "A", "I" that is not an initial, a label or a unit; a short relation without spaces (`m=0`).
-* **Displayed equations** keep their numbers. Each is read a second time by texify from a picture cut from the page, and the ones the two readers read differently are listed in `check-equations.md`. Without the texify environment there is no list.
+* **Displayed equations** keep their numbers. Each is read a second time by texify from a picture cut from the page, and the ones the two readers read differently are listed in `check-equations.md`. Without the texify environment there is no list. An equation's key — by which a correction or a note under it finds it again — is made of what the PDF holds, the page and the equation's number on it, so it is the same wherever the cache of the pages read lies.
 * **Unfinished formulas.** A formula marker did not finish, such as a matrix cut off, is replaced by the second reading if that one is whole.
 
 ### Footnotes

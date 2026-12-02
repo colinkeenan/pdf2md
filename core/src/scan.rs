@@ -76,6 +76,15 @@ fn cache_dir(path: &Path) -> Option<PathBuf> {
     Some(base.join("pdf2md").join("scan").join(format!("{:016x}", fnv(&bytes))))
 }
 
+/// What the keys of a scanned PDF's equations are made of, with page and
+/// number: the name of the folder its pages are kept in, which is made of
+/// what the file holds. (Not the way to that folder: a cache kept
+/// elsewhere, another user's or a test's, gave every equation another key,
+/// and a correction or a note under one would have lost its place.)
+fn book_name(dir: &Path) -> String {
+    dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
 /// A block of a page as marker gave it.
 #[derive(Debug, Clone, Default)]
 struct Raw {
@@ -265,7 +274,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
             }
         }
     }
-    let mut scan = build(&pages, &format!("{:016x}", fnv(dir.to_string_lossy().as_bytes())));
+    let mut scan = build(&pages, &book_name(&dir));
     check_equations(path, &mut scan);
     Ok(scan)
 }
@@ -2896,4 +2905,11 @@ mod tests {
         assert!(!looks_like_code("Abrahams, Elihu, 347 anyon(s), 293; interacting, 294; statistics Adler, Stephen, 251 between, 2"));
         assert_eq!(to_roman(14), "xiv");
     }
+    #[test]
+    fn an_equations_key_does_not_depend_on_where_the_cache_is() {
+        let at = |cache: &str| book_name(&Path::new(cache).join("pdf2md").join("scan").join("0129917ddb0b8e41"));
+        assert_eq!(at("/home/ann/.cache"), "0129917ddb0b8e41");
+        assert_eq!(at("/home/ann/.cache"), at("/tmp/test/cache"));
+    }
+
 }
