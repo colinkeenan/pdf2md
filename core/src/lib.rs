@@ -445,7 +445,8 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
     let mut doc = layout::read_text(path, pages)?;
     // Pages set sideways: read once more from a copy with them upright.
     let original = path;
-    let turned = if doc.sideways.is_empty() || pictures { None } else { upright::upright_copy(path, &doc.sideways) };
+    // (… and pages cut out of a larger sheet, on sheets of their own size)
+    let turned = if pictures || (doc.sideways.is_empty() && !upright::cut_pages(path)) { None } else { upright::upright_copy(path, &doc.sideways) };
     if let Some(copy) = &turned {
         doc = layout::read_text(copy, pages)?;
     }

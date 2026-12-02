@@ -280,6 +280,15 @@ pub fn compose_accents(t: &str) -> String {
             '˙' => Some('\u{307}'),
             _ => None,
         };
+        // (a grave accent only inside a word, before a vowel: "Civit`a";
+        // after a blank the sign opens a quotation or a piece of code)
+        if c == '`' && out.chars().last().is_some_and(char::is_alphabetic) {
+            if let Some(l) = next.and_then(|n| compose(c, n)) {
+                out.push(l);
+                chars.next();
+                continue;
+            }
+        }
         match (next, combining) {
             (Some(n), Some(m)) => {
                 match compose(c, n) {
@@ -3804,6 +3813,13 @@ pub fn parse_xml_with(xml: &str, lost: &HashMap<String, bool>) -> Result<Doc, St
                     .collect();
                 // (esint's signs as the letters TeX's extension font has
                 // for them: ∫ in a display and in the text, ∮)
+                // (words beyond the sheet's edge are not on the page: a
+                // line stamped under every page's foot, cut off with the
+                // margin)
+                let (sheet_w, sheet_h) = (num(page_node, "width"), num(page_node, "height"));
+                if sheet_h > 0.0 && (num(n, "top") >= sheet_h - 1.0 || num(n, "top") + num(n, "height") <= 1.0 || num(n, "left") >= sheet_w - 1.0 || num(n, "left") + num(n, "width") <= 1.0) {
+                    continue;
+                }
                 // (LaTeX's fonts of circle arcs and slanted lines draw
                 // pictures: the rounded corner of a caption's tab is no
                 // letter "t")

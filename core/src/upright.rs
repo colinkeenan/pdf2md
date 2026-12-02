@@ -50,8 +50,31 @@ pub fn sideways_pages(xml: &str) -> Vec<(u32, bool)> {
     out
 }
 
-/// A copy of the PDF with those pages turned upright, in the cache.
-/// None if it cannot be made (the book is then read as it is).
+/// Is a page of the PDF cut out of a larger sheet (its crop box is not
+/// its media box)? The text of such a page is given by its place on the
+/// sheet and what is drawn on it by its place on the page as cut: the
+/// bars of fractions, the brackets and the pictures all stood beside
+/// their letters by the width of the margin cut off. Such a PDF is read
+/// from a copy whose sheets are the pages as cut (see [`upright_copy`]).
+pub fn cut_pages(path: &Path) -> bool {
+    let Ok(out) = std::process::Command::new("pdfinfo").args(["-box", "-f", "1", "-l", "99999"]).arg(path).output() else { return false };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let numbers = |line: &str| -> Vec<f32> { line.split_whitespace().filter_map(|w| w.parse().ok()).collect() };
+    let (mut media, mut cut) = (Vec::new(), false);
+    for line in text.lines() {
+        if line.contains("MediaBox:") {
+            media = numbers(line.split("MediaBox:").nth(1).unwrap_or(""));
+        } else if line.contains("CropBox:") {
+            let crop = numbers(line.split("CropBox:").nth(1).unwrap_or(""));
+            cut |= crop.len() == 4 && media.len() == 4 && crop.iter().zip(&media).any(|(a, b)| (a - b).abs() > 0.5);
+        }
+    }
+    cut
+}
+
+/// A copy of the PDF with those pages turned upright, and with every page
+/// that is cut out of a larger sheet on a sheet of its own size, in the
+/// cache. None if it cannot be made (the book is then read as it is).
 pub fn upright_copy(path: &Path, pages: &[(u32, bool)]) -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
     let dir = base.join("pdf2md").join("upright");
@@ -67,6 +90,32 @@ pub fn upright_copy(path: &Path, pages: &[(u32, bool)]) -> Option<PathBuf> {
         // (text that reads down the page: a quarter turn to the left sets it upright)
         let turn = if *down { 270 } else { 90 };
         page.set("Rotate", lopdf::Object::Integer((now + turn).rem_euclid(360)));
+    }
+    // (the box a page has of its own, or the one its parents hand down)
+    let inherited = |doc: &lopdf::Document, id: lopdf::ObjectId, key: &[u8]| -> Option<Vec<f32>> {
+        let mut at = id;
+        for _ in 0..12 {
+            let dict = doc.get_object(at).ok()?.as_dict().ok()?;
+            if let Ok(found) = dict.get(key) {
+                let array = doc.dereference(found).ok()?.1.as_array().ok()?;
+                let values: Vec<f32> = array.iter().filter_map(|v| doc.dereference(v).ok().and_then(|(_, v)| v.as_float().ok().or_else(|| v.as_i64().ok().map(|n| n as f32)))).collect();
+                return (values.len() == 4).then_some(values);
+            }
+            at = dict.get(b"Parent").ok()?.as_reference().ok()?;
+        }
+        None
+    };
+    for id in ids.values() {
+        let (Some(media), Some(crop)) = (inherited(&doc, *id, b"MediaBox"), inherited(&doc, *id, b"CropBox")) else { continue };
+        if crop.iter().zip(&media).all(|(a, b)| (a - b).abs() <= 0.5) {
+            continue;
+        }
+        // (no more of the sheet than there is)
+        let within = [crop[0].max(media[0]), crop[1].max(media[1]), crop[2].min(media[2]), crop[3].min(media[3])];
+        let page = doc.get_object_mut(*id).ok()?.as_dict_mut().ok()?;
+        let boxed = lopdf::Object::Array(within.iter().map(|v| lopdf::Object::Real(*v)).collect());
+        page.set("MediaBox", boxed.clone());
+        page.set("CropBox", boxed);
     }
     doc.save(&to).ok()?;
     Some(to)

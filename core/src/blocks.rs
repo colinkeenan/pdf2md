@@ -660,7 +660,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             // an accent drawn over a math symbol (˜ over a) is part of it;
             // so is one over such a bold letter
             let accent_over_math = matches!(t, "˜" | "ˆ" | "˙" | "¨" | "¯" | "ˇ")
-                && spans.iter().any(|o| (doc.is_math(o) || bold_symbol(o)) && o.left < s.right() && o.right() > s.left);
+                && spans.iter().any(|o| (doc.is_math(o) || bold_symbol(o)) && o.left < s.right() + if bold_symbol(o) { 0.3 * st.body } else { 0.0 } && o.right() > s.left);
             // (a sign with its number behind a blank, "= 2463", right before
             // a tall bracket: one piece of the text font between the
             // formula's letters and its bracket. Left as words, it cut the

@@ -899,14 +899,34 @@ pub fn link_problems(chapters: &mut [Chapter]) {
             }
             ch.blocks.push(b);
         }
-        let mut in_problems = false;
+        // A chapter of a book of solutions is its problems throughout, each
+        // headed by its number and name in bold ("8.25 Practice with
+        // Complex Potentials"), with no heading "Problems" over them: at
+        // least three such paragraphs, all of one chapter's number.
+        let headed: Vec<&str> = ch
+            .blocks
+            .iter()
+            .filter_map(|b| match &b.block {
+                Block::Para(inl) => match inl.iter().find(|x| !matches!(x, Inline::Anchor(_))) {
+                    Some(Inline::Strong(t)) if t.split_whitespace().count() >= 2 => t.split_whitespace().next().and_then(problem_number),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        let no_heading = !ch.blocks.iter().any(|b| matches!(&b.block, Block::Heading { text, .. } if key(&plain(text)) == "problems"));
+        let throughout = no_heading && headed.len() >= 3 && headed.iter().all(|n| n.split('.').next() == headed[0].split('.').next());
+        let mut in_problems = throughout;
         for b in ch.blocks.iter_mut() {
             match &mut b.block {
-                Block::Heading { text, .. } => in_problems = key(&plain(text)) == "problems",
+                Block::Heading { text, .. } if !throughout => in_problems = key(&plain(text)) == "problems",
                 Block::Para(inl) if in_problems => {
                     let first = inl.iter().position(|x| !matches!(x, Inline::Anchor(_)));
                     let Some(k) = first else { continue };
                     let (Inline::Strong(t) | Inline::Text(t)) = &inl[k] else { continue };
+                    if throughout && !matches!(&inl[k], Inline::Strong(_)) {
+                        continue;
+                    }
                     let Some(word) = t.split_whitespace().next() else { continue };
                     let Some(n) = problem_number(word) else { continue };
                     let n = n.trim_end_matches(|c: char| c.is_ascii_lowercase()).to_string();

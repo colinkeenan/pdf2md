@@ -138,7 +138,9 @@ impl FontInfo {
     /// what its letters mean? pdftohtml has no character for its name
     /// ("epsilon1"; without names it is the font's own place 15).
     pub fn unnamed_epsilon(&self, code: u8) -> bool {
-        self.unicode.is_none() && !self.wide && self.base.to_uppercase().starts_with("CMMI") && self.names.get(&code).map_or(code == 15, |n| n == "epsilon1")
+        // (… or says it of its other letters, and leaves this one out)
+        let unsaid = self.unicode.as_ref().is_none_or(|u| !u.contains_key(&code) && self.names.get(&code).is_some_and(|n| n == "epsilon1"));
+        unsaid && !self.wide && self.base.to_uppercase().starts_with("CMMI") && self.names.get(&code).map_or(code == 15, |n| n == "epsilon1")
     }
 
     /// The capital with doubled strokes that a glyph of a nameless font
@@ -465,6 +467,13 @@ fn font_info(doc: &Document, font: &Dictionary) -> FontInfo {
     // another character than its place's letter, or by none)
     if let Some(table) = table.as_ref().filter(|_| info.base.to_uppercase().starts_with("CMEX")) {
         info.misnamed = table.iter().any(|(&code, text)| info.slot(code).is_some_and(|slot| sized_slot(slot) && slot > 32 && text.trim() != char::from(slot).to_string()));
+        // (… or the table leaves such a sign out altogether, in a font
+        // cut down to the glyphs used and numbered anew: it has
+        // characters for the pieces of tall brackets only, and the
+        // integral and sum signs came as empty pieces)
+        // (at another code than its place in TeX's font: there pdftohtml
+        // gives the letter of the place, which is what `mathtex` reads)
+        info.misnamed |= info.names.keys().any(|code| !table.contains_key(code) && info.slot(*code).is_some_and(|slot| sized_slot(slot) && slot > 32 && slot != *code));
     }
     // (… its font of math letters, with a table that gives a Greek letter
     // by another one: ν as "β" in the small type of one lecture's notes,
@@ -647,7 +656,39 @@ impl Glyphs {
     /// is one font of the PDF (at one size), so a space is not drawn
     /// where the next glyph of the drawing is of another font than its
     /// own. None where the two lists cannot be matched so.
+    ///
+    /// Words that stand off the page are shown and not drawn at all: a
+    /// line stamped under every page's foot, beyond the paper. They are
+    /// in a font of their own; where the lists do not match, they do
+    /// without the glyphs of one font that is no font of formulas.
     pub fn drawn(&self, shown: &[(usize, u8)], fonts: &[u32]) -> Option<Vec<(usize, u8)>> {
+        if let Some(all) = self.drawn_of(shown, fonts) {
+            return Some(all);
+        }
+        let mut tried: Vec<usize> = Vec::new();
+        for &(f, _) in shown {
+            if tried.contains(&f) || is_math_base(&self.fonts[f].base) {
+                continue;
+            }
+            tried.push(f);
+            let rest: Vec<(usize, u8)> = shown.iter().copied().filter(|g| g.0 != f).collect();
+            if rest.len() >= fonts.len() {
+                // (the right font is left out where each font of the
+                // drawing is then one font of the PDF throughout: the
+                // count alone fits a wrong one as well)
+                let one_to_one = |found: &[(usize, u8)]| {
+                    let mut of: HashMap<u32, usize> = HashMap::new();
+                    found.iter().zip(fonts).all(|(g, font)| *of.entry(*font).or_insert(g.0) == g.0)
+                };
+                if let Some(found) = self.drawn_of(&rest, fonts).filter(|found| one_to_one(found)) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    fn drawn_of(&self, shown: &[(usize, u8)], fonts: &[u32]) -> Option<Vec<(usize, u8)>> {
         if shown.len() == fonts.len() {
             return Some(shown.to_vec());
         }

@@ -477,22 +477,28 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
                 let mut buf = String::new();
                 while let Some(p) = rest.find('[') {
                     buf.push_str(&rest[..p]);
-                    let mut mark = |n: u32| {
-                        let k = counts.entry(n).or_insert(0);
-                        *k += 1;
-                        if *k == 1 {
+                    // (a work cited: with the anchor its entry leads back
+                    // to, or without one — a work between the two ends of
+                    // a span has no number of its own in the text)
+                    let mut mark = |n: u32, anchored: bool| {
+                        cited.insert(n, true);
+                        if !order.contains(&n) {
                             order.push(n);
                         }
+                        if !anchored {
+                            return String::new();
+                        }
+                        let k = counts.entry(n).or_insert(0);
+                        *k += 1;
                         let id = format!("refback-{n}-{k}");
                         backs.entry(n).or_default().push(id.clone());
-                        cited.insert(n, true);
                         id
                     };
                     if let Some((n, after)) = bracket_number(&rest[p..]).filter(|(n, _)| refs.contains_key(n)) {
                         if !buf.is_empty() {
                             inl.push(Inline::Text(std::mem::take(&mut buf)));
                         }
-                        let id = mark(n);
+                        let id = mark(n, true);
                         inl.push(Inline::Cite { label: n.to_string(), id, href: format!("#ref-{n}") });
                         rest = after;
                     } else if let Some((list, after)) = bracket_numbers(&rest[p..]).filter(|(l, _)| l.iter().all(|(_, a, b)| refs.contains_key(a) && b.is_none_or(|b| refs.contains_key(&b)))) {
@@ -503,16 +509,16 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
                         for (before, a, b) in list {
                             buf.push_str(&before);
                             inl.push(Inline::Text(std::mem::take(&mut buf)));
-                            inl.push(Inline::Anchor(mark(a)));
+                            inl.push(Inline::Anchor(mark(a, true)));
                             inl.push(Inline::Link { text: a.to_string(), href: format!("#ref-{a}") });
                             if let Some(b) = b {
                                 for between in a + 1..b {
                                     if refs.contains_key(&between) {
-                                        mark(between);
+                                        mark(between, false);
                                     }
                                 }
                                 inl.push(Inline::Text("–".into()));
-                                inl.push(Inline::Anchor(mark(b)));
+                                inl.push(Inline::Anchor(mark(b, true)));
                                 inl.push(Inline::Link { text: b.to_string(), href: format!("#ref-{b}") });
                             }
                         }

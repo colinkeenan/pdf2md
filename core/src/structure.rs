@@ -451,7 +451,8 @@ pub fn assign_slugs(chapters: &mut [Chapter]) {
                 if let Some((_, name)) = roman_number(&t) {
                     name.to_string()
                 } else {
-                    t.trim_start().strip_prefix(&n.to_string()).filter(|rest| rest.starts_with(' ')).map(str::to_string).unwrap_or(t)
+                    // ("Chapter 3: Electrostatics" likewise)
+                    t.trim_start().strip_prefix(&n.to_string()).filter(|rest| rest.starts_with([' ', ':', '.'])).map(|rest| rest.trim_start_matches([':', '.']).to_string()).unwrap_or(t)
                 }
             }
             None => ch.title.clone(),
