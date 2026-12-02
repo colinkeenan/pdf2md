@@ -116,6 +116,13 @@ struct PageRead {
     /// all of the sheet is a picture: its ground is not the paper the
     /// book is printed on (see [`picture_sheet`])
     ground: bool,
+    /// How much of a line's length the last line of the page's last
+    /// paragraph leaves empty at its end (0.0: a full line, to the right
+    /// margin) — and is the first line of its first paragraph set in?
+    /// Seen on the page's picture, where a sentence may go on over the
+    /// page with a capital letter (see [`open_ends`]). None: not looked at.
+    ends_short: Option<f32>,
+    begins_in: Option<bool>,
 }
 
 /// The columns of a page set in columns, from the places of the words in
@@ -327,6 +334,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
     }
     chapter_labels(&mut pages);
     running_heads(&mut pages);
+    open_ends(path, &mut pages);
     // Footnotes whose marks marker did not read as marks: those it read
     // as something else; then looked for on the pictures of their pages.
     marks_in_text(&mut pages);
@@ -1607,6 +1615,36 @@ impl Ink {
         best
     }
 
+    /// From where to where the ink reaches in these rows of a piece of the
+    /// page, in dots (a speck is no ink).
+    fn reach(&self, left: usize, right: usize, rows: &[usize]) -> Option<(usize, usize)> {
+        let right = right.min(self.wide);
+        let dark = |x: usize| rows.iter().filter(|y| self.dark[**y * self.wide + x]).count();
+        let solid = |x: &usize| dark(*x) > 0 && (x.saturating_sub(2).max(left)..(x + 3).min(right)).map(dark).sum::<usize>() >= 3;
+        Some(((left..right).find(solid)?, (left..right).rev().find(solid)?))
+    }
+
+    /// The last line of text in this piece of the page (or the first):
+    /// from where to where it reaches, and the rows of the piece that lie
+    /// beyond it, where its other lines are. The line is looked for
+    /// `deep` rows from the lowest row with ink (the highest): its rows
+    /// are those with most of the ink there, the bodies of its letters —
+    /// the tails of the line above it and the indices of a formula have
+    /// little.
+    fn line(&self, left: usize, top: usize, right: usize, bottom: usize, last: bool, deep: usize) -> Option<((usize, usize), Vec<usize>)> {
+        let (right, bottom) = (right.min(self.wide), bottom.min(self.high));
+        if right <= left || bottom <= top {
+            return None;
+        }
+        let count = |y: usize| (left..right).filter(|x| self.dark[y * self.wide + x]).count();
+        let edge = if last { (top..bottom).rev().find(|y| count(*y) >= 3)? } else { (top..bottom).find(|y| count(*y) >= 3)? };
+        let (from, to) = if last { (edge.saturating_sub(deep).max(top), edge + 1) } else { (edge, (edge + deep + 1).min(bottom)) };
+        let most = (from..to).map(count).max()?;
+        let body: Vec<usize> = (from..to).filter(|y| 10 * count(*y) >= 4 * most).collect();
+        let others: Vec<usize> = if last { (top..from).collect() } else { (to..bottom).collect() };
+        Some((self.reach(left, right, &body)?, others))
+    }
+
     /// How far the lines of the text in this piece of the page are from
     /// one another, in dots: the distance by which the rows of the piece
     /// are most like the rows that far below them (between `least` and
@@ -1635,6 +1673,107 @@ impl Ink {
         let shift = if bend < 0.0 && lag + 1 < rows.len() { (0.5 * (before - after) / bend).clamp(-0.5, 0.5) } else { 0.0 };
         Some(lag as f32 + shift)
     }
+}
+
+/// The paragraph a page's text ends with, if it ends with one: its last
+/// block but for footnotes and the lines of its head and foot.
+fn closing_text(page: &PageRead) -> Option<&Raw> {
+    page.blocks.iter().rev().find(|b| !matches!(b.kind.as_str(), "Footnote" | "FootLine" | "PageHeader" | "PageFooter")).filter(|b| matches!(b.kind.as_str(), "Text" | "TextInlineMath"))
+}
+
+/// The paragraph a page's text begins with, if it begins with one: its
+/// first block but for the running head and for tables and pictures with
+/// their captions, which a book sets at the head of a page.
+fn opening_text(page: &PageRead) -> Option<&Raw> {
+    page.blocks.iter().find(|b| !matches!(b.kind.as_str(), "PageHeader" | "PageFooter" | "Table" | "Form" | "Picture" | "Figure" | "Caption")).filter(|b| matches!(b.kind.as_str(), "Text" | "TextInlineMath"))
+}
+
+/// The first words of a page may go on with the sentence of the page
+/// before though they begin with a capital letter (a name, a formula) —
+/// or begin a paragraph, the sentence before them having lost its full
+/// stop to the reader. The printed page tells the two apart: a sentence
+/// that goes on fills its last line to the right margin, and the line it
+/// goes on in begins at the left margin, not set in as a paragraph's
+/// first. Both are looked at on the pictures of the two pages, for each
+/// pair of pages where the text stops short (see [`stops_short`]) and
+/// begins with a capital letter or a formula.
+fn open_ends(path: &Path, pages: &mut [PageRead]) {
+    const DPI: u32 = 100;
+    let pairs: Vec<usize> = (1..pages.len())
+        .filter(|k| match (closing_text(&pages[k - 1]), opening_text(&pages[*k])) {
+            (Some(a), Some(b)) => stops_short(&all_inline(&a.html)) && begins_capital(&all_inline(&b.html)),
+            _ => false,
+        })
+        .collect();
+    let mut todo: Vec<usize> = pairs.iter().flat_map(|k| [k - 1, *k]).collect();
+    todo.dedup();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    // (of each page: how short its last line is, whether its first is set in)
+    type Ends = (Option<f32>, Option<bool>);
+    let seen: std::sync::Mutex<Vec<(usize, Ends)>> = Default::default();
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()).min(todo.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(pi) = todo.get(i) else { break };
+                let found = page_dots(path, pages[*pi].number, DPI).map(|(wide, high, dots)| line_ends(&pages[*pi], &Ink::of(wide, high, &dots), DPI)).unwrap_or_default();
+                seen.lock().unwrap_or_else(|e| e.into_inner()).push((*pi, found));
+            });
+        }
+    });
+    let seen: HashMap<usize, Ends> = seen.into_inner().unwrap_or_default().into_iter().collect();
+    for k in pairs {
+        pages[k - 1].ends_short = seen.get(&(k - 1)).and_then(|s| s.0);
+        pages[k].begins_in = seen.get(&k).and_then(|s| s.1);
+        if std::env::var_os("PDF2MD_JOINDEBUG").is_some() {
+            let words = |b: Option<&Raw>| b.map(|b| plain(&all_inline(&b.html))).unwrap_or_default();
+            let (before, after) = (words(closing_text(&pages[k - 1])), words(opening_text(&pages[k])));
+            let tail: String = before.chars().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect();
+            eprintln!("PAIR {}|{} short {:?} set in {:?}: …{tail} | {}", pages[k - 1].number, pages[k].number, pages[k - 1].ends_short, pages[k].begins_in, after.chars().take(40).collect::<String>());
+        }
+    }
+}
+
+/// Whether the last line of a page's last paragraph is a full one, and
+/// whether the first line of its first paragraph is set in, by the ink of
+/// the page (see [`open_ends`]). A line is measured against the other
+/// lines of its own paragraph, which stand right over or under it (a
+/// scanned page lies a little askew: its margins are not where they are
+/// at the other end of the page); a paragraph of one line against the
+/// nearest paragraph of several. How short the last line is: the room
+/// from its end to where the lines end, as a share of their length. Set
+/// in: the first line begins seven points or more to the right of where
+/// the lines begin.
+fn line_ends(page: &PageRead, ink: &Ink, dpi: u32) -> (Option<f32>, Option<bool>) {
+    let k = dpi as f32 / 72.0;
+    let dot = |v: f32| (v * k).round().max(0.0) as usize;
+    let text = |b: &Raw| matches!(b.kind.as_str(), "Text" | "TextInlineMath");
+    let several = |b: &Raw| text(b) && b.bottom - b.top > 18.0 && b.right - b.left >= 0.5 * page.width;
+    let rows = |b: &Raw| (dot(b.top - 1.0)..dot(b.bottom + 2.0).min(ink.high)).collect::<Vec<usize>>();
+    // (twelve points from one line to the next: the line is looked for
+    // in eleven)
+    let seen = |b: &Raw, last: bool| {
+        let ((start, end), others) = ink.line(dot(b.left - 3.0), dot(b.top - 1.0), dot(b.right + 3.0), dot(b.bottom + 2.0), last, dot(11.0))?;
+        // where the lines of the paragraph begin and end: its own other
+        // lines, or those of the nearest paragraph that has several
+        let own = several(b).then_some(others).and_then(|rows| ink.reach(dot(b.left - 3.0), dot(b.right + 3.0), &rows));
+        let near = || {
+            let by = page.blocks.iter().filter(|o| several(o) && !std::ptr::eq(*o, b)).min_by(|x, y| (x.top - b.top).abs().total_cmp(&(y.top - b.top).abs()))?;
+            ink.reach(dot(by.left - 3.0), dot(by.right + 3.0), &rows(by))
+        };
+        let (left, right) = own.or_else(near)?;
+        Some((start, end, left, right))
+    };
+    let pt = |d: usize| d as f32 / k;
+    let last = closing_text(page).and_then(|b| seen(b, true));
+    let first = opening_text(page).and_then(|b| seen(b, false));
+    let short = last.filter(|l| l.3 > l.2).map(|(_, end, left, right)| ((pt(right) - pt(end)) / (pt(right) - pt(left))).max(0.0));
+    let set_in = first.map(|(start, _, left, _)| pt(start) - pt(left) >= 7.0);
+    if std::env::var_os("PDF2MD_JOINDEBUG").is_some() {
+        let show = |l: Option<(usize, usize, usize, usize)>| l.map(|l| format!("{:.0}..{:.0} among lines {:.0}..{:.0}", pt(l.0), pt(l.1), pt(l.2), pt(l.3)));
+        eprintln!("ENDS page {} last line {:?} short {short:?}; first line {:?} set in {set_in:?}", page.number, show(last), show(first));
+    }
+    (short, set_in)
 }
 
 /// What a page shows of how its footnotes are set: the rule over them as
@@ -3552,6 +3691,47 @@ fn ends_sentence(t: &str) -> bool {
     t.trim_end().ends_with(['.', '!', '?', ':', ';', '”', '"', ')'])
 }
 
+/// Does a paragraph stop in the middle of its sentence? Its last words do
+/// not end one (the mark of a footnote behind them set aside); a formula
+/// ends the sentence if the full stop is written into it.
+fn stops_short(inl: &[Inline]) -> bool {
+    let last = inl.iter().rev().find(|i| !matches!(i, Inline::Sup(_) | Inline::Anchor(_)) && !matches!(i, Inline::Text(t) if t.trim().is_empty()));
+    match last {
+        Some(Inline::Text(t) | Inline::Emph(t) | Inline::Strong(t)) => !ends_sentence(t),
+        Some(Inline::Math(m)) => !m.trim_end_matches(|c: char| c.is_whitespace() || c == '}').ends_with(['.', '!', '?', ':', ';']),
+        _ => false,
+    }
+}
+
+/// Does a paragraph begin with a capital letter or a formula, in ordinary
+/// type (bold words there lead something new: "Remark", "Example 2")?
+fn begins_capital(inl: &[Inline]) -> bool {
+    match inl.iter().find(|i| !matches!(i, Inline::Anchor(_))) {
+        Some(Inline::Text(t) | Inline::Emph(t)) => t.trim_start().starts_with(char::is_uppercase) && !crate::links::starts_like_caption(t),
+        Some(Inline::Math(_)) => true,
+        _ => false,
+    }
+}
+
+/// Is `before`, the last paragraph of the page before page `pi`, a
+/// sentence left open there, which the first words of the page go on
+/// with? If they begin with a small letter (`small`), it is enough that
+/// the paragraph does not end with a full stop or the like. If they begin
+/// with a capital letter they may as well begin something new: then the
+/// paragraph must be text in its lines (not centered, no caption) and
+/// stop short without doubt (see [`stops_short`]; what the printed pages
+/// show besides is asked where this is, see [`open_ends`]).
+fn sentence_open(before: &Blk, pi: usize, small: bool) -> bool {
+    let Blk { block: Block::Para(inl), page, centered, .. } = before else { return false };
+    if *page + 1 != pi {
+        return false;
+    }
+    if small {
+        return !ends_sentence(&plain(inl));
+    }
+    !*centered && stops_short(inl) && crate::links::caption(inl).is_none()
+}
+
 /// A word cut in two where its sentence stops in front of a table or a
 /// picture ("the spec-" … "trum of"): whole again, in the part that goes on.
 fn carry_cut_word(before: &mut Vec<Inline>, after: &mut [Inline]) {
@@ -3880,16 +4060,38 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 // paragraph, with the page's mark where the page turns
                 // (the footnotes of the page before stand after its text)
                 let last = blks.iter().rposition(|o| !matches!(o.block, Block::PageNote { .. }));
+                // It begins with a small letter — or with a capital one
+                // (a name, a noun the author writes so, a formula), where
+                // there is no full stop before it and the printed pages
+                // show a sentence going on: the last line of the page
+                // before is a full one, and this line is not set in as a
+                // paragraph's first (see `open_ends`). What goes on is a
+                // line of a paragraph, the end of the sentence or a few
+                // words at least — no lone word, a running head misread.
+                let small = matches!(&block, Block::Para(i) if plain(i).starts_with(char::is_lowercase));
+                let capital = !small
+                    && opening_text(page).is_some_and(|first| std::ptr::eq(first, b))
+                    && matches!(&block, Block::Para(i) if begins_capital(i) && (b.right - b.left >= 0.5 * page.width || ends_sentence(&plain(i)) || plain(i).split_whitespace().count() >= 4))
+                    && page.begins_in == Some(false)
+                    && pi > 0
+                    // (a full line: within a thirtieth of the lines'
+                    // length — or a seventh, where what goes on is a
+                    // formula, which no line is broken in)
+                    && pages[pi - 1].ends_short.is_some_and(|short| short <= if matches!(&block, Block::Para(i) if matches!(i.first(), Some(Inline::Math(_)))) { 0.15 } else { 0.035 });
                 let goes_on = first_text
-                    && matches!(&block, Block::Para(i) if plain(i).starts_with(char::is_lowercase))
+                    && (small || capital)
                     && page.blocks[..bi].iter().all(|o| o.kind == "PageHeader" || o.kind == "PageFooter")
-                    && last.is_some_and(|k| matches!(&blks[k], Blk { block: Block::Para(i), page: p, .. } if *p + 1 == pi && !ends_sentence(&plain(i))));
+                    && last.is_some_and(|k| sentence_open(&blks[k], pi, small));
                 first_text = false;
                 if goes_on {
                     let (Some(Blk { block: Block::Para(before), .. }), Block::Para(after)) = (last.map(|k| &mut blks[k]), block) else { unreachable!() };
                     // (a word cut in two at the end of the page is one again)
                     let hyphen = matches!(before.last(), Some(Inline::Text(t)) if t.ends_with('-') && t.len() > 1);
+                    // (… but a hyphen before a capital letter is a
+                    // word's own: "Euler-" "Lagrange")
+                    let own = hyphen && matches!(after.first(), Some(Inline::Text(t)) if t.starts_with(char::is_uppercase));
                     match before.last_mut() {
+                        Some(Inline::Text(_)) if own => {}
                         Some(Inline::Text(t)) if hyphen => {
                             t.pop();
                         }
@@ -3907,10 +4109,10 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 // `crate::before_floats`). A word cut in two there is one
                 // again, in the part that goes on.
                 let mut block = block;
-                let behind = Some(&block)
-                    .filter(|b| matches!(b, Block::Para(i) if plain(i).starts_with(char::is_lowercase)))
-                    .and_then(|_| crate::before_floats(&blks, blks.len()))
-                    .filter(|k| blks[*k].page + 1 == pi && matches!(&blks[*k].block, Block::Para(i) if !ends_sentence(&plain(i))))
+                let behind = (small || capital)
+                    .then(|| crate::before_floats(&blks, blks.len()))
+                    .flatten()
+                    .filter(|k| sentence_open(&blks[*k], pi, small))
                     .filter(|k| blks[*k + 1..].iter().any(|o| o.page == pi && !matches!(o.block, Block::Anchor(_) | Block::PageNote { .. })));
                 if let (Some(k), Block::Para(after)) = (behind, &mut block) {
                     if let Block::Para(before) = &mut blks[k].block {
@@ -4812,6 +5014,51 @@ mod tests {
     }
 
     #[test]
+    fn the_last_line_of_a_page_and_the_first_are_seen_on_its_picture() {
+        // a page of 400 by 600 dots at 72 to the inch: three lines of a
+        // paragraph, 12 dots apart, their letters 6 dots high; the lines
+        // begin at 50 and end at 350 where nothing else is said
+        let block = |top: f32, bottom: f32, right: f32| format!("block\tText\t50.0\t{top}\t{right}\t{bottom}\t3\t<p>Some words of text.</p>\n");
+        let page = |blocks: &str| parse_page(1, &format!("page\t400.0\t600.0\n{blocks}"));
+        let lines = |ends: &[(usize, usize, usize)]| {
+            let mut dots = vec![255u8; 400 * 600];
+            for (y, from, to) in ends {
+                for row in *y..y + 6 {
+                    for x in (*from..*to).filter(|x| x % 10 < 7) {
+                        dots[row * 400 + x] = 0;
+                    }
+                }
+                // (the tail of a letter under the line, near its end)
+                for row in y + 6..y + 9 {
+                    dots[row * 400 + to - 14] = 0;
+                }
+            }
+            // (a speck of dust beside the last line)
+            dots[130 * 400 + 349] = 0;
+            Ink::of(400, 600, &dots)
+        };
+        let one = page(&block(99.0, 134.0, 350.0));
+        // full lines to the margin, the first at the margin
+        let ends = |page: &PageRead, ink: &Ink| {
+            let (short, set_in) = line_ends(page, ink, 72);
+            (short.map(|s| (100.0 * s).round() as i32), set_in)
+        };
+        assert_eq!(ends(&one, &lines(&[(100, 50, 350), (112, 50, 350), (124, 50, 340)])), (Some(3), Some(false)));
+        // the last line ends in the middle (the tail of the line above it
+        // is none of it); the first is set in
+        let short = lines(&[(100, 65, 350), (112, 50, 350), (124, 50, 180)]);
+        assert_eq!(ends(&one, &short), (Some(57), Some(true)));
+        assert_eq!(short.line(47, 98, 353, 136, true, 11).map(|l| l.0), Some((50, 176)));
+        // a paragraph of one line: by the paragraph next to it
+        let two = page(&format!("{}{}", block(99.0, 110.0, 350.0), block(140.0, 175.0, 350.0)));
+        let under = [(141, 50, 350), (153, 50, 350), (165, 50, 350)];
+        assert_eq!(line_ends(&two, &lines(&[&[(100, 50, 350)], &under[..]].concat()), 72).1, Some(false));
+        assert_eq!(line_ends(&two, &lines(&[&[(100, 66, 350)], &under[..]].concat()), 72).1, Some(true));
+        // (… and with none on the page: not known)
+        assert_eq!(ends(&page(&block(99.0, 110.0, 350.0)), &lines(&[(100, 50, 350)])), (None, None));
+    }
+
+    #[test]
     fn a_sentence_goes_on_behind_the_table_at_the_head_of_the_next_page() {
         let table = "<table><tbody><tr><th>n</th><th>Series</th></tr><tr><td>1</td><td>Lyman series</td></tr><tr><td>2</td><td>Balmer series</td></tr></tbody></table>";
         let floats = format!("block\tTable\t131.0\t123.0\t468.0\t234.0\t0\t{table}\nline\tn Series\nline\t1 Lyman series\nline\t2 Balmer series\nblock\tCaption\t94.0\t106.0\t510.0\t121.0\t0\t<p>Table 1.1: Series of hydrogen.</p>\n");
@@ -4825,10 +5072,44 @@ mod tests {
         // (the first part is found from the second, over the table, its picture and the page's mark)
         let first = crate::before_floats(&scan.blks, scan.blks.len() - 1).map(|k| &scan.blks[k].block);
         assert!(matches!(first, Some(Block::Para(i)) if plain(i) == "Balmer found the lines of the"));
-        // a sentence that ended, or a paragraph that begins: two paragraphs
+        // a sentence that ended: two paragraphs, whatever the next begins with
         let ended = build(&[page(2, &text(700.0, "Balmer found the lines.")), page(3, &format!("{floats}{}", text(260.0, "the hydrogen atom.")))], "book");
-        let begins = build(&[page(2, &text(700.0, "Balmer found the lines of")), page(3, &format!("{floats}{}", text(260.0, "The hydrogen atom.")))], "book");
+        let begins = build(&[page(2, &text(700.0, "Balmer found all the lines of hydrogen.")), page(3, &format!("{floats}{}", text(260.0, "The hydrogen atom.")))], "book");
         assert!(paras(&ended).iter().chain(&paras(&begins)).all(|p| !p.1));
+        // A capital letter goes on with a sentence that has no full stop
+        // before it, where the pictures of the pages show it: the last
+        // line full, this one not set in. Behind the table …
+        let seen = |mut pages: Vec<PageRead>, short: Option<f32>, set_in: Option<bool>| {
+            (pages[0].ends_short, pages[1].begins_in) = (short, set_in);
+            paras(&build(&pages, "book"))
+        };
+        let capital = seen(vec![page(2, &text(700.0, "Balmer found the lines of the visible")), page(3, &format!("{floats}{}", text(260.0, "Hydrogen spectrum.")))], Some(0.0), Some(false));
+        assert_eq!(capital.last(), Some(&("Hydrogen spectrum.".to_string(), true)));
+        // … and where nothing stands between: one paragraph (the mark of a
+        // footnote behind the last word is no end, and none of the sentence)
+        let joined = |before: &str, after: &str| seen(vec![page(2, &text(700.0, before)), page(3, &text(100.0, after))], Some(0.01), Some(false));
+        assert_eq!(joined("The eigenfunctions of a time-independent", "Hamiltonian are known."), [("The eigenfunctions of a time-independent Hamiltonian are known.".to_string(), false)]);
+        assert_eq!(joined("It was found by Niels<sup>7</sup>", "Bohr in the year 1913."), [("It was found by Niels7 Bohr in the year 1913.".to_string(), false)]);
+        assert_eq!(joined("We apply it to the vector <math display=\"inline\">\\vec{A}</math>", "<math display=\"inline\">N</math> times."), [("We apply it to the vector \\vec{A} N times.".to_string(), false)]);
+        // (the hyphen of a name stays)
+        assert_eq!(joined("They are given by the Euler-", "Lagrange equations."), [("They are given by the Euler-Lagrange equations.".to_string(), false)]);
+        // (a full stop, also behind a footnote's mark or inside the last
+        // formula; bold words that lead something new: two paragraphs)
+        assert_eq!(joined("The eigenfunctions of the operator are known.<sup>7</sup>", "Hamiltonians are operators.").len(), 2);
+        assert_eq!(joined("The energy of the particle is <math display=\"inline\">E = mc^2.</math>", "Hamiltonians are operators.").len(), 2);
+        assert_eq!(joined("The eigenfunctions of a time-independent", "<b>Remark</b> Hamiltonians are operators.").len(), 2);
+        // (a last line that ends before the margin, a first line set in,
+        // or pages not looked at: two paragraphs — the reader lost a full stop)
+        for (short, set_in) in [(Some(0.66), Some(false)), (Some(0.0), Some(true)), (None, None)] {
+            assert_eq!(seen(vec![page(2, &text(700.0, "The value is <math display=\"inline\">2.0023193 \\cdots</math>")), page(3, &text(100.0, "We may mention the values."))], short, set_in).len(), 2);
+        }
+        // (a line a formula did not fit into any more is full enough for
+        // the formula to go on with; not for words; and no lone word goes on)
+        let fits = |after: &str| seen(vec![page(2, &text(700.0, "The probability in the volume element, where")), page(3, &format!("block\tText\t60.0\t100.0\t250.0\t112.0\t1\t<p>{after}</p>\n"))], Some(0.11), Some(false)).len();
+        assert_eq!((fits("<math display=\"inline\">d^3r = r^2 dr</math> is the volume."), fits("Dirac found the volume.")), (1, 2));
+        assert_eq!(seen(vec![page(2, &text(700.0, "In the unlikely event that this happens")), page(3, "block\tText\t60.0\t40.0\t110.0\t52.0\t1\t<p>Preface</p>\n")], Some(0.0), Some(false)).len(), 2);
+        // (a small letter needs no look at the pages)
+        assert_eq!(seen(vec![page(2, &text(700.0, "The eigenfunctions of a time-independent")), page(3, &text(100.0, "operator are known."))], None, None).len(), 1);
         // (… and a heading between them is no table)
         let headed = build(&[page(2, &text(700.0, "Balmer found the lines of")), page(3, &format!("block\tSectionHeader\t68.0\t100.0\t200.0\t112.0\t1\t<h4>Remark</h4>\n{floats}{}", text(260.0, "the hydrogen atom.")))], "book");
         assert!(paras(&headed).iter().all(|p| !p.1));
