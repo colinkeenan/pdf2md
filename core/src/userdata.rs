@@ -398,7 +398,15 @@ fn collect_file(text: &str, slug_at: &dyn Fn(usize) -> Option<String>) -> UserDa
     while let Some(i) = text[from..].find("<span class=\"fix\" data-was=\"").map(|i| from + i) {
         let Some(close) = text[i..].find("</span>").map(|c| i + c + 7) else { break };
         from = close;
-        if inside(i) {
+        // (a fix in a cell of a table that carries a key is kept with its
+        // cell, by table, row and column — see `ocr::marked_tables`; taken
+        // for a fix of running text as well, it was looked for in a cell
+        // that has it already, not found, and written a second time among
+        // the notes that lost their place. The rows of a table's title
+        // and of its note are no cells: a fix there is one of the text.)
+        let before = &text[..i];
+        let in_cell = before.rfind("<!-- pdf2md:table ").is_some_and(|t| !before[t..].contains("</table>") && before[t..].rfind("<tr").is_some_and(|r| before[t + r..].starts_with("<tr>")));
+        if inside(i) || in_cell {
             continue;
         }
         let span = &text[i..close];
@@ -1378,6 +1386,21 @@ mod tests {
         assert_eq!(d.notes[1].after, "second paragraph with a rnistake in it");
         assert_eq!(d.fixes.len(), 1);
         assert_eq!(d.fixes[0].was, "rnistake");
+    }
+
+    #[test]
+    fn a_fix_in_a_tables_cell_is_kept_with_the_cell_not_as_a_fix_of_the_text() {
+        let fix = |was: &str, now: &str| format!("<span class=\"fix\" data-was=\"{was}\" data-by=\"Ann\">{now}</span>");
+        let old = format!(
+            "# Ch\n\nWords before.\n\n<!-- pdf2md:table 0123456789abcdef -->\n<table>\n<tr class=\"title\">\n<td colspan=\"2\" align=\"center\">\n\nSome {}\n\n</td>\n</tr>\n<tr>\n<td>\n\n{}\n\n</td>\n<td>\n\nb\n\n</td>\n</tr>\n</table>\n\nWords {} the table.\n",
+            fix("observabels", "observables"),
+            fix("ř", "$`\\vec{r}`$"),
+            fix("aftre", "after")
+        );
+        let d = collect_file(&old, &|_| Some("c".into()));
+        // (the title's and the text's; the cell's is in the cell)
+        assert_eq!(d.fixes.iter().map(|f| f.was.as_str()).collect::<Vec<_>>(), ["observabels", "aftre"]);
+        assert!(crate::ocr::marked_tables(&old).contains(&("0123456789abcdef.0.0".to_string(), fix("ř", "$`\\vec{r}`$"))));
     }
 
     #[test]
