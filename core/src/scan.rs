@@ -175,7 +175,85 @@ fn parse_page(number: u32, text: &str) -> PageRead {
             b.kind = "PageHeader".into();
         }
     }
+    captions_in_place(&mut page);
     page
+}
+
+/// Does a block begin as the title of a table does: "Table 6.1: …"?
+fn titles_table(b: &Raw) -> bool {
+    let t = plain(&all_inline(&b.html));
+    let number = ["Table ", "TABLE "].iter().find_map(|w| t.trim_start().strip_prefix(w)).and_then(|r| r.split_whitespace().next());
+    number.is_some_and(|n| n.starts_with(|c: char| c.is_ascii_alphanumeric()) && n.chars().any(|c| c.is_ascii_digit()))
+}
+
+/// A caption stands where the page has it: a table's title over the table,
+/// in a book that sets it there. marker hands a table on first and its
+/// caption after it, whichever of the two is on top. A caption that stands
+/// on the page right above the table or picture read before it, over the
+/// same part of the page's width, is read before it.
+///
+/// Two misreadings of such a title and its table are mended here as well:
+///
+/// * the title taken for a table of its own, one cell a line ("Table 12.2:
+///   The 16 linearly … | products of the γ matrices."), right above the
+///   table: the title, a caption, its lines one sentence;
+/// * the table under its title taken for text, each of its rows one
+///   formula with wide blanks between the columns ("R_{10} = … \qquad
+///   \qquad R_{21} = …"): a table, its rows those formulas, its cells
+///   what stands between the blanks.
+fn captions_in_place(page: &mut PageRead) {
+    let table = |b: &Raw| matches!(b.kind.as_str(), "Table" | "Form");
+    // (right under: no more than three lines of room between them, and
+    // most of the narrower one's width under or over the other)
+    let right_under = |above: &Raw, under: &Raw| {
+        let shared = above.right.min(under.right) - above.left.max(under.left);
+        under.top >= above.bottom - 6.0 && under.top - above.bottom < 40.0 && shared > 0.5 * (above.right - above.left).min(under.right - under.left)
+    };
+    for i in 0..page.blocks.len().saturating_sub(1) {
+        let (b, next) = (&page.blocks[i], &page.blocks[i + 1]);
+        if !(table(b) && table(next) && titles_table(b) && right_under(b, next)) {
+            continue;
+        }
+        let rows: Vec<Vec<&str>> = b.html.split("<tr").skip(1).map(|row| row.split("<td").flat_map(|p| p.split("<th")).skip(1).filter_map(|c| c.split_once('>')).map(|c| c.1.split("</td>").next().unwrap_or("").split("</th>").next().unwrap_or("")).collect()).collect();
+        if rows.is_empty() || rows.len() > 4 || rows.iter().any(|r| r.len() != 1) {
+            continue;
+        }
+        let (html, lines) = (format!("<p>{}</p>", rows.iter().map(|r| r[0].trim()).collect::<Vec<_>>().join(" ")), rows.len());
+        let b = &mut page.blocks[i];
+        (b.kind, b.html, b.lines) = ("Caption".into(), html, lines);
+        b.text.clear();
+    }
+    for i in 1..page.blocks.len() {
+        let (before, b) = (&page.blocks[i - 1], &page.blocks[i]);
+        let titled = matches!(before.kind.as_str(), "Table" | "Form" | "Picture" | "Figure") || (before.kind == "Caption" && !titles_table(before));
+        if b.kind == "Caption" && titled && right_under(b, before) {
+            page.blocks.swap(i - 1, i);
+        }
+    }
+    for i in 1..page.blocks.len() {
+        if !(page.blocks[i].kind == "Caption" && page.blocks[i - 1].kind == "Caption" && titles_table(&page.blocks[i - 1]) && right_under(&page.blocks[i - 1], &page.blocks[i])) {
+            continue;
+        }
+        // (nothing but formulas, each with its wide blanks, and as many
+        // columns in every row)
+        let ps = parts(&page.blocks[i].html);
+        let [Part::Inline(inl)] = ps.as_slice() else { continue };
+        if inl.iter().any(|x| !matches!(x, Inline::Math(_)) && !matches!(x, Inline::Text(t) if t.trim().is_empty())) {
+            continue;
+        }
+        let rows: Vec<Vec<String>> = inl.iter().filter_map(|x| if let Inline::Math(t) = x { Some(t) } else { None }).map(|t| t.split("\\qquad").map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect()).collect();
+        let columns = rows.first().map_or(0, Vec::len);
+        if rows.len() < 2 || columns < 2 || rows.iter().any(|r| r.len() != columns) {
+            continue;
+        }
+        let cell = |c: &String| format!("<td><math>{}</math></td>", c.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;"));
+        let html = format!("<table><tbody>{}</tbody></table>", rows.iter().map(|r| format!("<tr>{}</tr>", r.iter().map(cell).collect::<String>())).collect::<String>());
+        let b = &mut page.blocks[i];
+        if b.text.is_empty() {
+            b.text = rows.iter().map(|r| r.join(" ")).collect();
+        }
+        (b.kind, b.html) = ("Table".into(), html);
+    }
 }
 
 /// What a scanned book was read as: the blocks of [`crate::blocks::build`]
@@ -4359,4 +4437,41 @@ mod tests {
         assert_eq!(at("/home/ann/.cache"), at("/tmp/test/cache"));
     }
 
+    #[test]
+    fn a_tables_title_stands_over_the_table_where_the_page_has_it_there() {
+        let kinds = |p: &PageRead| p.blocks.iter().map(|b| b.kind.clone()).collect::<Vec<_>>().join(" ");
+        let table = "<table><tbody><tr><th>n</th><th>Series</th></tr><tr><td>1</td><td>Lyman series</td></tr><tr><td>2</td><td>Balmer series</td></tr></tbody></table>";
+        let head = "page\t595.0\t842.0\nblock\tPageHeader\t68.0\t72.0\t425.0\t85.0\t1\t<p>1.1. HISTORICAL NOTE</p>\n";
+        // read after its table, set above it: before it
+        let p = parse_page(23, &format!("{head}block\tTable\t131.0\t123.0\t468.0\t234.0\t0\t{table}\nline\tn Series\nline\t1 Lyman series\nline\t2 Balmer series\nblock\tCaption\t94.0\t106.0\t510.0\t121.0\t0\t<p>Table 1.1: Series of hydrogen.</p>\nblock\tText\t68.0\t260.0\t360.0\t273.0\t1\t<p>the hydrogen atom.</p>"));
+        assert_eq!(kinds(&p), "PageHeader Caption Table Text");
+        let scan = build(&[p], "book");
+        let at = |want: &dyn Fn(&Block) -> bool| scan.blks.iter().position(|b| want(&b.block)).unwrap();
+        let title = at(&|b| matches!(b, Block::Para(i) if plain(i).starts_with("Table 1.1")));
+        assert!(title < at(&|b| matches!(b, Block::Table { .. })) && title < at(&|b| matches!(b, Block::Picture { .. })));
+        // a caption under its picture or table stays under it
+        let p = parse_page(24, &format!("{head}block\tFigure\t131.0\t123.0\t468.0\t234.0\t0\t\nblock\tCaption\t94.0\t240.0\t510.0\t255.0\t0\t<p>Figure 1.2: The levels.</p>\nblock\tTable\t131.0\t300.0\t468.0\t400.0\t0\t{table}\nblock\tCaption\t94.0\t405.0\t510.0\t420.0\t0\t<p>Table 1.2: Under it.</p>"));
+        assert_eq!(kinds(&p), "PageHeader Figure Caption Table Caption");
+        // (… and one above the table of the other column, or far above, is not this table's)
+        let p = parse_page(25, &format!("{head}block\tTable\t60.0\t300.0\t280.0\t400.0\t0\t{table}\nblock\tCaption\t310.0\t106.0\t530.0\t121.0\t0\t<p>Table 1.3: In the right column.</p>\nblock\tTable\t131.0\t600.0\t468.0\t700.0\t0\t{table}\nblock\tCaption\t94.0\t500.0\t510.0\t515.0\t0\t<p>Table 1.4: Far above.</p>"));
+        assert_eq!(kinds(&p), "PageHeader Table Caption Table Caption");
+        // the title read as a table of its own, a cell a line: the title
+        let title = "<table><tbody><tr><th>Table 12.2: The 16 independent <math>\\Gamma</math> matrices made of the various</th></tr><tr><td>products of the <math>\\gamma</math> matrices.</td></tr></tbody></table>";
+        let p = parse_page(763, &format!("{head}block\tTable\t42.0\t103.0\t533.0\t132.0\t0\t{title}\nblock\tTable\t119.0\t137.0\t458.0\t226.0\t0\t{table}"));
+        assert_eq!(kinds(&p), "PageHeader Caption Table");
+        assert_eq!(plain(&all_inline(&p.blocks[1].html)), "Table 12.2: The 16 independent \\Gamma matrices made of the various products of the \\gamma matrices.");
+        // (a table whose first cell says "Table 2.1" is a table)
+        let p = parse_page(764, &format!("{head}block\tTable\t42.0\t103.0\t533.0\t132.0\t0\t{}\nblock\tTable\t119.0\t137.0\t458.0\t226.0\t0\t{table}", table.replace("<th>n</th>", "<th>Table 2.1</th>")));
+        assert_eq!(kinds(&p), "PageHeader Table Table");
+        // the table read as a caption, its rows formulas with wide blanks:
+        // a table under its title
+        let rows = "<p><math display=\"inline\">R_{10}(r) = 2a_0^{-3/2} \\qquad \\qquad R_{21}(r) = \\frac{r}{2a_0}</math> <math display=\"inline\">R_{20}(r) = 1 - \\frac{r}{2a_0} \\qquad \\qquad R_{31}(r) = \\frac{8}{9}</math></p>";
+        let p = parse_page(414, &format!("{head}block\tCaption\t118.0\t134.0\t539.0\t237.0\t1\t{rows}\nblock\tCaption\t138.0\t119.0\t499.0\t132.0\t1\t<p>Table 6.6: The first few radial wave functions.</p>"));
+        assert_eq!(kinds(&p), "PageHeader Caption Table");
+        let read = read_table(&p.blocks[2].html).unwrap();
+        assert_eq!((read.len(), read[0].len()), (2, 2));
+        assert_eq!(read[1][1].text, vec![Inline::Math("R_{31}(r) = \\frac{8}{9}".into())]);
+        let scan = build(&[p], "book");
+        assert!(matches!(scan.blks.iter().map(|b| &b.block).collect::<Vec<_>>().as_slice(), [.., Block::Para(_), Block::Table { .. }, Block::Picture { .. }]));
+    }
 }
