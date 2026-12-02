@@ -176,6 +176,7 @@ fn parse_page(number: u32, text: &str) -> PageRead {
         }
     }
     captions_in_place(&mut page);
+    number_notes(&mut page);
     page
 }
 
@@ -2798,9 +2799,51 @@ fn footnote(html: &str) -> Option<(String, Vec<Inline>)> {
             inl[0] = Inline::Text(rest);
             mark
         }
+        // (the number read as a formula that is nothing but an exponent:
+        // "^{42}", "<sup>^3</sup>")
+        Some(Inline::Math(m)) => {
+            let mark = m.replace("<sup>", "").replace("</sup>", "");
+            let mark = mark.trim().strip_prefix('^')?.trim_matches(|c| c == '{' || c == '}').to_string();
+            if mark.is_empty() || mark.len() > 3 || !mark.bytes().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            inl.remove(0);
+            mark
+        }
         _ => return None,
     };
     Some((label, tidy(inl)))
+}
+
+/// A footnote whose number was not read, among the numbered notes of its
+/// page: after note 5 and before note 8, two notes without a number are
+/// the notes 6 and 7. Only where the count fits exactly; a note is given
+/// its number as marker writes one, raised, at its start. (Without it the
+/// note would be a paragraph of the page's text, standing in the way of a
+/// sentence that goes on over the page.)
+fn number_notes(page: &mut PageRead) {
+    let notes: Vec<usize> = (0..page.blocks.len()).filter(|i| page.blocks[*i].kind == "Footnote").collect();
+    let numbers: Vec<Option<u32>> = notes.iter().map(|i| footnote(&page.blocks[*i].html).and_then(|(label, _)| label.parse().ok())).collect();
+    let mut k = 0;
+    while k < notes.len() {
+        let end = (k..notes.len()).find(|j| numbers[*j].is_some() || footnote(&page.blocks[notes[*j]].html).is_some()).unwrap_or(notes.len());
+        if end == k {
+            k += 1;
+            continue;
+        }
+        // (the notes k..end have no mark of any kind)
+        let (before, after) = (k.checked_sub(1).and_then(|j| numbers[j]), numbers.get(end).copied().flatten());
+        if let (Some(a), Some(b)) = (before, after) {
+            if b > a && (b - a - 1) as usize == end - k {
+                for (n, j) in (a + 1..b).zip(k..end) {
+                    let html = &mut page.blocks[notes[j]].html;
+                    let at = if html.starts_with("<p") { html.find('>').map_or(0, |i| i + 1) } else { 0 };
+                    html.insert_str(at, &format!("<sup>{n}</sup>"));
+                }
+            }
+        }
+        k = end;
+    }
 }
 
 /// Program code, by what only code is full of: braces, semicolons,
@@ -3405,6 +3448,23 @@ fn ends_sentence(t: &str) -> bool {
     t.trim_end().ends_with(['.', '!', '?', ':', ';', '”', '"', ')'])
 }
 
+/// A word cut in two where its sentence stops in front of a table or a
+/// picture ("the spec-" … "trum of"): whole again, in the part that goes on.
+fn carry_cut_word(before: &mut Vec<Inline>, after: &mut [Inline]) {
+    let (Some(Inline::Text(a)), Some(Inline::Text(b))) = (before.last_mut(), after.first_mut()) else { return };
+    let Some(stem) = a.strip_suffix('-').filter(|s| !s.ends_with('-')) else { return };
+    let half: String = stem.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
+    if half.is_empty() || !b.starts_with(char::is_lowercase) {
+        return;
+    }
+    b.insert_str(0, &half);
+    let kept = a[..a.len() - 1 - half.len()].trim_end().len();
+    a.truncate(kept);
+    if a.is_empty() {
+        before.pop();
+    }
+}
+
 /// The blocks of a scanned book from its pages. `book`: what tells this
 /// book from others (for the keys of its equations).
 fn build(pages: &[PageRead], book: &str) -> Scan {
@@ -3732,6 +3792,24 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     before.extend(after);
                     continue;
                 }
+                // … or goes on behind what stands at the head of this page,
+                // a table or a picture with its caption, which the book
+                // set into the sentence: the sentence's second part. As in
+                // a PDF with a text of its own, the two parts are written
+                // in one block around what stands between them (see
+                // `crate::before_floats`). A word cut in two there is one
+                // again, in the part that goes on.
+                let mut block = block;
+                let behind = Some(&block)
+                    .filter(|b| matches!(b, Block::Para(i) if plain(i).starts_with(char::is_lowercase)))
+                    .and_then(|_| crate::before_floats(&blks, blks.len()))
+                    .filter(|k| blks[*k].page + 1 == pi && matches!(&blks[*k].block, Block::Para(i) if !ends_sentence(&plain(i))))
+                    .filter(|k| blks[*k + 1..].iter().any(|o| o.page == pi && !matches!(o.block, Block::Anchor(_) | Block::PageNote { .. })));
+                if let (Some(k), Block::Para(after)) = (behind, &mut block) {
+                    if let Block::Para(before) = &mut blks[k].block {
+                        carry_cut_word(before, after);
+                    }
+                }
                 if let Some(a) = anchor.take() {
                     push(&mut blks, Block::Anchor(a));
                 }
@@ -3739,6 +3817,9 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 push(&mut blks, block);
                 if let (true, Some(last)) = (title, blks.last_mut()) {
                     last.centered = true;
+                }
+                if let (Some(_), Some(last)) = (behind, blks.last_mut()) {
+                    last.goes_on = true;
                 }
             }
         }
@@ -4527,6 +4608,50 @@ mod tests {
         let at = |cache: &str| book_name(&Path::new(cache).join("pdf2md").join("scan").join("0129917ddb0b8e41"));
         assert_eq!(at("/home/ann/.cache"), "0129917ddb0b8e41");
         assert_eq!(at("/home/ann/.cache"), at("/tmp/test/cache"));
+    }
+
+    #[test]
+    fn a_note_without_its_number_has_it_from_the_notes_around_it() {
+        let note = |top: f32, t: &str| format!("block\tFootnote\t75.0\t{top}\t440.0\t{}\t1\t<p>{t}</p>\n", top + 12.0);
+        let labels = |p: &PageRead| p.blocks.iter().filter(|b| b.kind == "Footnote").map(|b| footnote(&b.html).map(|n| n.0)).collect::<Vec<_>>();
+        let some = |l: &[&str]| l.iter().map(|x| Some(x.to_string())).collect::<Vec<_>>();
+        let page = |notes: &str| parse_page(22, &format!("page\t595.0\t842.0\nblock\tText\t60.0\t100.0\t545.0\t600.0\t30\t<p>Rydberg has modified the formula for</p>\n{notes}"));
+        // between the notes 5 and 8, two without a number: 6 and 7
+        let p = page(&format!("{}{}{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."), note(696.0, "Lord Rayleigh, Philosophical Magazine."), note(709.0, "<sup>8</sup>J. J. Balmer, Annalen.")));
+        assert_eq!(labels(&p), some(&["5", "6", "7", "8"]));
+        assert_eq!(footnote(&p.blocks[2].html).map(|n| plain(&n.1)), Some("Wilhelm Wien, Annalen der Physik.".to_string()));
+        // (one too few or too many for the gap, or none numbered after them: as read)
+        let p = page(&format!("{}{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."), note(709.0, "<sup>8</sup>J. J. Balmer, Annalen.")));
+        assert_eq!(labels(&p), [Some("5".to_string()), None, Some("8".to_string())]);
+        let p = page(&format!("{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik.")));
+        assert_eq!(labels(&p), [Some("5".to_string()), None]);
+        // a number read as a formula that is nothing but an exponent is the number
+        let p = page(&format!("{}{}", note(672.0, "<math display=\"inline\"><sup>^{42}</sup></math>When the walls are heated."), note(686.0, "<math display=\"inline\">^3</math>The act of measuring.")));
+        assert_eq!(labels(&p), some(&["42", "3"]));
+        assert_eq!(footnote("<p><math display=\"inline\">x^2</math> is the square.</p>").map(|n| n.0), None);
+    }
+
+    #[test]
+    fn a_sentence_goes_on_behind_the_table_at_the_head_of_the_next_page() {
+        let table = "<table><tbody><tr><th>n</th><th>Series</th></tr><tr><td>1</td><td>Lyman series</td></tr><tr><td>2</td><td>Balmer series</td></tr></tbody></table>";
+        let floats = format!("block\tTable\t131.0\t123.0\t468.0\t234.0\t0\t{table}\nline\tn Series\nline\t1 Lyman series\nline\t2 Balmer series\nblock\tCaption\t94.0\t106.0\t510.0\t121.0\t0\t<p>Table 1.1: Series of hydrogen.</p>\n");
+        let page = |n: u32, body: &str| parse_page(n, &format!("page\t595.0\t842.0\nblock\tPageHeader\t68.0\t72.0\t425.0\t85.0\t1\t<p>{n}</p>\n{body}"));
+        let text = |top: f32, t: &str| format!("block\tText\t60.0\t{top}\t545.0\t{}\t2\t<p>{t}</p>\n", top + 30.0);
+        let paras = |scan: &Scan| scan.blks.iter().filter_map(|b| if let Block::Para(i) = &b.block { Some((plain(i), b.goes_on)) } else { None }).collect::<Vec<_>>();
+        // the sentence stops at the page's end, in the middle of a word;
+        // the table and its title head the next page
+        let scan = build(&[page(2, &text(700.0, "Balmer found the lines of the spec-")), page(3, &format!("{floats}{}", text(260.0, "trum of the hydrogen atom.")))], "book");
+        assert_eq!(paras(&scan), [("Balmer found the lines of the".to_string(), false), ("Table 1.1: Series of hydrogen.".to_string(), false), ("spectrum of the hydrogen atom.".to_string(), true)]);
+        // (the first part is found from the second, over the table, its picture and the page's mark)
+        let first = crate::before_floats(&scan.blks, scan.blks.len() - 1).map(|k| &scan.blks[k].block);
+        assert!(matches!(first, Some(Block::Para(i)) if plain(i) == "Balmer found the lines of the"));
+        // a sentence that ended, or a paragraph that begins: two paragraphs
+        let ended = build(&[page(2, &text(700.0, "Balmer found the lines.")), page(3, &format!("{floats}{}", text(260.0, "the hydrogen atom.")))], "book");
+        let begins = build(&[page(2, &text(700.0, "Balmer found the lines of")), page(3, &format!("{floats}{}", text(260.0, "The hydrogen atom.")))], "book");
+        assert!(paras(&ended).iter().chain(&paras(&begins)).all(|p| !p.1));
+        // (… and a heading between them is no table)
+        let headed = build(&[page(2, &text(700.0, "Balmer found the lines of")), page(3, &format!("block\tSectionHeader\t68.0\t100.0\t200.0\t112.0\t1\t<h4>Remark</h4>\n{floats}{}", text(260.0, "the hydrogen atom.")))], "book");
+        assert!(paras(&headed).iter().all(|p| !p.1));
     }
 
     #[test]
