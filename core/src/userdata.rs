@@ -312,6 +312,45 @@ fn equation_above(before: &str) -> Option<&str> {
     (before[start + 2..].starts_with("```math") && before.ends_with("```")).then(|| mark(&before[..start]))?
 }
 
+/// What `Note::after` begins with for a note under a table that carries
+/// a key, before the key.
+const TABLE: &str = "pdf2md:table ";
+
+/// The words of the box that shows a table's picture under it.
+const TABLE_PICTURE: &str = "<summary>The table as printed</summary>";
+
+/// The key of the table that ends this text: a table under its mark
+/// (`<!-- pdf2md:table KEY -->`), with the box of its picture if it has
+/// one. (By its first words the note was looked for behind "The table as
+/// printed", which is the title of the box of the chapter's first table
+/// with a picture: it came back inside that box, above the picture.)
+fn table_above(before: &str) -> Option<&str> {
+    const MARK: &str = "<!-- pdf2md:table ";
+    let mut before = before.trim_end();
+    if let Some(t) = before.strip_suffix("</details>") {
+        let open = t.rfind("<details")?;
+        if !t[open..].contains(TABLE_PICTURE) {
+            return None;
+        }
+        before = t[..open].trim_end();
+    }
+    let table = before.strip_suffix("</table>")?;
+    let at = table.rfind(MARK)?;
+    let k = table[at + MARK.len()..].get(..16)?;
+    (k.chars().all(|c| c.is_ascii_hexdigit()) && !table[at..].contains("</table>")).then_some(k)
+}
+
+/// Where a note under the table of this key stands: behind the table,
+/// and behind the box of its picture if it has one.
+fn under_table(text: &str, k: &str) -> Option<usize> {
+    let i = text.find(&format!("<!-- pdf2md:table {k} -->"))?;
+    let end = i + text[i..].find("</table>")? + 8;
+    let rest = &text[end..];
+    let lead = rest.len() - rest.trim_start().len();
+    let boxed = rest[lead..].starts_with("<details").then(|| rest[lead..].find("</details>")).flatten().filter(|c| rest[lead..lead + c].contains(TABLE_PICTURE));
+    Some(boxed.map_or(end, |c| end + lead + c + 10))
+}
+
 /// What `Note::after` begins with for a note under program code read
 /// from a picture, before the picture's key.
 const CODE: &str = "pdf2md:code ";
@@ -377,6 +416,11 @@ fn collect_file(text: &str, slug_at: &dyn Fn(usize) -> Option<String>) -> UserDa
             // (under program code read from a picture: kept by the picture too)
             if let Some(k) = code_above(before) {
                 after = format!("{CODE}{k}");
+                break;
+            }
+            // (under a table that carries a key: kept by the key)
+            if let Some(k) = table_above(before) {
+                after = format!("{TABLE}{k}");
                 break;
             }
             // (as converted: fixes undone, so it is found with or without them)
@@ -965,8 +1009,11 @@ fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) 
                 text[from..].find("\n```").map(|j| from + j + 4)
             });
         }
+        if let Some(k) = n.after.strip_prefix(TABLE) {
+            at = under_table(text, k);
+        }
         for block in text.split("\n\n") {
-            if at.is_some() || n.after.starts_with(EQUATION) || n.after.starts_with(CODE) {
+            if at.is_some() || n.after.starts_with(EQUATION) || n.after.starts_with(CODE) || n.after.starts_with(TABLE) {
                 break;
             }
             if !n.after.is_empty() && fingerprint(&undo_fixes(block)) == n.after {
@@ -1401,6 +1448,31 @@ mod tests {
         // (the title's and the text's; the cell's is in the cell)
         assert_eq!(d.fixes.iter().map(|f| f.was.as_str()).collect::<Vec<_>>(), ["observabels", "aftre"]);
         assert!(crate::ocr::marked_tables(&old).contains(&("0123456789abcdef.0.0".to_string(), fix("ř", "$`\\vec{r}`$"))));
+    }
+
+    #[test]
+    fn a_note_under_a_table_is_kept_by_the_tables_key() {
+        let table = |k: &str, boxed: bool| {
+            let picture = if boxed { "<details open>\n<summary>The table as printed</summary>\n\n![the table as printed](images/t.png)\n\n</details>\n\n" } else { "" };
+            format!("<!-- pdf2md:table {k} -->\n<table>\n<tr>\n<td>\n\na\n\n</td>\n</tr>\n</table>\n\n{picture}")
+        };
+        let note = "> [!NOTE]\n> Mine.\n\n";
+        let (one, two, three) = ("0123456789abcdef", "fedcba9876543210", "00112233445566ff");
+        let new = format!("# Ch\n\nWords.\n\n{}{}{}Words after.\n", table(one, true), table(two, true), table(three, false));
+        // under the second table's picture, and under the third table, which has none
+        let old = format!("# Ch\n\nWords.\n\n{}{}{note}{}{note}Words after.\n", table(one, true), table(two, true), table(three, false));
+        let d = collect_file(&old, &|_| Some("c".into()));
+        assert_eq!(d.notes.iter().map(|n| n.after.clone()).collect::<Vec<_>>(), [format!("{TABLE}{two}"), format!("{TABLE}{three}")]);
+        let mut text = new.clone();
+        assert!(apply(&mut text, &d, Some("c")).is_empty());
+        assert_eq!(text, old);
+        // a table read differently now (another key): by the anchor above, not dropped
+        let mut text = new.replace(two, "aaaaaaaaaaaaaaaa");
+        let lost = apply(&mut text, &d, Some("c"));
+        assert_eq!(lost.len(), 1);
+        // a box of the reader's own under a table is no picture of it
+        let own = format!("# Ch\n\n{}<details>\n<summary>More</summary>\n\nWords.\n\n</details>\n\n{note}", table(three, false));
+        assert!(!collect_file(&own, &|_| Some("c".into())).notes[0].after.starts_with(TABLE));
     }
 
     #[test]
