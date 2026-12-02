@@ -14,7 +14,7 @@
 First, a little review. Recall that the **square integrable functions form a vector space**, much like the familiar 3D vector space.
 
 ```math
-\vec{r} = a v_{\vec{1}} + b \vec{v}_{2}
+\vec{r} = a \vec{v}_{1} + b \vec{v}_{2}
 ```
 
 in 3D space becomes
