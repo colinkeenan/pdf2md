@@ -1306,8 +1306,8 @@ fn backlinks(n: &Note) -> String {
 
 /// A footnote as it stands in the bar's block where its page turns in
 /// the middle of a paragraph (see `page_mark_inline`): a line of its own
-/// above the bar.
-fn note_inline(n: &Note) -> String {
+/// above the bar. `size`: its type's, where the book sets its notes smaller.
+fn note_inline(n: &Note, size: &str) -> String {
     let text: Vec<String> = n
         .blocks
         .iter()
@@ -1316,7 +1316,70 @@ fn note_inline(n: &Note) -> String {
             _ => None,
         })
         .collect();
-    format!("<span class=\"footnote\" style=\"display:block;margin:0 0 0.5em\"><a id=\"{}\"></a>**{}.** {}{}</span>", n.id, n.label, text.join(" "), backlinks(n))
+    format!("<span class=\"footnote\" style=\"display:block;{size}margin:0 0 0.5em\"><a id=\"{}\"></a>**{}.** {}{}</span>", n.id, n.label, text.join(" "), backlinks(n))
+}
+
+/// A share as a figure of CSS: "0.8", "0.85".
+fn share(v: f32) -> String {
+    let t = format!("{v:.2}");
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// The notes at the foot of a page are set apart from its text as the
+/// printed page sets them apart: in smaller type, under a short rule at
+/// the left — each where the book has it, the type as much smaller and
+/// the rule as wide as it is there (see [`crate::FootLook`]). What is
+/// written for it: the type's size as a style, and the rule on a line
+/// of its own and inside the bar's block.
+struct Foot {
+    size: String,
+    rule: String,
+    rule_span: String,
+}
+
+impl Foot {
+    fn of(look: Option<&crate::FootLook>) -> Foot {
+        let size = look.map_or(1.0, |l| (l.size * 20.0).round() / 20.0);
+        let wide = look.map_or(0.0, |l| (l.rule * 100.0).round());
+        let size = if size < 0.95 { format!("font-size:{}em;", share(size.max(0.6))) } else { String::new() };
+        // (`align` and `width` say the same to a reader that drops `style`)
+        let (rule, rule_span) = if wide >= 1.0 {
+            (
+                format!("<hr class=\"footnote\" align=\"left\" width=\"{wide}%\" style=\"width:{wide}%;height:1px;border:0;margin:1.2em auto 0.7em 0;background:currentColor;opacity:0.6\">"),
+                format!("<span class=\"footnote\" style=\"display:block;width:{wide}%;height:1px;margin:0.8em 0 0.6em;background:currentColor;opacity:0.6\"></span>"),
+            )
+        } else {
+            Default::default()
+        };
+        Foot { size, rule, rule_span }
+    }
+
+    fn plain(&self) -> bool {
+        self.size.is_empty() && self.rule.is_empty()
+    }
+}
+
+/// The notes at the feet of pages, each page's set apart as that page
+/// sets them (see [`Foot`]): a container around ordinary Markdown, like
+/// a box of text ([`PANEL`]). Where the book sets them as it does its
+/// text, they are paragraphs like the text's.
+fn render_foot(notes: &[&Note], book: &Book, out: &mut String) {
+    let mut k = 0;
+    while k < notes.len() {
+        let page = notes[k].page;
+        let foot = Foot::of(page.and_then(|p| book.foot_looks.get(&p)));
+        if !foot.plain() {
+            let style = if foot.size.is_empty() { String::new() } else { format!(" style=\"{}\"", foot.size.trim_end_matches(';')) };
+            out.push_str(&format!("<div class=\"footnote\"{style}>{}\n\n", foot.rule));
+        }
+        while k < notes.len() && notes[k].page == page {
+            render_note(notes[k], &format!("{}.", notes[k].label), out);
+            k += 1;
+        }
+        if !foot.plain() {
+            out.push_str("</div>\n\n");
+        }
+    }
 }
 
 fn render_note(n: &Note, label: &str, out: &mut String) {
@@ -1728,13 +1791,16 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
     let mut over = false;
     for (bi, b) in ch.blocks.iter().enumerate().skip(opening) {
         // (what stands on a later page: the notes of the pages before it first)
+        let mut ending: Vec<&Note> = Vec::new();
         while foot.front().is_some_and(|n| n.page.is_some_and(|p| p < b.page)) {
+            ending.push(foot.pop_front().unwrap());
+        }
+        if !ending.is_empty() {
             if in_list {
                 s.push('\n');
                 in_list = false;
             }
-            let n = foot.pop_front().unwrap();
-            render_note(n, &format!("{}.", n.label), &mut s);
+            render_foot(&ending, book, &mut s);
         }
         // A page that turns between the entries of a list, before an entry
         // set in from the margin (the chapters of a part, in the contents):
@@ -1856,11 +1922,13 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
                     // the notes stand as paragraphs above it.
                     let bar = text.find(&format!("<a id=\"{id}\"")).and_then(|m| text[..m].rfind(PAGE_BAR));
                     let mut apart = String::new();
-                    for n in &ending {
-                        render_note(n, &format!("{}.", n.label), &mut apart);
-                    }
+                    render_foot(&ending, book, &mut apart);
                     match (at, bar) {
-                        (Some(at), _) => text.insert_str(at, &ending.iter().map(|n| note_inline(n)).collect::<String>()),
+                        (Some(at), _) => {
+                            // (the notes of a page, of two where an empty one lies between: as the first is set)
+                            let foot = Foot::of(ending[0].page.and_then(|p| book.foot_looks.get(&p)));
+                            text.insert_str(at, &format!("{}{}", foot.rule_span, ending.iter().map(|n| note_inline(n, &foot.size)).collect::<String>()));
+                        }
                         (None, Some(bar)) => text.insert_str(bar, &apart),
                         (None, None) => text.push_str(&apart),
                     }
@@ -1897,9 +1965,7 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
         s.push_str(&pdf_mark(q));
     }
     // the notes of the chapter's last page
-    for n in foot {
-        render_note(n, &format!("{}.", n.label), &mut s);
-    }
+    render_foot(&Vec::from(foot), book, &mut s);
     // notes from the end of the book: at the end of their chapter
     if ch.notes.iter().any(|n| n.page.is_none()) {
         s.push_str("---\n\n## Notes\n\n");
@@ -2602,6 +2668,50 @@ mod tests {
         // (a number, an index, a command, or no hyphen: as they are)
         let stay = "\\mathrm{-1} \\mathrm{cm^{-1}} \\mathrm{e-\\mu} \\mathrm{erg} \\mathrm{-} \\mathrm{";
         assert_eq!(word_hyphens(stay), stay);
+    }
+
+    #[test]
+    fn footnotes_are_set_apart_as_the_printed_page_sets_them() {
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
+        let note = |k: usize, page: usize| Note { id: format!("fn-{k}"), label: k.to_string(), blocks: vec![para(&format!("Note {k}."))], backrefs: Vec::new(), page: Some(page) };
+        let book = |looks: &[(usize, f32, f32)]| {
+            let mut book = Book { labels: vec![Some("1".into()), Some("2".into()), Some("3".into())], pdf_pages: vec![1, 2, 3], ..Default::default() };
+            book.foot_looks = looks.iter().map(|(page, size, rule)| (*page, crate::FootLook { size: *size, rule: *rule })).collect();
+            let blocks = vec![blk(para("Text of page 1."), 0), blk(Block::Anchor("p2".into()), 1), blk(para("Text of page 2."), 1), blk(Block::Anchor("p3".into()), 2), blk(para("Text of page 3."), 2)];
+            book.chapters.push(crate::Chapter { title: "T".into(), slug: "t".into(), blocks, notes: vec![note(1, 0), note(2, 0), note(3, 1)], ..Default::default() });
+            chapter_body(&book, 0)
+        };
+        // smaller type under a short rule: the two notes of the first page
+        // in one container, before the bar of the next page; the note of
+        // the second page, in a book part that draws no rule, only smaller
+        let out = book(&[(0, 0.81, 0.394), (1, 0.84, 0.0)]);
+        let rule = "<hr class=\"footnote\" align=\"left\" width=\"39%\" style=\"width:39%;height:1px;border:0;margin:1.2em auto 0.7em 0;background:currentColor;opacity:0.6\">";
+        assert!(out.contains(&format!("Text of page 1.\n\n<div class=\"footnote\" style=\"font-size:0.8em\">{rule}\n\n<a id=\"fn-1\"></a>**1.** Note 1.\n\n<a id=\"fn-2\"></a>**2.** Note 2.\n\n</div>\n\n")), "{out}");
+        assert!(out.contains("Text of page 2.\n\n<div class=\"footnote\" style=\"font-size:0.85em\">\n\n<a id=\"fn-3\"></a>**3.** Note 3.\n\n</div>\n\n"), "{out}");
+        // a rule over notes in the text's own size; and notes a book does
+        // not set apart (or of which nothing is known) are paragraphs
+        let out = book(&[(0, 1.0, 0.25)]);
+        assert!(out.contains("Text of page 1.\n\n<div class=\"footnote\"><hr class=\"footnote\" align=\"left\" width=\"25%\""), "{out}");
+        assert!(out.contains("Text of page 2.\n\n<a id=\"fn-3\"></a>**3.** Note 3.\n\n"), "{out}");
+        assert!(!book(&[]).contains("class=\"footnote\""));
+    }
+
+    #[test]
+    fn footnotes_of_a_page_that_turns_in_a_sentence_are_set_apart_inside_its_bar() {
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let mut book = Book { labels: vec![Some("1".into()), Some("2".into())], pdf_pages: vec![1, 2], ..Default::default() };
+        book.foot_looks.insert(0, crate::FootLook { size: 0.8, rule: 0.4 });
+        let blocks = vec![blk(Block::Para(vec![Inline::Text("The sentence begins ".into()), Inline::Anchor("p2".into()), Inline::Text("and ends.".into())]), 0)];
+        let notes = vec![Note { id: "fn-1".into(), label: "1".into(), blocks: vec![Block::Para(vec![Inline::Text("A note.".into())])], backrefs: Vec::new(), page: Some(0) }];
+        book.chapters.push(crate::Chapter { title: "T".into(), slug: "t".into(), blocks, notes, ..Default::default() });
+        let out = chapter_body(&book, 0);
+        let rule = "<span class=\"footnote\" style=\"display:block;width:40%;height:1px;margin:0.8em 0 0.6em;background:currentColor;opacity:0.6\"></span>";
+        assert!(out.contains(&format!("{rule}<span class=\"footnote\" style=\"display:block;font-size:0.8em;margin:0 0 0.5em\"><a id=\"fn-1\"></a>**1.** A note.</span>")), "{out}");
+        // (a book that does not set its notes apart: as before)
+        book.foot_looks.clear();
+        let out = chapter_body(&book, 0);
+        assert!(out.contains("<span class=\"footnote\" style=\"display:block;margin:0 0 0.5em\"><a id=\"fn-1\"></a>**1.** A note.</span>") && !out.contains("height:1px"), "{out}");
     }
 
     #[test]

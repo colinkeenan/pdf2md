@@ -3427,7 +3427,40 @@ impl Builder<'_> {
     }
 }
 
+/// How the notes at the foot of a page are set apart from its text: the
+/// size of their type against the text's, and the short rule drawn over
+/// them, if one is. `notes`: their lines; `above`: the line over them;
+/// `margin`: where the lines of the page begin at the left.
+fn foot_look(doc: &Doc, notes: &[Line], above: Option<&Line>, margin: f32, st: &Stats, rules: &[Rule]) -> Option<crate::FootLook> {
+    let first = notes.first()?;
+    // (the type of a line: of its largest letters, a note's number is smaller)
+    let mut sizes: Vec<f32> = notes.iter().map(|l| l.spans.iter().filter(|s| s.tex.is_none()).map(|s| doc.size_of(s)).fold(0.0f32, f32::max)).filter(|s| *s > 0.0).collect();
+    sizes.sort_by(f32::total_cmp);
+    let size = sizes.get(sizes.len() / 2).map_or(1.0, |s| s / st.body);
+    let width = st.right - st.left;
+    let over = above.map_or(f32::MIN, |a| a.top);
+    let rule = rules
+        .iter()
+        .filter(|r| r.bottom - r.top <= 3.0 && r.right - r.left >= 2.0 * st.body && r.right - r.left <= 0.6 * width)
+        // (it begins at the margin, over the first of the notes: the bar
+        // of a fraction in the formula above them does neither)
+        .filter(|r| r.left <= margin + st.body && r.left <= first.left + 0.5 * st.body && r.top < first.top && first.top - r.top <= 3.0 * st.body && r.top > over)
+        .map(|r| (r.right - r.left) / width)
+        .fold(0.0f32, f32::max);
+    if std::env::var_os("PDF2MD_NOTEDEBUG").is_some() {
+        eprintln!("FOOTLOOK size {size:.2} rule {rule:.3} first top {:.1} left {:.1} margin {margin:.1} over {over:.1} width {width:.0} {:?}", first.top, first.left, plain_text(first).chars().take(30).collect::<String>());
+    }
+    Some(crate::FootLook { size, rule })
+}
+
 pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
+    build_with_looks(doc, pages, st).0
+}
+
+/// [`build`], and how the footnotes of each page that has some are set
+/// apart from its text (by page index).
+pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>, HashMap<usize, crate::FootLook>) {
+    let mut foot_looks: HashMap<usize, crate::FootLook> = HashMap::new();
     let mut b = Builder {
         doc,
         st,
@@ -3514,6 +3547,10 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
             let on_panel = |l: &Line| doc.pages[page.index].shades.iter().any(|(p, _)| l.top >= p.top - 3.0 && l.top < p.bottom && l.left >= p.left - 3.0 && l.right <= p.right + 3.0);
             let below = last + lines[last..].iter().take_while(|l| on_panel(l)).count();
             end = below + page_notes_start(doc, &lines[below..], st, false, false, &[]);
+        }
+        let margin = lines.iter().map(|l| l.left).fold(f32::MAX, f32::min);
+        if let Some(look) = foot_look(doc, &lines[end..], end.checked_sub(1).map(|a| &lines[a]), margin, st, &doc.pages[page.index].rules) {
+            foot_looks.insert(pi, look);
         }
         let mut disp = display_flags(doc, &lines[..end], st);
         let hanging = hanging_list(&lines[..end], &disp, st);
@@ -4169,7 +4206,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
             }
         }
     }
-    picture_tables(b.out, &boxes)
+    (picture_tables(b.out, &boxes), foot_looks)
 }
 
 #[cfg(test)]

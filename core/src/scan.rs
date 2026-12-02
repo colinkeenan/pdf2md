@@ -13,6 +13,7 @@
 use crate::layout::{Doc, Figure};
 use crate::progress::{self, Step};
 use crate::{Blk, Block, Inline, TocEntry};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -189,6 +190,9 @@ pub struct Scan {
     pub heads: Vec<Option<String>>,
     pub pdf_pages: Vec<u32>,
     pub chapter_size: Option<f32>,
+    /// how the footnotes of each page that has some are set apart from
+    /// its text (by page index; see [`foot_looks`])
+    pub foot_looks: HashMap<usize, crate::FootLook>,
 }
 
 /// Read the pages `first..=last` of a scanned PDF.
@@ -308,6 +312,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
         }
     }
     let mut scan = build(&pages, &book_name(&dir));
+    scan.foot_looks = foot_looks(path, &pages);
     check_equations(path, &mut scan);
     Ok(scan)
 }
@@ -1458,6 +1463,180 @@ fn pgm(data: &[u8]) -> Option<&[u8]> {
         return None;
     }
     data.get(at + 1..at + 1 + wide * high).filter(|dots| !dots.is_empty())
+}
+
+/// A whole page as [`shades`] gives it, with how many dots wide and high.
+fn page_dots(path: &Path, page: u32, dpi: u32) -> Option<(usize, usize, Vec<u8>)> {
+    let page = page.to_string();
+    let out = Command::new("pdftoppm").args(["-f", &page, "-l", &page, "-r", &dpi.to_string(), "-gray"]).arg(path).output().ok()?;
+    let dots = pgm(&out.stdout)?;
+    let mut fields = out.stdout.split(u8::is_ascii_whitespace).filter(|f| !f.is_empty()).skip(1);
+    let mut number = || std::str::from_utf8(fields.next()?).ok()?.parse::<usize>().ok();
+    let (wide, high) = (number()?, number()?);
+    (wide * high == dots.len()).then(|| (wide, high, dots.to_vec()))
+}
+
+/// The dark dots of a page: its ink.
+struct Ink {
+    wide: usize,
+    high: usize,
+    dark: Vec<bool>,
+}
+
+impl Ink {
+    fn of(wide: usize, high: usize, dots: &[u8]) -> Ink {
+        let limit = 0.65 * f32::from(paper(dots));
+        Ink { wide, high, dark: dots.iter().map(|d| f32::from(*d) < limit).collect() }
+    }
+
+    fn at(&self, x: usize, y: i64) -> bool {
+        y >= 0 && (y as usize) < self.high && x < self.wide && self.dark[y as usize * self.wide + x]
+    }
+
+    /// A thin line drawn from left to right in the rows `top..bottom`,
+    /// beginning between `from` and `start`: the dots from where to where
+    /// it reaches, the longest such. Thin: there is ink along it within
+    /// two rows (a scan's pages lie a little askew), and next to none
+    /// `clear` rows above it and under it — a line of letters has ink
+    /// there, and the gaps between its words besides.
+    fn rule(&self, top: usize, bottom: usize, from: usize, start: usize, to: usize, clear: i64) -> Option<(usize, usize)> {
+        let mut best: Option<(usize, usize)> = None;
+        for y in top..bottom.min(self.high) {
+            let y = y as i64;
+            let on = |x: usize| (-2..=2).any(|d| self.at(x, y + d));
+            let mut x = from;
+            while x < start.min(to) {
+                if !on(x) {
+                    x += 1;
+                    continue;
+                }
+                // (a gap of a dot or two is a flaw of the scan)
+                let mut end = x;
+                while end + 1 < to && (on(end + 1) || on(end + 2) || on(end + 3)) {
+                    end += 1;
+                }
+                let beside = (x..=end).filter(|c| self.at(*c, y - clear) || self.at(*c, y - clear - 1) || self.at(*c, y + clear) || self.at(*c, y + clear + 1)).count();
+                if 8 * beside <= end - x && best.is_none_or(|(a, b)| end - x > b - a) {
+                    best = Some((x, end));
+                }
+                x = end + 1;
+            }
+        }
+        best
+    }
+
+    /// How far the lines of the text in this piece of the page are from
+    /// one another, in dots: the distance by which the rows of the piece
+    /// are most like the rows that far below them (between `least` and
+    /// `most`). None: not two lines, or nothing regular.
+    fn pitch(&self, left: usize, top: usize, right: usize, bottom: usize, least: usize, most: usize) -> Option<f32> {
+        let (right, bottom) = (right.min(self.wide), bottom.min(self.high));
+        if right <= left || bottom <= top {
+            return None;
+        }
+        let rows: Vec<f32> = (top..bottom).map(|y| (left..right).filter(|x| self.dark[y * self.wide + x]).count() as f32).collect();
+        let mean = rows.iter().sum::<f32>() / rows.len() as f32;
+        let rows: Vec<f32> = rows.iter().map(|r| r - mean).collect();
+        let like = |lag: usize| rows.iter().zip(&rows[lag..]).map(|(a, b)| a * b).sum::<f32>() / (rows.len() - lag) as f32;
+        let own = like(0);
+        // (two lines at least: the piece is half as high again as the distance)
+        let lags: Vec<(usize, f32)> = (least..=most).filter(|lag| 2 * rows.len() >= 3 * lag).map(|lag| (lag, like(lag))).collect();
+        let best = lags.iter().map(|l| l.1).fold(f32::MIN, f32::max);
+        if own <= 0.0 || best < 0.3 * own {
+            return None;
+        }
+        // (the first such distance: twice as far the rows are alike again)
+        let (lag, _) = lags.iter().copied().find(|l| l.1 >= 0.9 * best)?;
+        // (between the dots: where the hill of likeness has its top)
+        let (before, at, after) = (like(lag - 1), like(lag), like(lag + 1).min(like(lag)));
+        let bend = before - 2.0 * at + after;
+        let shift = if bend < 0.0 && lag + 1 < rows.len() { (0.5 * (before - after) / bend).clamp(-0.5, 0.5) } else { 0.0 };
+        Some(lag as f32 + shift)
+    }
+}
+
+/// What a page shows of how its footnotes are set: the rule over them as
+/// a share of the text's width, the distance between the lines of the
+/// notes and between the lines of the text (in dots).
+#[derive(Debug, Clone, Default)]
+struct FootSeen {
+    rule: Option<f32>,
+    note_pitch: Vec<f32>,
+    text_pitch: Option<f32>,
+}
+
+fn foot_seen(page: &PageRead, wide: usize, high: usize, dots: &[u8], dpi: u32) -> FootSeen {
+    let ink = Ink::of(wide, high, dots);
+    let k = dpi as f32 / 72.0;
+    let dot = |v: f32| (v * k).round().max(0.0) as usize;
+    let notes: Vec<&Raw> = page.blocks.iter().filter(|b| b.kind == "Footnote").collect();
+    let texts: Vec<&Raw> = page.blocks.iter().filter(|b| b.kind == "Text" && b.right - b.left >= 0.4 * page.width).collect();
+    let Some(top) = notes.iter().map(|b| b.top).min_by(f32::total_cmp) else { return FootSeen::default() };
+    // the text's width: of its widest paragraphs, else of the notes
+    let across = if texts.is_empty() { &notes } else { &texts };
+    let left = across.iter().map(|b| b.left).fold(f32::MAX, f32::min);
+    let right = across.iter().map(|b| b.right).fold(0.0f32, f32::max);
+    let width = (right - left).max(1.0);
+    // the rule: in the room over the first note, beginning at the left
+    // margin, a line of a twelfth of the text's width at least and no
+    // more than six tenths of it
+    let rule = ink
+        .rule(dot(top - 18.0), dot(top + 3.0), dot(left - 0.03 * width), dot(left + 0.05 * width), dot(right), dot(3.0) as i64)
+        .map(|(a, b)| (b - a) as f32 / (k * width))
+        .filter(|share| (0.08..=0.6).contains(share));
+    let pitch = |b: &Raw| ink.pitch(dot(b.left), dot(b.top), dot(b.right), dot(b.bottom), dot(6.0), dot(20.0));
+    let tallest = texts.iter().copied().max_by(|a, b| (a.bottom - a.top).total_cmp(&(b.bottom - b.top)));
+    FootSeen { rule, note_pitch: notes.iter().filter_map(|b| pitch(b)).collect(), text_pitch: tallest.filter(|b| b.bottom - b.top >= 36.0).and_then(pitch) }
+}
+
+/// How the book sets its footnotes apart from its text, read from the
+/// pictures of the pages that have footnotes. A book sets them all one
+/// way, and a scan shows it now better, now worse — so the pages are
+/// put together: the size of the notes' type is the distance between
+/// their lines against that of the text's lines, the middle one of all
+/// pages (a note of one line tells nothing), in twentieths; the rule is
+/// as wide as the middle one of those seen, and stands on every such
+/// page if half of them show it (a faint one is missed), on none if
+/// fewer than one in ten do (a stroke of a drawing was taken for it),
+/// else where it was seen.
+fn foot_looks(path: &Path, pages: &[PageRead]) -> HashMap<usize, crate::FootLook> {
+    const DPI: u32 = 150;
+    let todo: Vec<usize> = (0..pages.len()).filter(|i| pages[*i].blocks.iter().any(|b| b.kind == "Footnote")).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let seen: std::sync::Mutex<Vec<(usize, FootSeen)>> = Default::default();
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()).min(todo.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(pi) = todo.get(i) else { break };
+                let found = page_dots(path, pages[*pi].number, DPI).map(|(wide, high, dots)| foot_seen(&pages[*pi], wide, high, &dots, DPI)).unwrap_or_default();
+                seen.lock().unwrap_or_else(|e| e.into_inner()).push((*pi, found));
+            });
+        }
+    });
+    let seen = seen.into_inner().unwrap_or_default();
+    foot_looks_of(&seen)
+}
+
+fn foot_looks_of(seen: &[(usize, FootSeen)]) -> HashMap<usize, crate::FootLook> {
+    let middle = |mut v: Vec<f32>| {
+        v.sort_by(f32::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    let notes = middle(seen.iter().flat_map(|s| s.1.note_pitch.iter().copied()).collect());
+    let text = middle(seen.iter().filter_map(|s| s.1.text_pitch).collect());
+    // (nothing to measure by: the usual size of footnotes)
+    let size = match (notes, text) {
+        (Some(n), Some(t)) if t > 0.0 => ((n / t * 20.0).round() / 20.0).clamp(0.7, 1.0),
+        _ => 0.8,
+    };
+    let ruled = seen.iter().filter(|s| s.1.rule.is_some()).count();
+    let rule = middle(seen.iter().filter_map(|s| s.1.rule).collect()).filter(|_| 10 * ruled >= seen.len() && ruled >= 2).unwrap_or(0.0);
+    let all = 2 * ruled >= seen.len();
+    if std::env::var_os("PDF2MD_NOTEDEBUG").is_some() {
+        eprintln!("FOOT pages {} ruled {ruled} rule {rule:.3} note pitch {notes:?} text pitch {text:?} size {size}", seen.len());
+    }
+    seen.iter().map(|(pi, s)| (*pi, crate::FootLook { size, rule: if all || s.rule.is_some() { rule } else { 0.0 } })).collect()
 }
 
 /// The shade of the paper among these dots: the shade in the middle of
@@ -3454,7 +3633,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
         contents_from_headings(&mut blks, &labels, pages);
     }
     let heads = running_titles(pages, &labels);
-    Scan { equations: checked, blks, labels, heads, pdf_pages: pages.iter().map(|p| p.number).collect(), chapter_size }
+    Scan { equations: checked, blks, labels, heads, pdf_pages: pages.iter().map(|p| p.number).collect(), chapter_size, foot_looks: HashMap::new() }
 }
 
 /// The running title at the head of each page: what the page's head says
@@ -3521,6 +3700,55 @@ fn join_titles(blks: &mut Vec<Blk>, chapter_size: Option<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rule_over_footnotes_and_the_size_of_their_type_are_read_from_the_page() {
+        // a page of 300 by 400 dots: lines of text 14 dots apart, a thin
+        // rule a little askew, lines of notes 10 dots apart
+        let (wide, high) = (300usize, 400usize);
+        let mut dots = vec![255u8; wide * high];
+        let mut line = |y: usize, from: usize, to: usize, thick: usize| {
+            for row in y..y + thick {
+                // (words: seven dots of ink, three of paper)
+                for x in (from..to).filter(|x| thick == 1 || x % 10 < 7) {
+                    dots[row * wide + x] = 0;
+                }
+            }
+        };
+        for k in 0..10 {
+            line(40 + 14 * k, 30, 270, 7);
+        }
+        line(200, 30, 100, 1);
+        line(201, 100, 126, 1);
+        for k in 0..3 {
+            line(212 + 10 * k, 30, 270, 5);
+        }
+        let ink = Ink::of(wide, high, &dots);
+        assert_eq!(ink.rule(185, 212, 22, 42, 270, 4), Some((30, 125)));
+        // (the lines of the text are no rule: ink above and under, and gaps)
+        assert_eq!(ink.rule(40, 180, 22, 42, 270, 4).map(|(a, b)| b - a).filter(|len| *len > 10), None);
+        let text = ink.pitch(30, 38, 270, 180, 6, 30).unwrap();
+        let notes = ink.pitch(30, 210, 270, 240, 6, 30).unwrap();
+        assert!((text - 14.0).abs() < 0.6 && (notes - 10.0).abs() < 0.6, "{text} {notes}");
+        // (one line: nothing to measure by)
+        assert_eq!(ink.pitch(30, 210, 270, 219, 6, 30), None);
+    }
+
+    #[test]
+    fn a_scan_sets_all_its_footnotes_one_way() {
+        let seen = |rule: Option<f32>, note: &[f32], text: Option<f32>| FootSeen { rule, note_pitch: note.to_vec(), text_pitch: text };
+        // the rule seen on most pages stands on all, as wide as the middle
+        // one; the type by the middle distances of the lines
+        let pages = vec![(3, seen(Some(0.38), &[23.0], Some(28.5))), (5, seen(Some(0.40), &[], Some(28.0))), (9, seen(None, &[23.5, 23.2], Some(29.0))), (12, seen(Some(0.39), &[], None))];
+        let looks = foot_looks_of(&pages);
+        assert_eq!(looks.len(), 4);
+        assert!(looks.values().all(|l| (l.size - 0.8).abs() < 0.001 && (l.rule - 0.39).abs() < 0.001), "{looks:?}");
+        // a stroke taken for a rule on one page of twenty: no rule; no
+        // note of two lines: the usual size
+        let mut pages: Vec<(usize, FootSeen)> = (0..20).map(|k| (k, seen(None, &[], Some(25.0)))).collect();
+        pages[4].1.rule = Some(0.2);
+        assert!(foot_looks_of(&pages).values().all(|l| l.rule == 0.0 && l.size == 0.8));
+    }
 
     #[test]
     fn an_index_read_as_a_table_is_a_list_in_its_columns() {

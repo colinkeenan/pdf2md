@@ -276,6 +276,17 @@ pub struct Note {
     pub page: Option<usize>,
 }
 
+/// How a book sets the notes at the foot of a page apart from the text
+/// above them: what a reader of the printed page tells them by.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FootLook {
+    /// the size of their type, as a share of the text's (0.8; 1.0: the same)
+    pub size: f32,
+    /// the rule drawn over them at the left, as a share of the text's
+    /// width (0.33); 0.0: none
+    pub rule: f32,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Chapter {
     pub title: String,
@@ -304,6 +315,9 @@ pub struct Book {
     /// foot, where the book has them (index = page index).
     pub heads: Vec<Option<String>>,
     pub feet: Vec<Option<String>>,
+    /// How the footnotes of a page are set apart from its text, for the
+    /// pages that have footnotes (by page index).
+    pub foot_looks: std::collections::HashMap<usize, FootLook>,
     /// PDF page number (1 = first sheet) of every page (index = page index).
     pub pdf_pages: Vec<u32>,
     /// The PDF page each printed page starts on, by the id of its page
@@ -466,6 +480,7 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
         progress::report(progress::Step::Book, 0, 1);
         let mut book = finish(read.blks, read.labels, read.pdf_pages, read.chapter_size);
         book.heads = read.heads;
+        book.foot_looks = read.foot_looks;
         structure::levels_by_numbers(&mut book.chapters);
         book
     } else {
@@ -610,10 +625,11 @@ pub fn convert_doc(doc: &layout::Doc) -> Book {
     mathtex::set_phi(phis('φ'), phis('ϕ'));
     let pages = pages::prepare(doc);
     let stats = blocks::stats(doc, &pages);
-    let blks = blocks::build(doc, &pages, &stats);
+    let (blks, foot_looks) = blocks::build_with_looks(doc, &pages, &stats);
     let labels = pages.iter().map(|p| p.label.clone()).collect();
     let pdf_pages = pages.iter().map(|p| doc.pages[p.index].number).collect();
     let mut book = finish(blks, labels, pdf_pages, stats.chapter_size);
+    book.foot_looks = foot_looks;
     book.heads = pages.iter().map(|p| p.head.clone()).collect();
     book.feet = pages.iter().map(|p| p.foot.clone()).collect();
     // (a book without page numbers, whose printed pages were found by the
