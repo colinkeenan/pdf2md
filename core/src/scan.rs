@@ -185,6 +185,8 @@ pub struct Scan {
     equations: Vec<(String, u32, Figure)>,
     pub blks: Vec<Blk>,
     pub labels: Vec<Option<String>>,
+    /// the running title at the head of every page that has one
+    pub heads: Vec<Option<String>>,
     pub pdf_pages: Vec<u32>,
     pub chapter_size: Option<f32>,
 }
@@ -3451,7 +3453,49 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
     if openers.is_some() {
         contents_from_headings(&mut blks, &labels, pages);
     }
-    Scan { equations: checked, blks, labels, pdf_pages: pages.iter().map(|p| p.number).collect(), chapter_size }
+    let heads = running_titles(pages, &labels);
+    Scan { equations: checked, blks, labels, heads, pdf_pages: pages.iter().map(|p| p.number).collect(), chapter_size }
+}
+
+/// The running title at the head of each page: what the page's head says
+/// beside the page's number ("5.9. EXERCISES", "CHAPTER 5. ANGULAR
+/// MOMENTUM"). It is no text of the book, and stands in no sentence; the
+/// book shows it small behind the page's mark, as for a PDF with a text
+/// of its own. Not the word "CHAPTER" in the corner of a chapter's first
+/// page, which is part of the chapter's title, nor a formula read out of
+/// a speck.
+fn running_titles(pages: &[PageRead], labels: &[Option<String>]) -> Vec<Option<String>> {
+    pages
+        .iter()
+        .enumerate()
+        .map(|(pi, page)| {
+            let mut pieces: Vec<(f32, String)> = Vec::new();
+            for b in page.blocks.iter().filter(|b| b.kind == "PageHeader") {
+                let text = plain(&all_inline(&b.html));
+                let label = labels.get(pi).and_then(|l| l.as_deref());
+                let is_number = |w: &str| label.is_some_and(|l| l.eq_ignore_ascii_case(w)) || crate::pages::is_arabic(w);
+                let mut words: Vec<&str> = text.split_whitespace().collect();
+                // (the page's number, alone or at an end of the title)
+                if words.last().is_some_and(|w| is_number(w)) {
+                    words.pop();
+                }
+                if words.len() > 1 && is_number(words[0]) {
+                    words.remove(0);
+                }
+                let title = words.join(" ");
+                let worded = title.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() >= 3);
+                // ("CHAPTER 6", or the word alone: its number is no page's)
+                let corner = (names_chapter(&text) && text.split_whitespace().count() <= 2) || ["chapter", "appendix", "part"].contains(&title.to_lowercase().as_str());
+                if !worded || title.contains('\\') || words.len() > 15 || corner {
+                    continue;
+                }
+                pieces.push((b.left, title));
+            }
+            pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let title = pieces.into_iter().map(|p| p.1).collect::<Vec<_>>().join(" ");
+            (!title.is_empty()).then_some(title)
+        })
+        .collect()
 }
 
 /// "Chapter I.5" and, under it, "Coulomb and Newton": one title.
@@ -3765,6 +3809,20 @@ mod tests {
         assert_eq!(Some(size("Chapter I.4")), scan.chapter_size);
         assert_eq!(size("Chapter I.4"), size("Chapter I.5"));
         assert!(size("The vacuum") < size("Chapter I.4") && size("The vacuum") == size("The classical limit"));
+    }
+
+    #[test]
+    fn a_running_head_is_kept_for_the_pages_mark() {
+        let text = ("Text", 50.0, 80.0, 1, "<p>Words of the book.</p>");
+        let pages = vec![
+            page(1, &[("PageHeader", 15.0, 28.0, 1, "<p>5.9. EXERCISES</p>"), ("PageHeader", 15.0, 28.0, 1, "<p>361</p>"), text]),
+            page(2, &[("PageHeader", 15.0, 28.0, 1, "<p>362 CHAPTER 5. ANGULAR MOMENTUM</p>"), text]),
+            // (the word in the corner of a chapter's first page is no running title)
+            page(3, &[("PageHeader", 15.0, 28.0, 1, "<p>CHAPTER 6</p>"), text]),
+            page(4, &[text]),
+        ];
+        let labels = vec![Some("361".to_string()), Some("362".to_string()), None, None];
+        assert_eq!(running_titles(&pages, &labels), vec![Some("5.9. EXERCISES".to_string()), Some("CHAPTER 5. ANGULAR MOMENTUM".to_string()), None, None]);
     }
 
     #[test]
