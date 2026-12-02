@@ -32,6 +32,13 @@ pub struct FontInfo {
     misnamed: bool,
     /// the codes its table gives as a blank
     blanks: Vec<u8>,
+    /// One of TeX's fonts cut down to the glyphs used and numbered anew,
+    /// from 1 on, whose table of characters leaves out signs that their
+    /// names say (the prime, the angle brackets, ‖, ≪ and ≫, the stroke
+    /// of ≠ in a symbol font whose table has the rest): pdftohtml gives
+    /// each as an empty piece, as it does for a publisher's font, and
+    /// they are found the same way (see [`lost_fonts`]).
+    renumbered: bool,
 }
 
 /// The glyphs of TeX's big-symbol font (CMEX), by their places in it.
@@ -111,6 +118,10 @@ impl FontInfo {
         let named = self.names.get(&code).and_then(|n| symbol(n));
         match (&self.unicode, named) {
             (Some(u), _) if u.contains_key(&code) => Glyph::Known(u[&code].clone()),
+            // (in one of TeX's fonts numbered anew, a sign its table leaves
+            // out is lost only under a name that is TeX's own: by a name
+            // of the common list, "mu", pdftohtml has it all the same)
+            (Some(_), Some((text, _))) if self.renumbered && !self.names.get(&code).is_some_and(|n| TEX_ONLY.contains(&n.as_str())) => Glyph::Known(text.to_string()),
             (Some(_), Some((text, _))) => Glyph::Lost(text),
             // Without a table pdftohtml goes by the standard glyph names; only
             // the names of TeX's sizes ("parenleftbigg") are lost on it.
@@ -273,6 +284,11 @@ impl FontInfo {
 
 /// Glyph names pdftohtml does not know.
 const NOT_STANDARD: [&str; 3] = ["planckover2pi", "planckover2pi1", "hslash"];
+
+/// Names of signs that are TeX's own, not of the common list of glyph
+/// names: where a font's table leaves such a sign out, pdftohtml gives an
+/// empty piece for it.
+const TEX_ONLY: [&str; 9] = ["prime", "bardbl", "negationslash", "angbracketleft", "angbracketright", "lessmuch", "greatermuch", "similarequal", "vector"];
 
 /// What a glyph name stands for, and whether it is a name of TeX's
 /// big-symbol font. Those are written as pdftohtml writes CMEX: by the
@@ -487,6 +503,7 @@ fn font_info(doc: &Document, font: &Dictionary) -> FontInfo {
     }
     if let Some(table) = &table {
         info.blanks = table.iter().filter(|(_, t)| !t.is_empty() && t.chars().all(char::is_whitespace)).map(|(&code, _)| code).collect();
+        info.renumbered = tex_font(&info.base) && !info.base.to_uppercase().starts_with("CMEX") && info.names.iter().any(|(code, name)| *code < 32 && !table.contains_key(code) && TEX_ONLY.contains(&name.as_str()));
     }
     let mut gaps: Vec<u8> = table.iter().flatten().filter(|(_, t)| t.trim().is_empty() || t.chars().all(|c| c == '\u{fffd}' || c.is_control())).map(|(&code, _)| code).collect();
     // (… and a glyph the font names that its table leaves out altogether,
@@ -629,7 +646,7 @@ fn find_lost_fonts(path: &Path) -> HashMap<String, bool> {
         }
         let info = font_info(&doc, font);
         // TeX's own fonts are read by their slots (see `mathtex`)
-        if info.loses() && !tex_font(&info.base) {
+        if info.loses() && (!tex_font(&info.base) || info.renumbered) {
             *out.entry(info.base.clone()).or_insert(false) |= info.extension();
         }
     }
@@ -758,7 +775,7 @@ fn is_math_base(base: &str) -> bool {
 /// The glyphs of the pages `first..=last` that show a glyph pdftohtml
 /// loses. None if the PDF has no such font (or cannot be read this way).
 pub fn read(path: &Path, first: u32, last: u32) -> Option<Glyphs> {
-    read_where(path, first, last, &|font, code| !tex_font(&font.base) && matches!(font.glyph(code), Glyph::Lost(_)))
+    read_where(path, first, last, &|font, code| (!tex_font(&font.base) || font.renumbered) && matches!(font.glyph(code), Glyph::Lost(_)))
 }
 
 /// The glyphs of the pages `first..=last` that show a glyph `wanted`.
