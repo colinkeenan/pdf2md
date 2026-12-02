@@ -150,7 +150,9 @@ fn parse_page(number: u32, text: &str) -> PageRead {
                 // (marker writes the raised marks of footnotes as text:
                 // "&lt;sup&gt;2&lt;/sup&gt;", and at the start of a note
                 // "<sup>&amp;</sup>lt;sup&gt;1&lt;/sup&gt;")
-                let mut html = f.next().unwrap_or("").replace("<sup>&amp;</sup>lt;sup&gt;", "<sup>");
+                // (… and takes the "&" of a quotation mark behind a
+                // note's number into the number: "<sup>63&amp;</sup>quot;")
+                let mut html = f.next().unwrap_or("").replace("<sup>&amp;</sup>lt;sup&gt;", "<sup>").replace("&amp;</sup>quot;", "</sup>&quot;");
                 for tag in ["sup", "/sup", "sub", "/sub"] {
                     html = html.replace(&format!("&lt;{tag}&gt;"), &format!("<{tag}>"));
                 }
@@ -176,7 +178,6 @@ fn parse_page(number: u32, text: &str) -> PageRead {
         }
     }
     captions_in_place(&mut page);
-    number_notes(&mut page);
     page
 }
 
@@ -318,6 +319,8 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
         }
         pages.push(page);
     }
+    repeated_foot_lines(&mut pages);
+    number_notes(&mut pages);
     no_blank_pictures(path, &mut pages);
     if let Some(sheet) = picture_sheet(path, &pages) {
         pages[0].ground = sheet;
@@ -2399,6 +2402,10 @@ fn symbols(inl: Vec<Inline>) -> Vec<Inline> {
                 let next_capital = parts.get(k + 1).is_some_and(|p| p.1.starts_with(char::is_uppercase));
                 let initial = letter.is_uppercase() && close.starts_with('.') && (next_capital || k == 0);
                 let label = (open.contains('(') || close.starts_with(')')) || BEFORE_LABEL.contains(&before.as_str());
+                // (the series of a journal in a work cited: "Phys. Rev. B 83",
+                // "Nuclear Physics B, 33")
+                let series = letter.is_uppercase() && ["rev", "lett", "phys", "physics"].contains(&before.as_str()) && (close.starts_with([',', '.']) || number(k + 1));
+                let label = label || series;
                 let unit = k > 0 && number(k - 1) && parts[k - 1].2.is_empty();
                 // ("Figure IV.7.1a and b")
                 let sublabel = k >= 2 && before == "and" && parts[k - 2].1.chars().rev().nth(1).is_some_and(|c| c.is_ascii_digit());
@@ -2815,34 +2822,112 @@ fn footnote(html: &str) -> Option<(String, Vec<Inline>)> {
     Some((label, tidy(inl)))
 }
 
-/// A footnote whose number was not read, among the numbered notes of its
-/// page: after note 5 and before note 8, two notes without a number are
-/// the notes 6 and 7. Only where the count fits exactly; a note is given
-/// its number as marker writes one, raised, at its start. (Without it the
-/// note would be a paragraph of the page's text, standing in the way of a
-/// sentence that goes on over the page.)
-fn number_notes(page: &mut PageRead) {
-    let notes: Vec<usize> = (0..page.blocks.len()).filter(|i| page.blocks[*i].kind == "Footnote").collect();
-    let numbers: Vec<Option<u32>> = notes.iter().map(|i| footnote(&page.blocks[*i].html).and_then(|(label, _)| label.parse().ok())).collect();
+/// The footnotes that marker handed on without a number, and one whose
+/// number it misread, by the numbers of the notes around them — the notes
+/// of the book in their order, which a chapter counts from 1. Without it
+/// such a note is a paragraph of the page's text, standing after the
+/// page's last line and in the way of a sentence that goes on over the
+/// page. Only where the numbers leave no doubt:
+///
+/// * A number out of its order between two that leave room for exactly
+///   one ("57", "56", and "59" opens the next page): the number between.
+/// * Notes without a number where exactly as many numbers are missing
+///   (after 5 and before 8: 6 and 7; before the 2 that follows a higher
+///   number or none, at a chapter's beginning: 1). Each is given its
+///   number as marker writes one, raised, at its start.
+/// * Notes without a number right under a numbered note of their page,
+///   where no number is missing (the next note is the next number): more
+///   lines of that note — a second work cited, set on a line of its own.
+///   They are joined to it, each on its line.
+fn number_notes(pages: &mut [PageRead]) {
+    // (page, block, the note's number, whether it has a mark of any kind)
+    let mut notes: Vec<(usize, usize, Option<u32>, bool)> = Vec::new();
+    for (pi, page) in pages.iter().enumerate() {
+        for (bi, b) in page.blocks.iter().enumerate().filter(|(_, b)| b.kind == "Footnote") {
+            let label = footnote(&b.html).map(|n| n.0);
+            notes.push((pi, bi, label.as_ref().and_then(|l| l.parse().ok()), label.is_some()));
+        }
+    }
+    let before = |notes: &[(usize, usize, Option<u32>, bool)], k: usize| notes[..k].iter().rev().find_map(|x| x.2.map(|n| (n, x.0)));
+    let after = |notes: &[(usize, usize, Option<u32>, bool)], k: usize| notes[k..].iter().find_map(|x| x.2.map(|n| (n, x.0)));
+    for k in 0..notes.len() {
+        let (pi, bi, Some(n), _) = notes[k] else { continue };
+        let (Some((a, pa)), Some((c, pc))) = (before(&notes, k), after(&notes, k + 1)) else { continue };
+        if c != a + 2 || (a < n && n < c) || pi - pa > 1 || pc - pi > 1 {
+            continue;
+        }
+        let fixed = pages[pi].blocks[bi].html.replacen(&n.to_string(), &(a + 1).to_string(), 1);
+        if footnote(&fixed).is_some_and(|(label, _)| label == (a + 1).to_string()) {
+            pages[pi].blocks[bi].html = fixed;
+            notes[k].2 = Some(a + 1);
+        }
+    }
+    let mut joined: Vec<(usize, usize)> = Vec::new();
     let mut k = 0;
     while k < notes.len() {
-        let end = (k..notes.len()).find(|j| numbers[*j].is_some() || footnote(&page.blocks[notes[*j]].html).is_some()).unwrap_or(notes.len());
+        let end = (k..notes.len()).find(|j| notes[*j].3).unwrap_or(notes.len());
         if end == k {
             k += 1;
             continue;
         }
         // (the notes k..end have no mark of any kind)
-        let (before, after) = (k.checked_sub(1).and_then(|j| numbers[j]), numbers.get(end).copied().flatten());
-        if let (Some(a), Some(b)) = (before, after) {
-            if b > a && (b - a - 1) as usize == end - k {
-                for (n, j) in (a + 1..b).zip(k..end) {
-                    let html = &mut page.blocks[notes[j]].html;
-                    let at = if html.starts_with("<p") { html.find('>').map_or(0, |i| i + 1) } else { 0 };
-                    html.insert_str(at, &format!("<sup>{n}</sup>"));
+        let (a, b) = (before(&notes, k).map(|x| x.0), after(&notes, end).map(|x| x.0));
+        let number = |pages: &mut [PageRead], first: u32| {
+            for (n, j) in (first..).zip(k..end) {
+                let html = &mut pages[notes[j].0].blocks[notes[j].1].html;
+                let at = if html.starts_with("<p") { html.find('>').map_or(0, |i| i + 1) } else { 0 };
+                html.insert_str(at, &format!("<sup>{n}</sup>"));
+            }
+        };
+        // (the numbered note right above them, on their page)
+        let above = k.checked_sub(1).map(|j| notes[j]).filter(|x| x.2.is_some() && x.2 == a && notes[k..end].iter().all(|y| y.0 == x.0));
+        match (a, b) {
+            (Some(a), Some(b)) if b > a && (b - a - 1) as usize == end - k => number(pages, a + 1),
+            (a, Some(b)) if a.is_none_or(|a| b <= a) && b >= 2 && (b - 1) as usize == end - k => number(pages, 1),
+            (Some(a), Some(b)) if b == a + 1 && above.is_some() => {
+                let (pi, note, ..) = above.unwrap();
+                for &(_, bi, ..) in &notes[k..end] {
+                    let line = pages[pi].blocks[bi].clone();
+                    let inner = line.html.strip_prefix("<p").and_then(|h| h.split_once('>')).map_or(line.html.as_str(), |h| h.1);
+                    let inner = inner.strip_suffix("</p>").unwrap_or(inner).trim();
+                    let to = &mut pages[pi].blocks[note];
+                    let whole = to.html.strip_suffix("</p>").map(str::to_string);
+                    to.html = match whole {
+                        Some(open) => format!("{open}<br>{inner}</p>"),
+                        None => format!("{}<br>{inner}", to.html),
+                    };
+                    (to.bottom, to.lines) = (to.bottom.max(line.bottom), to.lines + line.lines.max(1));
+                    (to.left, to.right) = (to.left.min(line.left), to.right.max(line.right));
+                    joined.push((pi, bi));
                 }
             }
+            _ => {}
         }
         k = end;
+    }
+    joined.sort();
+    for (pi, bi) in joined.into_iter().rev() {
+        pages[pi].blocks.remove(bi);
+    }
+}
+
+/// The line a publisher sets at the foot of every chapter's first page
+/// ("… © 2022 John Wiley & Sons Ltd. Published 2022 by …") is no footnote,
+/// though marker calls it one on a page that has notes: what it calls a
+/// footnote, without a number and word for word what blocks of text on
+/// two other pages say, is text as it is there.
+fn repeated_foot_lines(pages: &mut [PageRead]) {
+    let said = |b: &Raw| plain(&all_inline(&b.html)).split_whitespace().collect::<Vec<_>>().join(" ");
+    let lines: Vec<(usize, usize, String)> = pages.iter().enumerate().flat_map(|(pi, p)| p.blocks.iter().enumerate().map(move |(bi, b)| (pi, bi, b))).filter(|(_, _, b)| b.kind == "Footnote" && footnote(&b.html).is_none()).map(|(pi, bi, b)| (pi, bi, said(b))).collect();
+    if lines.is_empty() {
+        return;
+    }
+    for (pi, bi, line) in lines {
+        let words = line.split_whitespace().count();
+        let same = |b: &Raw| b.kind == "Text" && b.lines <= 3 && said(b) == line;
+        if words >= 6 && pages.iter().filter(|p| p.blocks.iter().any(same)).count() >= 2 {
+            pages[pi].blocks[bi].kind = "Text".into();
+        }
     }
 }
 
@@ -4615,20 +4700,77 @@ mod tests {
         let note = |top: f32, t: &str| format!("block\tFootnote\t75.0\t{top}\t440.0\t{}\t1\t<p>{t}</p>\n", top + 12.0);
         let labels = |p: &PageRead| p.blocks.iter().filter(|b| b.kind == "Footnote").map(|b| footnote(&b.html).map(|n| n.0)).collect::<Vec<_>>();
         let some = |l: &[&str]| l.iter().map(|x| Some(x.to_string())).collect::<Vec<_>>();
-        let page = |notes: &str| parse_page(22, &format!("page\t595.0\t842.0\nblock\tText\t60.0\t100.0\t545.0\t600.0\t30\t<p>Rydberg has modified the formula for</p>\n{notes}"));
+        let page = |n: u32, notes: &str| parse_page(n, &format!("page\t595.0\t842.0\nblock\tText\t60.0\t100.0\t545.0\t600.0\t30\t<p>Rydberg has modified the formula for</p>\n{notes}"));
+        let book = |pages: &[&str]| {
+            let mut pages: Vec<PageRead> = pages.iter().enumerate().map(|(k, notes)| page(22 + k as u32, notes)).collect();
+            number_notes(&mut pages);
+            pages
+        };
         // between the notes 5 and 8, two without a number: 6 and 7
-        let p = page(&format!("{}{}{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."), note(696.0, "Lord Rayleigh, Philosophical Magazine."), note(709.0, "<sup>8</sup>J. J. Balmer, Annalen.")));
-        assert_eq!(labels(&p), some(&["5", "6", "7", "8"]));
-        assert_eq!(footnote(&p.blocks[2].html).map(|n| plain(&n.1)), Some("Wilhelm Wien, Annalen der Physik.".to_string()));
+        let p = book(&[&format!("{}{}{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."), note(696.0, "Lord Rayleigh, Philosophical Magazine."), note(709.0, "<sup>8</sup>J. J. Balmer, Annalen."))]);
+        assert_eq!(labels(&p[0]), some(&["5", "6", "7", "8"]));
+        assert_eq!(footnote(&p[0].blocks[2].html).map(|n| plain(&n.1)), Some("Wilhelm Wien, Annalen der Physik.".to_string()));
+        // (… and the 8 may open a later page)
+        let p = book(&[&format!("{}{}{}", note(672.0, "<sup>6</sup>W. Pauli, Rev. Mod. Phys."), note(686.0, "C. N. Yang and R. L. Mills, Phys. Rev."), note(696.0, "G. 't Hooft, Nuclear Physics B.")), "", &note(700.0, "<sup>9</sup>A later note.")]);
+        assert_eq!(labels(&p[0]), some(&["6", "7", "8"]));
         // (one too few or too many for the gap, or none numbered after them: as read)
-        let p = page(&format!("{}{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."), note(709.0, "<sup>8</sup>J. J. Balmer, Annalen.")));
-        assert_eq!(labels(&p), [Some("5".to_string()), None, Some("8".to_string())]);
-        let p = page(&format!("{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik.")));
-        assert_eq!(labels(&p), [Some("5".to_string()), None]);
+        let p = book(&[&format!("{}{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."), note(709.0, "<sup>8</sup>J. J. Balmer, Annalen."))]);
+        assert_eq!(labels(&p[0]), [Some("5".to_string()), None, Some("8".to_string())]);
+        let p = book(&[&format!("{}{}", note(672.0, "<sup>5</sup>Ludwig Boltzmann, Annalen."), note(686.0, "Wilhelm Wien, Annalen der Physik."))]);
+        assert_eq!(labels(&p[0]), [Some("5".to_string()), None]);
+        // the first note of a chapter: before a 2 that follows a higher number, or none
+        let p = book(&[&note(700.0, "<sup>5</sup>The last note of a chapter."), &note(700.0, "Since the eigenvectors form a basis."), &note(700.0, "<sup>2</sup>The second note.")]);
+        assert_eq!((labels(&p[1]), labels(&p[2])), (some(&["1"]), some(&["2"])));
+        let p = book(&[&note(700.0, "Since the eigenvectors form a basis."), &note(700.0, "<sup>2</sup>The second note.")]);
+        assert_eq!(labels(&p[0]), some(&["1"]));
+        // (… not before a 3: one number is too few)
+        let p = book(&[&note(700.0, "Since the eigenvectors form a basis."), &note(700.0, "<sup>3</sup>The third note.")]);
+        assert_eq!(labels(&p[0]), [None]);
         // a number read as a formula that is nothing but an exponent is the number
-        let p = page(&format!("{}{}", note(672.0, "<math display=\"inline\"><sup>^{42}</sup></math>When the walls are heated."), note(686.0, "<math display=\"inline\">^3</math>The act of measuring.")));
-        assert_eq!(labels(&p), some(&["42", "3"]));
+        let p = book(&[&format!("{}{}", note(672.0, "<math display=\"inline\"><sup>^{42}</sup></math>When the walls are heated."), note(686.0, "<math display=\"inline\">^3</math>The act of measuring."))]);
+        assert_eq!(labels(&p[0]), some(&["42", "3"]));
         assert_eq!(footnote("<p><math display=\"inline\">x^2</math> is the square.</p>").map(|n| n.0), None);
+        // (the series of a journal is no symbol; a field is)
+        let said = |t: &str| symbols(vec![Inline::Text(t.into())]);
+        assert_eq!(said("G. 't Hooft, Nuclear Physics B, 33, 173 (1971); Phys. Rev. B 83, 205101."), vec![Inline::Text("G. 't Hooft, Nuclear Physics B, 33, 173 (1971); Phys. Rev. B 83, 205101.".into())]);
+        assert!(said("In physics B is the field.").contains(&Inline::Math("B".into())));
+        // (… and the "&" of a quotation mark is no part of it)
+        let p = book(&[&note(700.0, "<sup>63&amp;</sup>quot;Chirality&quot; is Greek.")]);
+        assert_eq!(footnote(&p[0].blocks[1].html).map(|n| (n.0, plain(&n.1))), Some(("63".to_string(), "\"Chirality\" is Greek.".to_string())));
+    }
+
+    #[test]
+    fn more_lines_of_a_note_and_a_number_misread() {
+        let note = |top: f32, t: &str| format!("block\tFootnote\t75.0\t{top}\t440.0\t{}\t1\t<p>{t}</p>\n", top + 12.0);
+        let page = |n: u32, notes: &str| parse_page(n, &format!("page\t595.0\t842.0\nblock\tText\t60.0\t100.0\t545.0\t600.0\t30\t<p>Neutrinos were thought to be massless for</p>\n{notes}"));
+        let read = |p: &PageRead| p.blocks.iter().filter(|b| b.kind == "Footnote").map(|b| footnote(&b.html).map(|n| (n.0, plain(&n.1)))).collect::<Vec<_>>();
+        let noted = |n: &str, t: &str| Some((n.to_string(), t.to_string()));
+        // the next note is the next number: the line between them is the
+        // second line of the note above it
+        let mut pages = vec![page(809, &format!("{}{}{}{}", note(636.0, "<sup>60</sup>D. Ciudad, Nature Mater."), note(646.0, "Hamish Johnston, Physics World."), note(656.0, "<sup>61</sup>X. Wan, Phys. Rev. B."), note(679.0, "A. A. Burkov and L. Balents, Phys. Rev. Lett."))), page(810, &note(700.0, "<sup>62</sup>Hsin-Hua Lai."))];
+        number_notes(&mut pages);
+        assert_eq!(read(&pages[0]), [noted("60", "D. Ciudad, Nature Mater.Hamish Johnston, Physics World."), noted("61", "X. Wan, Phys. Rev. B.A. A. Burkov and L. Balents, Phys. Rev. Lett.")]);
+        // (each on its line, and the note reaches down to its last line)
+        let first = pages[0].blocks.iter().find(|b| b.kind == "Footnote").unwrap();
+        assert!(footnote(&first.html).unwrap().1.contains(&Inline::Break) && first.bottom == 658.0 && first.lines == 2);
+        // a number out of its order where one number is free: that number;
+        // the line above it is then a line of the note 57
+        let mut pages = vec![page(808, &format!("{}{}{}{}", note(675.0, "<sup>56</sup>While Weyl died in 1955."), note(694.0, "<sup>57 </sup>C. L. Cowan, Science."), note(721.0, "Frederick Reines and Clyde L. Cowan, Nature."), note(732.0, "<sup>56</sup>M. Goldhaber, Phys. Rev."))), page(809, &note(602.0, "<sup>59</sup>Y. Fukuda et al."))];
+        number_notes(&mut pages);
+        assert_eq!(read(&pages[0]), [noted("56", "While Weyl died in 1955."), noted("57", "C. L. Cowan, Science.Frederick Reines and Clyde L. Cowan, Nature."), noted("58", "M. Goldhaber, Phys. Rev.")]);
+        // (a chapter that begins again at 1 has no number out of order)
+        let mut pages = vec![page(1, &note(700.0, "<sup>57</sup>The last note.")), page(2, &format!("{}{}", note(690.0, "<sup>1</sup>The first."), note(702.0, "<sup>2</sup>The second.")))];
+        number_notes(&mut pages);
+        assert_eq!(read(&pages[1]), [noted("1", "The first."), noted("2", "The second.")]);
+        // the publisher's line at the foot of each chapter's first page is
+        // no footnote, and no line of the note above it
+        let line = "Quantum Mechanics: Concepts and Applications, Third Edition. Published 2022 by John Wiley.";
+        let text = format!("block\tText\t69.0\t719.0\t395.0\t743.0\t2\t<p block-type=\"Text\">{line}</p>\n");
+        let mut pages = vec![page(21, &format!("{}{}", note(689.0, "<sup>1</sup>Maxwell's theory."), note(716.0, line))), page(22, &note(700.0, "<sup>2</sup>G. Kirchhoff.")), page(111, &text), page(207, &text)];
+        repeated_foot_lines(&mut pages);
+        number_notes(&mut pages);
+        assert_eq!(read(&pages[0]), [noted("1", "Maxwell's theory.")]);
+        assert_eq!(pages[0].blocks.last().map(|b| b.kind.as_str()), Some("Text"));
     }
 
     #[test]
