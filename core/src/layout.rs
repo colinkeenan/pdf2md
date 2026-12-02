@@ -2328,23 +2328,26 @@ fn take_figure_labels(doc: &mut Doc) {
 /// text: an example or an application set apart on a ground of grey, or
 /// in a frame, its formulas between its sentences. Its lines are the
 /// book's text. A drawing that stands in the box is a picture still: the
-/// drawn pieces inside the box that are not as wide as the box (its
-/// ground, its frame, the bar of its heading), those that lie close
-/// together and make something of a picture's size with no sentence
-/// across it.
+/// drawn pieces inside the box that are not as wide or as tall as the
+/// box (its ground, its frame, the bar down its side), those that lie
+/// close together and make something of a picture's size with no
+/// sentence across it.
 fn boxes_of_text(page: &mut Page, pieces: &[Figure], body: f32) {
     let sentence = |l: &Line| (l.size - body).abs() <= 2.0 && l.spans.iter().map(|s| s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count()).sum::<usize>() >= 4;
-    let within = |l: &Line, f: &Figure| l.top >= f.top - 2.0 && l.top + l.size <= f.bottom + 2.0 && l.left >= f.left - 2.0 && l.right <= f.right + 2.0;
+    // (… or running across its edge: the box is narrower than the text
+    // where its "picture" is a bar down its side with the heading's bar
+    // and a drawing)
+    let within = |l: &Line, f: &Figure| l.top >= f.top - 2.0 && l.top + l.size <= f.bottom + 2.0 && l.left >= f.left - 2.0 && (l.right <= f.right + 2.0 || (l.left < f.right - 2.0 * body && l.right > f.right + 2.0 * body));
     let mut out: Vec<Figure> = Vec::new();
     for f in std::mem::take(&mut page.figures) {
         if page.lines.iter().filter(|l| within(l, &f) && sentence(l)).count() < 3 {
             out.push(f);
             continue;
         }
-        let wide = 0.9 * (f.right - f.left);
+        let (wide, tall) = (0.9 * (f.right - f.left), 0.9 * (f.bottom - f.top));
         let mut groups: Vec<(Figure, usize)> = pieces
             .iter()
-            .filter(|p| p.left >= f.left - 1.0 && p.right <= f.right + 1.0 && p.top >= f.top - 1.0 && p.bottom <= f.bottom + 1.0 && p.right - p.left < wide)
+            .filter(|p| p.left >= f.left - 1.0 && p.right <= f.right + 1.0 && p.top >= f.top - 1.0 && p.bottom <= f.bottom + 1.0 && p.right - p.left < wide && p.bottom - p.top < tall)
             .map(|p| (*p, 1))
             .collect();
         let near = |a: &Figure, b: &Figure| a.left <= b.right + 18.0 && b.left <= a.right + 18.0 && a.top <= b.bottom + 18.0 && b.top <= a.bottom + 18.0;
