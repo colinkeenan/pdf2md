@@ -3240,6 +3240,22 @@ impl Builder<'_> {
             }
             let mut title = std::mem::take(&mut pending);
             title.extend(inl);
+            // ("Preface   page xiii": the word over the column of page
+            // numbers, which a publisher sets before the first of them, is
+            // no word of that entry's title)
+            if !page.is_empty() && !entries.iter().any(|e| !e.page.is_empty()) {
+                // (the last words: a mark of where the entry links to can follow them)
+                let last = title.iter().rposition(|i| matches!(i, Inline::Text(t) | Inline::Emph(t) | Inline::Strong(t) if !t.trim().is_empty()));
+                if let Some(Inline::Text(t) | Inline::Emph(t) | Inline::Strong(t)) = last.map(|k| &mut title[k]) {
+                    let words = t.trim_end();
+                    if words == "page" && last.is_some_and(|k| k > 0) {
+                        t.clear();
+                    } else if let Some(before) = words.strip_suffix(" page").filter(|b| !b.trim().is_empty()) {
+                        *t = before.trim_end().to_string();
+                    }
+                }
+                title.retain(|i| !matches!(i, Inline::Text(t) | Inline::Emph(t) | Inline::Strong(t) if t.is_empty()));
+            }
             let title = tidy(title);
             let left = pending_left.take().unwrap_or(l.left);
             if !title.is_empty() {

@@ -314,11 +314,223 @@ fn paired_in_cells(latex: &str) -> String {
     crate::mathtex::settle_middles(&pieces.concat())
 }
 
+/// What a recognizer writes that no reader of math can set, made a formula
+/// that can be (the rules' own formulas have none of it and pass as they
+/// are):
+/// * a "\" left alone at the end, and the "\[", "\)" of a document;
+/// * a prime before an index with an exponent behind it ("A'_{x}^{2}",
+///   two exponents on one letter): the prime goes into the exponent;
+/// * a "}" that closes nothing is left out, one that is missing is set
+///   at the end;
+/// * the end of a table under another name than its beginning takes the
+///   beginning's, an end without a beginning is left out, a table left
+///   open is closed (before the equation's number);
+/// * rows with several "&" in a `split`, which takes one: `aligned`;
+/// * rows and cells with no table around them get one, as many columns
+///   as the fullest row has cells;
+/// * a `\middle` outside `\left … \right` is the plain sign;
+/// * a "_" or "^" with nothing behind it is left out.
+///
+/// A formula that ends in one letter twelve times over ("{cccccccc…") is
+/// one the recognizer ran aground on: nothing makes it sound, and it is
+/// left as it is, to be seen.
+pub fn sound(latex: &str) -> String {
+    if !latex.contains(['\\', '{', '}', '&', '\'']) && !latex.trim_end().ends_with(['_', '^']) {
+        return latex.to_string();
+    }
+    let mut t = latex.trim_end().to_string();
+    // the equation's number at the end stays the end
+    let number = t.rfind(NUMBER_OPEN).filter(|&i| t.ends_with(NUMBER_CLOSE) && !t[i + NUMBER_OPEN.len()..t.len() - NUMBER_CLOSE.len()].contains(['{', '}'])).map(|i| t.split_off(i)).unwrap_or_default();
+    t.truncate(t.trim_end().len());
+    if let Some(last) = t.chars().last().filter(|c| c.is_ascii_alphabetic()) {
+        if t.chars().rev().take_while(|c| *c == last).count() >= 12 {
+            return latex.to_string();
+        }
+    }
+    if (t.len() - t.trim_end_matches('\\').len()) % 2 == 1 {
+        t.pop();
+        t.truncate(t.trim_end().len());
+    }
+    while t.ends_with(['_', '^']) && !t.ends_with("\\_") && !t.ends_with("\\^") {
+        t.pop();
+        t.truncate(t.trim_end().len());
+    }
+    // one pass: the document's brackets, braces, primes
+    let chars: Vec<char> = t.chars().collect();
+    let argument = |at: usize| -> usize {
+        match chars.get(at) {
+            Some('{') => {
+                let (mut depth, mut k) = (0, at);
+                while k < chars.len() {
+                    match chars[k] {
+                        '\\' => k += 1,
+                        '{' => depth += 1,
+                        '}' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                return k + 1;
+                            }
+                        }
+                        _ => {}
+                    }
+                    k += 1;
+                }
+                chars.len()
+            }
+            Some('\\') => at + 1 + chars[at + 1..].iter().take_while(|c| c.is_ascii_alphabetic()).count().max(1),
+            Some(_) => at + 1,
+            None => at,
+        }
+    };
+    let mut out = String::with_capacity(t.len() + 16);
+    let (mut i, mut depth) = (0, 0usize);
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '\\' => {
+                match chars.get(i + 1) {
+                    Some('[' | ']' | '(' | ')') => {}
+                    Some(n) => {
+                        out.push(c);
+                        out.push(*n);
+                    }
+                    None => out.push(c),
+                }
+                i += 2;
+                continue;
+            }
+            '{' => depth += 1,
+            '}' => {
+                if depth == 0 {
+                    i += 1;
+                    continue;
+                }
+                depth -= 1;
+            }
+            '\'' => {
+                let primes = chars[i..].iter().take_while(|c| **c == '\'').count();
+                if chars.get(i + primes) == Some(&'_') {
+                    let sub_end = argument(i + primes + 1);
+                    if chars.get(sub_end) == Some(&'^') && sub_end > i + primes + 1 {
+                        let sup_end = argument(sub_end + 1);
+                        let sub: String = chars[i + primes..sub_end].iter().collect();
+                        let sup: String = chars[sub_end + 1..sup_end].iter().collect();
+                        let closed = |x: &str| x.matches('{').count() == x.matches('}').count();
+                        if closed(&sub) && closed(&sup) && !sup.is_empty() {
+                            let sup = sup.strip_prefix('{').and_then(|x| x.strip_suffix('}')).unwrap_or(&sup).to_string();
+                            out.push_str(&format!("{sub}^{{{} {sup}}}", "\\prime".repeat(primes)));
+                            i = sup_end;
+                            continue;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        out.push(c);
+        i += 1;
+    }
+    out.push_str(&"}".repeat(depth));
+    let mut t = out;
+    // the tables: each end to its beginning
+    if t.contains("\\begin{") || t.contains("\\end{") {
+        let mut out = String::with_capacity(t.len() + 16);
+        let mut open: Vec<String> = Vec::new();
+        let mut rest = t.as_str();
+        loop {
+            let next = [("\\begin{", true), ("\\end{", false)].iter().filter_map(|(p, b)| rest.find(p).map(|i| (i, p.len(), *b))).min();
+            let Some((at, len, begins)) = next else { break };
+            let Some(close) = rest[at + len..].find('}') else { break };
+            let name = &rest[at + len..at + len + close];
+            out.push_str(&rest[..at]);
+            rest = &rest[at + len + close + 1..];
+            if begins {
+                open.push(name.to_string());
+                out.push_str(&format!("\\begin{{{name}}}"));
+            } else if open.iter().any(|o| o == name) {
+                while let Some(o) = open.pop() {
+                    out.push_str(&format!("\\end{{{o}}}"));
+                    if o == name {
+                        break;
+                    }
+                }
+            } else if let Some(o) = open.pop() {
+                out.push_str(&format!("\\end{{{o}}}"));
+            }
+        }
+        out.push_str(rest);
+        while let Some(o) = open.pop() {
+            out.push_str(&format!(" \\end{{{o}}}"));
+        }
+        t = out;
+    }
+    // rows and cells outside every table: how many "&" the fullest row has
+    let outside = {
+        let (mut level, mut cells, mut most, mut k) = (0i32, 0usize, 0usize, 0);
+        let b = t.as_bytes();
+        while k < b.len() {
+            match b[k] {
+                b'\\' if t[k..].starts_with("\\begin{") => level += 1,
+                b'\\' if t[k..].starts_with("\\end{") => level -= 1,
+                b'\\' if b.get(k + 1) == Some(&b'\\') && level == 0 => {
+                    cells = 0;
+                    k += 1;
+                }
+                b'\\' => k += 1,
+                b'&' if level == 0 => {
+                    cells += 1;
+                    most = most.max(cells);
+                }
+                _ => {}
+            }
+            k += 1;
+        }
+        most
+    };
+    if outside > 0 {
+        // (each row lined up at its relation: `aligned`)
+        let at_relations = outside == 1 && t.split("\\\\").all(|row| row.find('&').is_none_or(|k| row[k + 1..].trim_start().starts_with(['=', '<', '>', '+', '-', '\\'])));
+        t = if at_relations { format!("\\begin{{aligned}}\n{}\n\\end{{aligned}}", t.trim()) } else { format!("\\begin{{array}}{{{}}}\n{}\n\\end{{array}}", "l".repeat(outside + 1), t.trim()) };
+    }
+    if t.contains("\\begin{split}") {
+        let inside = t.split("\\begin{split}").nth(1).and_then(|x| x.split("\\end{split}").next()).unwrap_or_default();
+        if !inside.contains("\\begin{") && inside.split("\\\\").any(|row| row.matches('&').count() > 1 + row.matches("\\&").count()) {
+            t = t.replace("{split}", "{aligned}");
+        }
+    }
+    // \middle outside \left … \right
+    if t.contains("\\middle") {
+        let mut out = String::with_capacity(t.len());
+        let (mut level, mut rest) = (0i32, t.as_str());
+        while let Some(at) = rest.find('\\') {
+            out.push_str(&rest[..at]);
+            let name: String = rest[at + 1..].chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let len = 1 + name.len().max(rest[at + 1..].chars().next().map_or(0, char::len_utf8));
+            match name.as_str() {
+                "left" => level += 1,
+                "right" => level -= 1,
+                _ => {}
+            }
+            if !(name == "middle" && level <= 0) {
+                out.push_str(&rest[at..at + len]);
+            }
+            rest = &rest[at + len..];
+        }
+        out.push_str(rest);
+        t = out;
+    }
+    if number.is_empty() {
+        t
+    } else {
+        format!("{t} {number}")
+    }
+}
+
 /// LaTeX that would not render, made to: math inside `\text{…}` ("^" and
 /// "_" mean nothing in text) is taken out of it, and two subscripts or
 /// two superscripts on one symbol are one.
 pub fn mend(latex: &str) -> String {
-    let mut t = paired_in_cells(latex);
+    let mut t = paired_in_cells(&sound(latex));
     // \text{ R^{-1}=1 \Rightarrow … }: a formula, no words in it
     let mut from = 0;
     while let Some(at) = t[from..].find("\\text{").map(|i| i + from) {
@@ -560,7 +772,7 @@ fn render_inlines_as(inl: &[Inline], form: MathForm) -> String {
                 } else {
                     s.push('$');
                 }
-                let m = &mend(m);
+                let m = &numbers_as_text(&mend(m));
                 s.push_str(m.trim());
                 s.push('$');
                 if let Some(mark) = improved.take() {
@@ -577,7 +789,7 @@ fn render_inlines_as(inl: &[Inline], form: MathForm) -> String {
                     s.push_str(MATH_OPEN);
                 }
                 // (a "`" would end the formula: the quote mark it prints)
-                let m = mend(m).replace('`', "‘");
+                let m = numbers_as_text(&mend(m)).replace('`', "‘");
                 s.push_str(m.trim());
                 s.push_str(MATH_CLOSE);
                 // which picture it was read from: behind it (in front, a
@@ -2033,6 +2245,29 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_recognizer_s_formula_is_made_sound() {
+        // as they are: what the rules write
+        for ok in ["x' = y^{2}", "\\begin{aligned} a &= b \\\\ &= c \\end{aligned} \\qquad \\text{(3)}", "\\left( a \\middle| b \\right)", "\\{ a \\}", "a \\\\[2pt] b", "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"] {
+            assert_eq!(sound(ok), ok);
+        }
+        assert_eq!(sound("u'_{\\rm EM} = \\epsilon_0 E'_{\\rm i}^2"), "u'_{\\rm EM} = \\epsilon_0 E_{\\rm i}^{\\prime 2}");
+        assert_eq!(sound("A'_x^2 + A'_y^2"), "A_x^{\\prime 2} + A_y^{\\prime 2}");
+        assert_eq!(sound("a & b \\\\ c & d"), "\\begin{array}{ll}\na & b \\\\ c & d\n\\end{array}");
+        assert_eq!(sound("a &= b \\\\ &= c"), "\\begin{aligned}\na &= b \\\\ &= c\n\\end{aligned}");
+        assert_eq!(sound("\\{\\hat{e}_{(\\hat{\\mu})}\\}\\"), "\\{\\hat{e}_{(\\hat{\\mu})}\\}");
+        assert_eq!(sound("\\[\\frac{dx}{d\\lambda}\\] = L^0"), "\\frac{dx}{d\\lambda} = L^0");
+        assert_eq!(sound("x \\begin{vmatrix} a \\\\ b \\end{pmatrix} = 1"), "x \\begin{vmatrix} a \\\\ b \\end{vmatrix} = 1");
+        assert_eq!(sound("N \\begin{pmatrix} 1 \\\\ 0 \\qquad \\text{(7.1)}"), "N \\begin{pmatrix} 1 \\\\ 0 \\end{pmatrix} \\qquad \\text{(7.1)}");
+        assert_eq!(sound("\\begin{aligned} a &= \\begin{pmatrix} 1 & 0 \\end{aligned}"), "\\begin{aligned} a &= \\begin{pmatrix} 1 & 0 \\end{pmatrix}\\end{aligned}");
+        assert_eq!(sound("a \\end{bmatrix} + \\frac{1}{2"), "a  + \\frac{1}{2}");
+        assert_eq!(sound("\\begin{split} a &= b & c &= d \\end{split}"), "\\begin{aligned} a &= b & c &= d \\end{aligned}");
+        assert_eq!(sound("\\langle a \\middle| b \\rangle"), "\\langle a | b \\rangle");
+        assert_eq!(sound("x_"), "x");
+        let aground = format!("\\begin{{array}}{{{}", "c".repeat(40));
+        assert_eq!(sound(&aground), aground);
+    }
 
     #[test]
     fn tall_brackets_pair_within_a_cell() {

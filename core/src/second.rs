@@ -151,83 +151,11 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
         let verdict = verdict(key, stamp).map(|(v, reading)| (v, reading.replace("\\mathbb{1}", "𝟙").replace("\\mathbb 1", "𝟙").replace("\\mathbbm{1}", "𝟙")));
         match verdict {
             Some((v, reading)) if v == "take" && !reading.is_empty() => {
-                second.rule = Some(std::mem::replace(*latex, sound(&crate::ocr::tidy_reading(&reading))));
+                second.rule = Some(std::mem::replace(*latex, crate::ocr::tidy_reading(&reading)));
             }
             Some((v, reading)) if v == "check" && !reading.is_empty() => second.doubt = Some(reading),
             _ => {}
         }
         place.second = Some(second);
-    }
-}
-
-/// A reading that is taken must be a formula a reader can set. The
-/// recognizer writes two things that are none: rows and cells ("&", "\\")
-/// without the table they are of, and a prime before an index that has an
-/// exponent after it ("E'_{i}^2", two exponents on one letter). The rows
-/// get their table, as many columns as the fullest row has cells; the
-/// prime goes into the exponent ("E_{i}^{\prime 2}").
-fn sound(tex: &str) -> String {
-    let mut t = tex.to_string();
-    if (t.contains('&') || t.contains("\\\\")) && !t.contains("\\begin{") {
-        let columns = t.split("\\\\").map(|row| row.matches('&').count() + 1).max().unwrap_or(1);
-        t = format!("\\begin{{array}}{{{}}}\n{}\n\\end{{array}}", "l".repeat(columns), t.trim());
-    }
-    // primes, an index, an exponent: the primes into the exponent
-    let chars: Vec<char> = t.chars().collect();
-    let mut out = String::with_capacity(t.len() + 8);
-    let mut i = 0;
-    // (one argument of a script from `at`: a group, a command, or a character)
-    let argument = |at: usize| -> usize {
-        match chars.get(at) {
-            Some('{') => {
-                let mut depth = 0;
-                for (k, c) in chars[at..].iter().enumerate() {
-                    match c {
-                        '{' => depth += 1,
-                        '}' => {
-                            depth -= 1;
-                            if depth == 0 {
-                                return at + k + 1;
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                chars.len()
-            }
-            Some('\\') => at + 1 + chars[at + 1..].iter().take_while(|c| c.is_ascii_alphabetic()).count().max(1),
-            Some(_) => at + 1,
-            None => at,
-        }
-    };
-    while i < chars.len() {
-        let primes = chars[i..].iter().take_while(|c| **c == '\'').count();
-        if primes > 0 && chars.get(i + primes) == Some(&'_') {
-            let sub_end = argument(i + primes + 1);
-            if chars.get(sub_end) == Some(&'^') {
-                let sup_end = argument(sub_end + 1);
-                let sub: String = chars[i + primes..sub_end].iter().collect();
-                let sup: String = chars[sub_end + 1..sup_end].iter().collect();
-                let sup = sup.strip_prefix('{').and_then(|x| x.strip_suffix('}')).unwrap_or(&sup).to_string();
-                out.push_str(&format!("{sub}^{{{} {sup}}}", "\\prime".repeat(primes)));
-                i = sup_end;
-                continue;
-            }
-        }
-        out.push(chars[i]);
-        i += 1;
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_taken_reading_is_made_sound() {
-        assert_eq!(sound("u'_{\\rm EM} = \\epsilon_0 E'_{\\rm i}^2"), "u'_{\\rm EM} = \\epsilon_0 E_{\\rm i}^{\\prime 2}");
-        assert_eq!(sound("a & b \\\\ c & d"), "\\begin{array}{ll}\na & b \\\\ c & d\n\\end{array}");
-        assert_eq!(sound("x' = y^{2}"), "x' = y^{2}");
     }
 }
