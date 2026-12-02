@@ -342,8 +342,19 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
         // number was not read) stays with the notes of its page, and says
         // that it has no marker.
         let mut lost = 0;
+        // (a line at the page's foot that has no number, the publisher's
+        // on a chapter's first page: it has no marker to lose, and stands
+        // under the notes of its page as it is)
+        let mut lines = 0;
         for (page, list) in page_notes {
             for (label, text, used) in list {
+                if !used && label.is_empty() {
+                    lines += 1;
+                    let at = on_page.iter().rposition(|p| *p <= page).map_or(0, |k| k + 1);
+                    on_page.insert(at, page);
+                    ch.notes.insert(at, Note { id: format!("fn-{ci}-l{lines}"), label, blocks: vec![Block::Para(text)], backrefs: Vec::new(), page: Some(page) });
+                    continue;
+                }
                 if !used {
                     lost += 1;
                     book.warnings.push(format!("page footnote {label} in {} has no marker", ch.title));

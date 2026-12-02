@@ -1697,7 +1697,14 @@ fn foot_looks(path: &Path, pages: &[PageRead]) -> HashMap<usize, crate::FootLook
         }
     });
     let seen = seen.into_inner().unwrap_or_default();
-    foot_looks_of(&seen)
+    let mut looks = foot_looks_of(&seen);
+    // (a foot that holds only the publisher's line: in the type of the
+    // book's notes, and no rule over it — none is drawn there)
+    let size = looks.values().next().map_or(0.8, |l| l.size);
+    for (pi, _) in pages.iter().enumerate().filter(|(_, p)| p.blocks.iter().any(|b| b.kind == "FootLine")) {
+        looks.entry(pi).or_insert(crate::FootLook { size, rule: 0.0 });
+    }
+    looks
 }
 
 fn foot_looks_of(seen: &[(usize, FootSeen)]) -> HashMap<usize, crate::FootLook> {
@@ -2912,21 +2919,33 @@ fn number_notes(pages: &mut [PageRead]) {
 }
 
 /// The line a publisher sets at the foot of every chapter's first page
-/// ("… © 2022 John Wiley & Sons Ltd. Published 2022 by …") is no footnote,
-/// though marker calls it one on a page that has notes: what it calls a
-/// footnote, without a number and word for word what blocks of text on
-/// two other pages say, is text as it is there.
+/// ("Quantum Mechanics: Concepts and Applications, Third Edition. … © 2022
+/// John Wiley & Sons Ltd. Published 2022 by …") is no paragraph of the
+/// text, which may go on over the page behind it, and no numbered note:
+/// it is a line at the page's foot, written with the page's footnotes,
+/// under them, without a number ("FootLine"; see [`build`]). It is the
+/// lowest thing on its page, in the page's lower quarter, a few lines of
+/// text (or what marker calls a footnote, without a number), and the foot
+/// of two other pages says the same, word for word.
 fn repeated_foot_lines(pages: &mut [PageRead]) {
     let said = |b: &Raw| plain(&all_inline(&b.html)).split_whitespace().collect::<Vec<_>>().join(" ");
-    let lines: Vec<(usize, usize, String)> = pages.iter().enumerate().flat_map(|(pi, p)| p.blocks.iter().enumerate().map(move |(bi, b)| (pi, bi, b))).filter(|(_, _, b)| b.kind == "Footnote" && footnote(&b.html).is_none()).map(|(pi, bi, b)| (pi, bi, said(b))).collect();
-    if lines.is_empty() {
-        return;
+    let body = |b: &Raw| b.kind != "PageHeader" && b.kind != "PageFooter";
+    // (the block at the foot of each page, if it may be such a line)
+    let foot = |page: &PageRead| {
+        let at = (0..page.blocks.len()).filter(|i| body(&page.blocks[*i])).max_by(|a, b| page.blocks[*a].top.total_cmp(&page.blocks[*b].top))?;
+        let b = &page.blocks[at];
+        let lowest = page.blocks.iter().enumerate().all(|(i, o)| i == at || !body(o) || o.bottom <= b.top + 3.0);
+        let line = (b.kind == "Text" || (b.kind == "Footnote" && footnote(&b.html).is_none())) && b.lines <= 3 && b.bottom - b.top <= 40.0;
+        (lowest && line && b.top >= 0.75 * page.height).then(|| (at, said(b))).filter(|(_, t)| t.split_whitespace().count() >= 6)
+    };
+    let feet: Vec<Option<(usize, String)>> = pages.iter().map(foot).collect();
+    let mut count: HashMap<&str, usize> = HashMap::new();
+    for (_, line) in feet.iter().flatten() {
+        *count.entry(line.as_str()).or_default() += 1;
     }
-    for (pi, bi, line) in lines {
-        let words = line.split_whitespace().count();
-        let same = |b: &Raw| b.kind == "Text" && b.lines <= 3 && said(b) == line;
-        if words >= 6 && pages.iter().filter(|p| p.blocks.iter().any(same)).count() >= 2 {
-            pages[pi].blocks[bi].kind = "Text".into();
+    for (pi, (at, line)) in feet.iter().enumerate().filter_map(|(pi, f)| f.as_ref().map(|f| (pi, f))) {
+        if count[line.as_str()] >= 3 {
+            pages[pi].blocks[*at].kind = "FootLine".into();
         }
     }
 }
@@ -3751,6 +3770,9 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     Some((label, text)) => made.push(Block::PageNote { label, text: symbols(text) }),
                     None => made.push(Block::Para(all_inline(&b.html))),
                 },
+                // (the publisher's line at the page's foot: with the
+                // page's notes, without a number)
+                "FootLine" => made.push(Block::PageNote { label: String::new(), text: all_inline(&b.html) }),
                 "Picture" | "Figure" => {
                     figures += 1;
                     made.push(Block::Figure { page: page.number, n: figures, area, label: labels[pi].clone() });
@@ -4770,7 +4792,23 @@ mod tests {
         repeated_foot_lines(&mut pages);
         number_notes(&mut pages);
         assert_eq!(read(&pages[0]), [noted("1", "Maxwell's theory.")]);
-        assert_eq!(pages[0].blocks.last().map(|b| b.kind.as_str()), Some("Text"));
+        assert_eq!(pages.iter().map(|p| p.blocks.last().map_or("", |b| b.kind.as_str())).collect::<Vec<_>>(), ["FootLine", "Footnote", "FootLine", "FootLine"]);
+        // it is written with the notes of its page, without a number, and
+        // the sentence goes on over the page behind it
+        let mut pages = vec![
+            parse_page(207, &format!("page\t595.0\t842.0\nblock\tText\t60.0\t100.0\t545.0\t600.0\t30\t<p>The postulates specify how to calculate, and</p>\n{text}")),
+            parse_page(208, "page\t595.0\t842.0\nblock\tText\t60.0\t100.0\t545.0\t600.0\t30\t<p>knowing the state at a time, how to find it later.</p>\n"),
+            page(111, &text),
+            page(21, &text),
+        ];
+        repeated_foot_lines(&mut pages);
+        let scan = build(&pages[..2], "book");
+        let blocks: Vec<&Block> = scan.blks.iter().map(|b| &b.block).filter(|b| !matches!(b, Block::Anchor(_))).collect();
+        assert!(matches!(blocks.as_slice(), [Block::Para(sentence), Block::PageNote { label, text }] if label.is_empty() && plain(text) == line && plain(sentence).contains("calculate, and knowing the state")), "{blocks:?}");
+        // (said at the foot of one page only, or higher on the page: text)
+        let mut pages = vec![page(21, &text), page(22, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n")), page(23, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n"))];
+        repeated_foot_lines(&mut pages);
+        assert!(pages.iter().all(|p| p.blocks.iter().all(|b| b.kind != "FootLine")));
     }
 
     #[test]

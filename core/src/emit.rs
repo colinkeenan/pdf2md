@@ -1316,7 +1316,9 @@ fn note_inline(n: &Note, size: &str) -> String {
             _ => None,
         })
         .collect();
-    format!("<span class=\"footnote\" style=\"display:block;{size}margin:0 0 0.5em\"><a id=\"{}\"></a>**{}.** {}{}</span>", n.id, n.label, text.join(" "), backlinks(n))
+    // (a line at the page's foot that has no number: as it is)
+    let label = if n.label.is_empty() { String::new() } else { format!("**{}.** ", n.label) };
+    format!("<span class=\"footnote\" style=\"display:block;{size}margin:0 0 0.5em\"><a id=\"{}\"></a>{label}{}{}</span>", n.id, text.join(" "), backlinks(n))
 }
 
 /// A share as a figure of CSS: "0.8", "0.85".
@@ -1373,7 +1375,13 @@ fn render_foot(notes: &[&Note], book: &Book, out: &mut String) {
             out.push_str(&format!("<div class=\"footnote\"{style}>{}\n\n", foot.rule));
         }
         while k < notes.len() && notes[k].page == page {
-            render_note(notes[k], &format!("{}.", notes[k].label), out);
+            if notes[k].label.is_empty() {
+                // (a line at the page's foot that has no number: as it is)
+                let text: Vec<String> = notes[k].blocks.iter().filter_map(|b| if let Block::Para(inl) = b { Some(render_inlines(inl).trim().to_string()) } else { None }).collect();
+                out.push_str(&format!("<a id=\"{}\"></a>{}\n\n", notes[k].id, text.join(" ")));
+            } else {
+                render_note(notes[k], &format!("{}.", notes[k].label), out);
+            }
             k += 1;
         }
         if !foot.plain() {
@@ -2695,6 +2703,21 @@ mod tests {
         assert!(out.contains("Text of page 1.\n\n<div class=\"footnote\"><hr class=\"footnote\" align=\"left\" width=\"25%\""), "{out}");
         assert!(out.contains("Text of page 2.\n\n<a id=\"fn-3\"></a>**3.** Note 3.\n\n"), "{out}");
         assert!(!book(&[]).contains("class=\"footnote\""));
+    }
+
+    #[test]
+    fn a_line_at_a_pages_foot_without_a_number_is_written_without_one() {
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
+        let mut book = Book { labels: vec![Some("1".into()), Some("2".into())], pdf_pages: vec![1, 2], ..Default::default() };
+        book.foot_looks.insert(0, crate::FootLook { size: 0.8, rule: 0.0 });
+        let blocks = vec![blk(para("Text of page 1."), 0), blk(Block::Anchor("p2".into()), 1), blk(para("Text of page 2."), 1)];
+        let line = Note { id: "fn-0-l1".into(), label: String::new(), blocks: vec![para("Published 2022 by the publisher.")], backrefs: Vec::new(), page: Some(0) };
+        book.chapters.push(crate::Chapter { title: "T".into(), slug: "t".into(), blocks, notes: vec![line.clone()], ..Default::default() });
+        let out = chapter_body(&book, 0);
+        assert!(out.contains("Text of page 1.\n\n<div class=\"footnote\" style=\"font-size:0.8em\">\n\n<a id=\"fn-0-l1\"></a>Published 2022 by the publisher.\n\n</div>\n\n"), "{out}");
+        // (… and in the bar's block of a page that turns in a sentence)
+        assert_eq!(note_inline(&line, "font-size:0.8em;"), "<span class=\"footnote\" style=\"display:block;font-size:0.8em;margin:0 0 0.5em\"><a id=\"fn-0-l1\"></a>Published 2022 by the publisher.</span>");
     }
 
     #[test]
