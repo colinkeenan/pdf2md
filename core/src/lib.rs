@@ -206,6 +206,11 @@ pub enum Block {
     /// written as a block quotation.
     Quote,
     QuoteEnd,
+    /// A box of text begins: what follows, up to `PanelEnd`, the book
+    /// sets on a panel of grey across the page (an example worked out,
+    /// an exercise).
+    Panel,
+    PanelEnd,
 }
 
 /// A block plus the page it starts on (index into the page list).

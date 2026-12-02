@@ -1271,6 +1271,8 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
         Block::BulletEnd => out.push(ITEM_CLOSE),
         Block::Quote => out.push(QUOTE_OPEN),
         Block::QuoteEnd => out.push(QUOTE_CLOSE),
+        Block::Panel => out.push(PANEL_OPEN),
+        Block::PanelEnd => out.push(PANEL_CLOSE),
         Block::PageNote { label, text } => {
             out.push_str(&format!("{label}. {}\n\n", render_inlines(text)));
         }
@@ -1534,10 +1536,69 @@ pub(crate) fn scan(s: &str, open: &str, close: char) -> Vec<(usize, usize)> {
 
 const QUOTE_OPEN: char = '\u{3}';
 const QUOTE_CLOSE: char = '\u{4}';
+const PANEL_OPEN: char = '\u{5}';
+const PANEL_CLOSE: char = '\u{6}';
+/// A box of text: the book's panel of grey, drawn by any reader that
+/// shows HTML (the look is written here, so that it needs no style sheet).
+pub const PANEL: &str = "<div class=\"panel\" style=\"background:#8882;padding:0.1em 0.7em;margin:1em 0;border-radius:4px\">\n\n";
+const PANEL_END: &str = "</div>\n\n";
+
+/// The boxes of a text, marked where they begin and end, as containers
+/// around ordinary Markdown. Each that is opened is closed: at its end,
+/// before the title of a file ("# "), or where the text ends.
+fn panelled(text: &str) -> String {
+    if !text.contains([PANEL_OPEN, PANEL_CLOSE]) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 256);
+    let mut open = false;
+    let close = |out: &mut String| {
+        let kept = out.trim_end_matches('\n').len();
+        out.truncate(kept);
+        out.push_str("\n\n");
+        out.push_str(PANEL_END);
+    };
+    for (n, part) in text.split_inclusive([PANEL_OPEN, PANEL_CLOSE]).enumerate() {
+        let (body, mark) = match part.chars().last() {
+            Some(m @ (PANEL_OPEN | PANEL_CLOSE)) => (&part[..part.len() - m.len_utf8()], Some(m)),
+            _ => (part, None),
+        };
+        let body = if n > 0 { body.trim_start_matches('\n') } else { body };
+        // (a file's title inside an open box: the box ends before it)
+        match body.find("\n# ").filter(|_| open) {
+            Some(at) => {
+                out.push_str(&body[..at + 1]);
+                close(&mut out);
+                open = false;
+                out.push_str(&body[at + 1..]);
+            }
+            None => out.push_str(body),
+        }
+        match mark {
+            Some(PANEL_OPEN) if !open => {
+                if !out.is_empty() && !out.ends_with("\n\n") {
+                    out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
+                }
+                out.push_str(PANEL);
+                open = true;
+            }
+            Some(PANEL_CLOSE) if open => {
+                close(&mut out);
+                open = false;
+            }
+            _ => {}
+        }
+    }
+    if open {
+        close(&mut out);
+    }
+    out
+}
 
 /// The quotations of a text, marked where they begin and end, as
 /// Markdown block quotations: "> " before each of their lines.
 fn quoted(text: &str) -> String {
+    let text = &panelled(text);
     if !text.contains(QUOTE_OPEN) {
         return text.replace(QUOTE_CLOSE, "");
     }
@@ -2245,6 +2306,18 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_box_of_text_is_a_container_around_ordinary_markdown() {
+        // each box by itself, closed where it ends
+        let marked = format!("before\n\n{PANEL_OPEN}**Example** Let us derive it.\n\n```math\nx = 1\n```\n\n{PANEL_CLOSE}{PANEL_OPEN}**Exercise 2.2** Derive it.\n\n{PANEL_CLOSE}after\n");
+        assert_eq!(panelled(&marked), format!("before\n\n{PANEL}**Example** Let us derive it.\n\n```math\nx = 1\n```\n\n</div>\n\n{PANEL}**Exercise 2.2** Derive it.\n\n</div>\n\nafter\n"));
+        // one left open is closed at the end of the text, or before a file's title
+        assert_eq!(panelled(&format!("a\n\n{PANEL_OPEN}b\n")), format!("a\n\n{PANEL}b\n\n</div>\n\n"));
+        assert_eq!(panelled(&format!("{PANEL_OPEN}b\n\n# Next\n\nc\n")), format!("{PANEL}b\n\n</div>\n\n# Next\n\nc\n"));
+        // an end without a beginning is nothing
+        assert_eq!(panelled(&format!("a\n\n{PANEL_CLOSE}b\n")), "a\n\nb\n");
+    }
 
     #[test]
     fn a_recognizer_s_formula_is_made_sound() {

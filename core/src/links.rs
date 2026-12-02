@@ -1340,7 +1340,7 @@ pub fn link_statements(chapters: &mut [Chapter]) {
         // only if text follows it)
         let follows: Vec<bool> = (0..ch.blocks.len())
             .map(|bi| {
-                let next = ch.blocks[bi + 1..].iter().find(|b| !matches!(b.block, Block::Anchor(_)));
+                let next = ch.blocks[bi + 1..].iter().find(|b| !matches!(b.block, Block::Anchor(_) | Block::Panel | Block::PanelEnd));
                 next.is_some_and(|b| match &b.block {
                     // (ordinary text: not a line all in bold or italics, a name under a name)
                     Block::Para(inl) => {

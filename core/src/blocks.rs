@@ -1420,6 +1420,34 @@ fn grid_tables(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
     (out, tags)
 }
 
+/// Is the line on this panel?
+fn on_panel(p: &Rule, l: &Line) -> bool {
+    l.top >= p.top - 3.0 && l.top < p.bottom && l.left >= p.left - 3.0 && l.right <= p.right + 3.0
+}
+
+/// The boxes of text of a page: a panel of light grey as wide as the
+/// text, with a line of the text on it (two words at least, in the
+/// text's size, "Exercise 3.2 Derive (3.32)": the ground of a picture, of
+/// a title or of an equation alone is no box of text), that is no table's
+/// (not the ground of one, nor of the caption over it or the note under
+/// it; nor a panel right under the line that names a table, "Table 3.1
+/// Key events …"). `tables`: where the page's tables stand.
+fn text_boxes(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[Figure]) -> Vec<Rule> {
+    page.shades
+        .iter()
+        .filter(|(p, light)| {
+            let by_table = tables.iter().any(|t| p.left < t.right && p.right > t.left && p.top <= t.bottom + st.body && p.bottom >= t.top - st.body);
+            let sentence = |l: &Line| on_panel(p, l) && l.size >= 0.85 * st.body && l.size <= 1.15 * st.body && math_info(doc, l, st).1 >= 2;
+            let named = lines.iter().filter(|l| l.top < p.top - 3.0).max_by(|a, b| a.top.total_cmp(&b.top)).is_some_and(|above| {
+                let text = crate::layout::plain_text(above);
+                p.top - above.top <= 3.0 * st.spacing && text.trim_start().starts_with("Table ") && crate::links::starts_like_caption(&text)
+            });
+            *light >= 0.7 && p.right - p.left >= 0.8 * (st.right - st.left) && !by_table && !named && lines.iter().any(sentence)
+        })
+        .map(|(p, _)| *p)
+        .collect()
+}
+
 /// The tables of a page that are set on a panel of grey (an ebook-made
 /// PDF): (first line, end, the table). Such a table has a short rule
 /// under each cell of its head, so the rules say where its columns are.
@@ -2775,9 +2803,31 @@ struct Builder<'a> {
     /// the line at hand stands in a list set with hanging indents (see
     /// `hanging_list`)
     hanging: bool,
+    /// the box of text that is open (see [`text_boxes`]): its page and
+    /// where it begins on it
+    in_box: Option<(usize, i32)>,
 }
 
 impl Builder<'_> {
+    /// What comes next stands in a box of text, or no longer does: the
+    /// box begins or ends here, and no paragraph runs across its edge.
+    fn boxed(&mut self, inside: Option<(usize, i32)>) {
+        if self.in_box == inside {
+            return;
+        }
+        self.flush();
+        self.close_item();
+        self.held = None;
+        if self.in_box.is_some() {
+            self.push(Block::PanelEnd);
+        }
+        if inside.is_some() {
+            self.anchor_block();
+            self.push(Block::Panel);
+        }
+        self.in_box = inside;
+    }
+
     fn push(&mut self, block: Block) {
         self.out.push(Blk { block, page: self.page, centered: false, goes_on: false });
     }
@@ -3299,6 +3349,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         refs: false,
         face: Face::default(),
         body_face: body_face(doc),
+        in_box: None,
     };
     // printed page marks (ebook PDFs without page numbers; see layout.rs)
     let use_marks = pages.iter().all(|p| p.label.is_none());
@@ -3375,6 +3426,10 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         }
 
         let tables = find_tables(doc, &lines[..end], st);
+        // the boxes of text: what stands on one is written between the
+        // marks of a box
+        let boxes = text_boxes(doc, &doc.pages[page.index], &lines[..end], st, &panels.iter().map(|p| p.3).collect::<Vec<_>>());
+        let in_a_box = |f: &Figure| boxes.iter().find(|p| (f.top + f.bottom) / 2.0 >= p.top && (f.top + f.bottom) / 2.0 <= p.bottom && f.left >= p.left - 3.0 && f.right <= p.right + 3.0).map(|p| (pi, p.top as i32));
 
         let mut prev_top: Option<f32> = None;
         let mut last_heading: Option<f32> = None; // top of a heading just written
@@ -3422,6 +3477,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
                 mi += 1;
             }
             while fi < figs.len() && figs[fi].top <= l.top {
+                b.boxed(in_a_box(&figs[fi]));
                 b.flush();
                 // (a picture and its caption stand at the margin)
                 b.close_item();
@@ -3430,6 +3486,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
                 fi += 1;
                 prev_top = None;
             }
+            b.boxed(boxes.iter().find(|p| on_panel(p, l)).map(|p| (pi, p.top as i32)));
             if let Some((_, j, table, area, goes_on)) = panels.iter().find(|t| t.0 == i) {
                 b.flush();
                 let mut j = *j;
@@ -3888,10 +3945,24 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
         }
         // pictures below the last line of text
         while fi < figs.len() {
+            b.boxed(in_a_box(&figs[fi]));
             b.flush();
             b.anchor_block();
             b.push(Block::Figure { page: number, n: fi + 1, area: figs[fi], label: page.label.clone() });
             fi += 1;
+        }
+        // A box of text that reaches the foot of the page goes on where
+        // the next page begins with one; else it ends here.
+        if b.in_box.is_some() {
+            let goes_on = pages.get(pi + 1).filter(|_| !st.toc_pages.contains(&(pi + 1))).and_then(|next| {
+                let boxes = text_boxes(doc, &doc.pages[next.index], &next.lines, st, &[]);
+                next.lines.first().and_then(|l| boxes.iter().find(|p| on_panel(p, l)).map(|p| (pi + 1, p.top as i32)))
+            });
+            match goes_on {
+                // (the same box, on its next page)
+                Some(next) => b.in_box = Some(next),
+                None => b.boxed(None),
+            }
         }
         // An empty page still gets its anchor.
         if let Some(a) = b.anchor.take() {
@@ -3962,6 +4033,7 @@ pub fn build(doc: &Doc, pages: &[PageInfo], st: &Stats) -> Vec<Blk> {
     }
     b.flush();
     b.close_item();
+    b.boxed(None);
     // (the text of a note is mended as a paragraph's is: the pieces of
     // one formula, set in two fonts, put together)
     if !is_text_math(doc) {
