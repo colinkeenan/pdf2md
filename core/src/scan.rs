@@ -1997,8 +1997,36 @@ fn parts(html: &str) -> Vec<Part> {
     out
 }
 
+/// A lowered piece and the letter it hangs on are one formula: marker
+/// writes the plainest symbols as text with a lowered part ("n<sub>2</sub>"),
+/// which came out as an upright "n" before a formula that was only the
+/// lowered "2". Only a letter by itself is taken: not the end of a word,
+/// not an atom of a chemical formula (a letter goes on behind: "H₂O"),
+/// not the upright letter of a term symbol with a raised number before it
+/// ("²S₁/₂" stays as it is).
+fn lowered(mut inl: Vec<Inline>) -> Vec<Inline> {
+    for k in 1..inl.len() {
+        let hangs = matches!(&inl[k], Inline::Math(m) if m.starts_with("_{"));
+        let goes_on = matches!(inl.get(k + 1), Some(Inline::Text(t)) if t.starts_with(char::is_alphanumeric));
+        let Inline::Text(t) = &inl[k - 1] else { continue };
+        let mut back = t.chars().rev();
+        let (Some(letter), before) = (back.next(), back.next()) else { continue };
+        let alone = letter.is_ascii_alphabetic() && !before.is_some_and(|c| c.is_alphanumeric() || c == '\'' || c == '’');
+        let term = before.is_none() && k >= 2 && matches!(inl[k - 2], Inline::Sup(_));
+        if hangs && alone && !goes_on && !term {
+            let rest = t[..t.len() - 1].to_string();
+            inl[k - 1] = Inline::Text(rest);
+            if let Inline::Math(m) = &mut inl[k] {
+                m.insert(0, letter);
+            }
+        }
+    }
+    inl
+}
+
 /// Running text without spaces at its ends, and with single spaces in it.
 fn tidy(inl: Vec<Inline>) -> Vec<Inline> {
+    let inl = lowered(inl);
     // A formula that goes on in the next line of the book comes as two
     // ("$a =$" and "$b$"): one formula. (Written one right behind the
     // other they would even read as "$$", the mark of a displayed one.)
@@ -2175,12 +2203,47 @@ fn read_table(html: &str) -> Option<Vec<Vec<crate::Cell>>> {
             rows.push(cells);
         }
     }
+    lost_dots(&mut rows);
     let width = |r: &Vec<crate::Cell>| r.iter().map(|c| c.span).sum::<usize>();
     let columns = rows.iter().map(width).max().unwrap_or(0);
     let cells: usize = rows.iter().map(Vec::len).sum();
     let filled = rows.iter().flatten().filter(|c| has_words(&c.text)).count();
     let even = rows.iter().all(|r| width(r) + 1 >= columns);
     (rows.len() >= 2 && columns >= 2 && even && filled * 5 >= cells * 3).then_some(rows)
+}
+
+/// The dots of a series that marker's table reader left out: it writes
+/// "2, 3, 4,, ∞" where the page has "2, 3, 4, ⋯, ∞" — two commas with
+/// nothing between them, which no book prints. The dots are written as a
+/// cell of the same column has them that kept them ("\cdots" at the
+/// middle of the line's height, "\ldots" on the line), "\ldots" where
+/// there is no such cell; the series is a formula, as it is in the cells
+/// read whole.
+fn lost_dots(rows: &mut [Vec<crate::Cell>]) {
+    const DOTS: [&str; 3] = ["\\cdots", "\\ldots", "\\dots"];
+    // the items of a series of numbers and letters with one item missing
+    let series = |c: &crate::Cell| -> Option<Vec<String>> {
+        let [Inline::Text(t)] = c.text.as_slice() else { return None };
+        let items: Vec<String> = t.split(',').map(|i| i.trim().to_string()).collect();
+        // (a number, a letter, "n+1", "∞": no word)
+        let item = |i: &String| i.chars().count() <= 6 && i.chars().all(|c| c.is_alphanumeric() || "∞+-−±'′".contains(c)) && i.chars().filter(|c| c.is_alphabetic()).count() <= 1;
+        let whole = items.len() >= 3 && !items[0].is_empty() && !items[items.len() - 1].is_empty();
+        (whole && items.iter().filter(|i| i.is_empty()).count() == 1 && items.iter().all(item)).then_some(items)
+    };
+    for r in 0..rows.len() {
+        for k in 0..rows[r].len() {
+            let Some(items) = series(&rows[r][k]) else { continue };
+            let kept = |d: &str| rows.iter().filter_map(|row| row.get(k)).any(|c| c.text.iter().any(|i| matches!(i, Inline::Math(m) if m.contains(d))));
+            let dots = DOTS.into_iter().find(|d| kept(d)).unwrap_or("\\ldots");
+            let tex = |i: &String| -> String {
+                if i.is_empty() {
+                    return dots.to_string();
+                }
+                i.chars().map(|c| crate::mathtex::sym(c).map_or(c.to_string(), |s| s.trim().to_string())).collect()
+            };
+            rows[r][k].text = vec![Inline::Math(items.iter().map(tex).collect::<Vec<_>>().join(", "))];
+        }
+    }
 }
 
 /// The equation number of a table that has one: a ruled table can be
@@ -4192,6 +4255,35 @@ mod tests {
         assert!(!whole("J = \\begin{pmatrix} 0 & 1 \\\\ 1 &"));
         assert!(!whole("a = b, where $c$ is"));
         assert!(!whole("\\begin{array}{ccccc"));
+    }
+
+    #[test]
+    fn the_dots_of_a_series_left_out_of_a_tables_cell_are_written_as_the_column_has_them() {
+        let row = |a: &str, b: &str| format!("<tr><td>{a}</td><td>{b}</td></tr>");
+        let table = |rows: &[String]| format!("<table><tbody>{}</tbody></table>", rows.concat());
+        let cell = |rows: &[Vec<crate::Cell>], r: usize| rows[r][1].text.clone();
+        // as a cell of the column kept them
+        let rows = read_table(&table(&[row("1", "2, 3, 4,, ∞"), row("2", "<math>4, 5, 6, \\cdots, \\infty</math>"), row("3", "5, 6, 7, , n")])).unwrap();
+        assert_eq!(cell(&rows, 0), [Inline::Math("2, 3, 4, \\cdots, \\infty".into())]);
+        assert_eq!(cell(&rows, 1), [Inline::Math("4, 5, 6, \\cdots, \\infty".into())]);
+        assert_eq!(cell(&rows, 2), [Inline::Math("5, 6, 7, \\cdots, n".into())]);
+        // on the line where no cell tells
+        let rows = read_table(&table(&[row("1", "1, 2,, 9"), row("2", "none")])).unwrap();
+        assert_eq!(cell(&rows, 0), [Inline::Math("1, 2, \\ldots, 9".into())]);
+        // no series: words, a comma that ends the cell, a list with nothing missing
+        let rows = read_table(&table(&[row("Bohr,, Planck", "1, 2,,"), row("x", "1, 2, 3")])).unwrap();
+        assert_eq!(plain(&rows[0][0].text), "Bohr,, Planck");
+        assert_eq!(plain(&cell(&rows, 0)), "1, 2,,");
+        assert_eq!(plain(&cell(&rows, 1)), "1, 2, 3");
+    }
+
+    #[test]
+    fn a_lowered_piece_and_its_letter_are_one_formula() {
+        let math = |html: &str| -> Vec<String> { all_inline(html).into_iter().filter_map(|i| if let Inline::Math(m) = i { Some(m) } else { None }).collect() };
+        assert_eq!(all_inline("n<sub>2</sub>"), [Inline::Math("n_{2}".into())]);
+        assert_eq!(math("<p>Case V<sub>1</sub> &lt; E and |u<sub>3</sub>| too</p>"), ["V_{1}", "u_{3}"]);
+        // a word, an atom, a term symbol
+        assert_eq!(math("<p>the max<sub>1</sub> of H<sub>2</sub>O in <sup>2</sup>S<sub>1/2</sub></p>"), ["_{1}", "_{2}", "_{1/2}"]);
     }
 
     #[test]
