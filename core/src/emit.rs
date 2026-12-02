@@ -2143,6 +2143,10 @@ fn picture_file(page: u32, area: &crate::layout::Figure) -> String {
 /// Cut each picture out of its PDF page with pdftocairo (150 dpi PNG):
 /// figures, and the unread equation images inside the text.
 /// Without pdftocairo or the PDF the Markdown still links them.
+/// The room a picture is cut out of its page with, on every side of it,
+/// in the pixels of a figure's area.
+pub(crate) const FIGURE_ROOM: f32 = 10.0;
+
 pub(crate) fn write_figures(book: &Book, dir: &Path) {
     let Some(pdf) = book.upright.as_ref().or(book.source.as_ref()) else { return };
     let cut = |page: u32, area: &crate::layout::Figure, name: &str, pad: f32| {
@@ -2177,7 +2181,7 @@ pub(crate) fn write_figures(book: &Book, dir: &Path) {
         let notes = ch.notes.iter().chain(&ch.refs).flat_map(|n| &n.blocks);
         for b in ch.blocks.iter().map(|b| &b.block).chain(notes) {
             match b {
-                crate::Block::Figure { page, n, area, .. } => todo.push((*page, area, figure_file(*page, *n), 10.0)),
+                crate::Block::Figure { page, n, area, .. } => todo.push((*page, area, figure_file(*page, *n), FIGURE_ROOM)),
                 crate::Block::Picture { page, area, .. } => todo.push((*page, area, picture_file(*page, area), 4.0)),
                 crate::Block::Para(inl) | crate::Block::Item { text: inl, .. } | crate::Block::PageNote { text: inl, .. } | crate::Block::Heading { text: inl, .. } => {
                     for x in inl {

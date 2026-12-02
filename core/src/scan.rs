@@ -3697,6 +3697,24 @@ fn ends_sentence(t: &str) -> bool {
     t.trim_end().ends_with(['.', '!', '?', ':', ';', '”', '"', ')'])
 }
 
+/// Where a picture of a scanned page is cut out. A picture is cut with
+/// some room around it (see [`crate::emit::FIGURE_ROOM`]), and a scan's
+/// caption stands close under its picture: the room held the tops of the
+/// caption's letters, or the feet of the line over the picture. The area
+/// is drawn in at the top and at the foot by as much as the room would
+/// reach into what stands right over and under the picture — the cut
+/// then ends where that begins, and nothing of the picture is lost.
+fn clear_of_lines(page: &PageRead, b: &Raw) -> Figure {
+    let beside = |o: &&Raw| !std::ptr::eq(*o, b) && !o.html.is_empty() && o.right.min(b.right) - o.left.max(b.left) > 0.0;
+    let over = page.blocks.iter().filter(beside).filter(|o| o.bottom <= b.top + 2.0).map(|o| o.bottom).fold(f32::MIN, f32::max);
+    let under = page.blocks.iter().filter(beside).filter(|o| o.top >= b.bottom - 2.0).map(|o| o.top).fold(f32::MAX, f32::min);
+    let room = crate::emit::FIGURE_ROOM;
+    let (top, bottom) = ((b.top * PX).max(over * PX + room), (b.bottom * PX).min(under * PX - room));
+    // (a picture lower than the room is wide is left as it is)
+    let (top, bottom) = if bottom - top >= 2.0 * room { (top, bottom) } else { (b.top * PX, b.bottom * PX) };
+    Figure { left: b.left * PX, right: b.right * PX, top, bottom }
+}
+
 /// Does a paragraph stop in the middle of its sentence? Its last words do
 /// not end one (the mark of a footnote behind them set aside); a formula
 /// ends the sentence if the full stop is written into it.
@@ -3961,7 +3979,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 "FootLine" => made.push(Block::PageNote { label: String::new(), text: all_inline(&b.html) }),
                 "Picture" | "Figure" => {
                     figures += 1;
-                    made.push(Block::Figure { page: page.number, n: figures, area, label: labels[pi].clone() });
+                    made.push(Block::Figure { page: page.number, n: figures, area: clear_of_lines(page, b), label: labels[pi].clone() });
                 }
                 "Table" | "Form" | "TableOfContents" => {
                     // (nothing written in it: marker saw a table in an
@@ -5017,6 +5035,17 @@ mod tests {
         let mut pages = vec![page(21, &text), page(22, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n")), page(23, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n"))];
         repeated_foot_lines(&mut pages);
         assert!(pages.iter().all(|p| p.blocks.iter().all(|b| b.kind != "FootLine")));
+    }
+
+    #[test]
+    fn a_picture_is_cut_clear_of_the_lines_over_and_under_it() {
+        // a caption 1.7 points under the picture, a line of text 20 points over it
+        let page = parse_page(28, "page\t513.0\t635.0\nblock\tText\t150.0\t9.0\t474.0\t20.0\t1\t<p>A line of text.</p>\nblock\tFigure\t190.4\t39.9\t426.8\t199.5\t0\t\nblock\tCaption\t148.3\t201.2\t474.0\t221.2\t0\t<p>FIGURE 1.7 A Lorentz transformation.</p>\nblock\tText\t20.0\t190.0\t120.0\t230.0\t3\t<p>A note in the margin.</p>");
+        let area = clear_of_lines(&page, &page.blocks[1]);
+        // (the cut, with its room, ends where the caption begins; the top
+        // has all its room; what stands beside the picture does not count)
+        assert_eq!((area.top, area.bottom + crate::emit::FIGURE_ROOM), (39.9 * PX, 201.2 * PX));
+        assert_eq!((area.left, area.right), (190.4 * PX, 426.8 * PX));
     }
 
     #[test]
