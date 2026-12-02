@@ -2138,7 +2138,10 @@ fn list_member(body: &str) -> Option<(&str, &str)> {
 pub fn link_cross_refs(chapters: &mut [Chapter]) {
     // targets: "section 3.5" -> file#id, "chapter 3" -> file, "figure 1.1" -> file#fig-1.1
     let mut target: HashMap<String, String> = HashMap::new();
-    for ch in chapters.iter_mut() {
+    // (the captions: the chapter of the one that has the anchor, and how
+    // many the book has of that number)
+    let mut captions: HashMap<String, (usize, usize)> = HashMap::new();
+    for (ci, ch) in chapters.iter_mut().enumerate() {
         let slug = ch.slug.clone();
         if let Some(rest) = ch.title.strip_prefix("Appendix ") {
             if let Some(letter) = rest.split_whitespace().next() {
@@ -2167,6 +2170,7 @@ pub fn link_cross_refs(chapters: &mut [Chapter]) {
                 Block::Para(inl) | Block::Table { title: inl, .. } => {
                     if let Some((kind, n)) = caption(inl) {
                         let id = format!("{}-{n}", if kind == "figure" { "fig" } else { kind });
+                        captions.entry(format!("{kind} {n}")).or_insert((ci, 0)).1 += 1;
                         if let std::collections::hash_map::Entry::Vacant(e) = target.entry(format!("{kind} {n}")) {
                             e.insert(format!("{slug}.md#{id}"));
                             inl.insert(0, Inline::Anchor(id));
@@ -2287,6 +2291,109 @@ pub fn link_cross_refs(chapters: &mut [Chapter]) {
             }
         }
     }
+    // Where the PDF has no link under such a reference — a scan has none
+    // at all, and not every book made for print has them — the words are
+    // the reference: "Figure 1.7", "Table 3.1", "Figs. 4.1 and 4.2" in the
+    // text, where the book has a caption of that number: the one in the
+    // same chapter, or the only one the book has. (A caption is no
+    // reference to itself.)
+    if captions.is_empty() {
+        return;
+    }
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        for inl in text_runs(ch) {
+            if !inl.iter().any(|x| matches!(x, Inline::Text(t) if ["Fig", "fig", "Table", "table"].iter().any(|w| t.contains(w)))) {
+                continue;
+            }
+            let own: Vec<String> = inl.iter().filter_map(|x| if let Inline::Anchor(id) = x { Some(format!("#{id}")) } else { None }).collect();
+            let is_caption = caption(inl).is_some();
+            let mut first = true;
+            for x in std::mem::take(inl) {
+                let Inline::Text(t) = &x else {
+                    inl.push(x);
+                    continue;
+                };
+                let label = is_caption && std::mem::take(&mut first);
+                let mut last = 0;
+                for (start, end, kind, number) in caption_refs(t) {
+                    // (the words a caption begins with are its own name)
+                    if label && t[..start].trim().is_empty() {
+                        continue;
+                    }
+                    let key = [number.as_str(), number.trim_end_matches(|c: char| c.is_ascii_lowercase())].iter().map(|n| format!("{kind} {n}")).find(|k| captions.contains_key(k));
+                    let Some((href, (home, count))) = key.and_then(|k| Some((target.get(&k)?, captions.get(&k)?))) else { continue };
+                    if (*home != ci && *count != 1) || own.iter().any(|id| href.ends_with(id.as_str())) {
+                        continue;
+                    }
+                    if start > last {
+                        inl.push(Inline::Text(t[last..start].to_string()));
+                    }
+                    inl.push(Inline::Link { text: crate::emit::escape_text(&t[start..end]), href: href.clone() });
+                    last = end;
+                }
+                if last == 0 {
+                    inl.push(x);
+                } else if last < t.len() {
+                    inl.push(Inline::Text(t[last..].to_string()));
+                }
+            }
+        }
+    }
+}
+
+/// "Figure 1.7", "Fig. 3.2a", "Table B.1" in a text, and the further
+/// numbers of "Figures 4.1, 4.2 and 4.5" or "Tables 6.1–6.3": (start,
+/// end, "figure" or "table", the number) of each — the first with its
+/// word, the others the number alone.
+fn caption_refs(t: &str) -> Vec<(usize, usize, &'static str, String)> {
+    // (… and in small letters, as some books write them in a sentence:
+    // "as shown in figure III.7.3")
+    const WORDS: [(&str, &str, bool); 12] = [
+        ("Figures", "figure", true),
+        ("Figure", "figure", false),
+        ("Figs.", "figure", true),
+        ("Fig.", "figure", false),
+        ("Tables", "table", true),
+        ("Table", "table", false),
+        ("figures", "figure", true),
+        ("figure", "figure", false),
+        ("figs.", "figure", true),
+        ("fig.", "figure", false),
+        ("tables", "table", true),
+        ("table", "table", false),
+    ];
+    const JOINTS: [&str; 10] = [", and ", " and ", ", ", " or ", " to ", " through ", " – ", "–", "—", "-"];
+    let number_at = |from: usize| -> Option<usize> {
+        let token: String = t[from..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '.').collect();
+        let token = token.trim_end_matches('.');
+        (token.starts_with(|c: char| c.is_ascii_digit() || c.is_ascii_uppercase()) && token.chars().any(|c| c.is_ascii_digit())).then_some(from + token.len())
+    };
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < t.len() {
+        let rest = &t[at..];
+        let step = rest.chars().next().map_or(1, char::len_utf8);
+        let word = WORDS.iter().find(|(w, ..)| rest.starts_with(w)).filter(|_| !t[..at].ends_with(char::is_alphabetic));
+        let Some((word, kind, several)) = word else {
+            at += step;
+            continue;
+        };
+        let after = &rest[word.len()..];
+        let gap = after.len() - after.trim_start_matches([' ', '\u{a0}']).len();
+        let from = at + word.len() + gap;
+        let Some(mut end) = number_at(from).filter(|_| gap > 0) else {
+            at += word.len();
+            continue;
+        };
+        found.push((at, end, *kind, t[from..end].to_string()));
+        // (the further numbers of a list, behind a word for several)
+        while let Some((next, stop)) = JOINTS.iter().filter(|_| *several).find_map(|j| t[end..].strip_prefix(j).and_then(|_| number_at(end + j.len()).map(|stop| (end + j.len(), stop)))) {
+            found.push((next, stop, *kind, t[next..stop].to_string()));
+            end = stop;
+        }
+        at = end;
+    }
+    found
 }
 
 #[cfg(test)]
@@ -2546,6 +2653,35 @@ mod tests {
         assert_eq!(list_member(" and 1.3"), Some((" and ", "1.3")));
         assert_eq!(list_member(", 1.3b"), Some((", ", "1.3b")));
         assert_eq!(list_member(" shows that 1.3"), None);
+    }
+
+    #[test]
+    fn figures_and_tables_named_in_the_text_are_links_to_their_captions() {
+        let para = |t: &str| crate::Blk { block: Block::Para(vec![Inline::Text(t.into())]), page: 0, centered: false, goes_on: false };
+        let chapter = |slug: &str, texts: &[&str]| Chapter { title: slug.into(), slug: slug.into(), blocks: texts.iter().map(|t| para(t)).collect(), ..Default::default() };
+        let shown = |chapters: &[Chapter], c: usize, b: usize| match &chapters[c].blocks[b].block {
+            Block::Para(inl) => render_inlines(inl),
+            _ => String::new(),
+        };
+        let mut chapters = vec![
+            chapter("01-a", &["Figure 1.7: The experiment of Davisson and Germer, see Table 1.1.", "Table 1.1: Series of hydrogen.", "As Figure 1.7 shows (see also Fig. 1.7b and Table 1.1), nothing in Figure 9.9 or Configure 1.7.", "Figure 1. A sketch.", "See Figure 1 here."]),
+            chapter("02-b", &["Figure 2.1: One.", "Figure 2.2: Two.", "Figure 2.4: Four.", "Compare Figures 2.1, 2.2 and 2.4 with Figure 1.7, and Tables 1.1–1.3.", "Figure 1. Another sketch.", "See Figure 1 there. In Figure 2.1, 2.2 is a number."]),
+        ];
+        link_cross_refs(&mut chapters);
+        // a caption has its anchor and is no reference to itself; what it names besides is one
+        assert_eq!(shown(&chapters, 0, 0), "<a id=\"fig-1.7\"></a>Figure 1.7: The experiment of Davisson and Germer, see [Table 1.1](01-a.md#table-1.1).");
+        assert_eq!(shown(&chapters, 0, 2), "As [Figure 1.7](01-a.md#fig-1.7) shows (see also [Fig. 1.7b](01-a.md#fig-1.7) and [Table 1.1](01-a.md#table-1.1)), nothing in Figure 9.9 or Configure 1.7.");
+        // the numbers of a list, each its own link; one the book has not is none
+        assert_eq!(shown(&chapters, 1, 3), "Compare [Figures 2.1](02-b.md#fig-2.1), [2.2](02-b.md#fig-2.2) and [2.4](02-b.md#fig-2.4) with [Figure 1.7](01-a.md#fig-1.7), and [Tables 1.1](01-a.md#table-1.1)–1.3.");
+        // a number the book has twice: the caption of the same chapter, if it has the anchor
+        assert_eq!(shown(&chapters, 0, 4), "See [Figure 1](01-a.md#fig-1) here.");
+        assert_eq!(shown(&chapters, 1, 5), "See Figure 1 there. In [Figure 2.1](02-b.md#fig-2.1), 2.2 is a number.");
+        // (… whose second caption, without an anchor, is no reference to the first)
+        assert_eq!(shown(&chapters, 1, 4), "Figure 1. Another sketch.");
+        assert_eq!(caption_refs("see Figs. 4.1 and 4.2, or Table B.2.").iter().map(|r| (r.2, r.3.as_str())).collect::<Vec<_>>(), [("figure", "4.1"), ("figure", "4.2"), ("table", "B.2")]);
+        assert!(caption_refs("Figures of merit, Table of contents, a Table for two").is_empty());
+        // (in small letters within a sentence; no part of another word)
+        assert_eq!(caption_refs("as shown in figure III.7.3 and tables 2.1 and 2.2; a vegetable 3.1").iter().map(|r| (r.2, r.3.as_str())).collect::<Vec<_>>(), [("figure", "III.7.3"), ("table", "2.1"), ("table", "2.2")]);
     }
 
     #[test]
