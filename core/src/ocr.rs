@@ -1374,9 +1374,11 @@ pub(crate) fn run_recognizer(cmd: &mut Command) -> bool {
 
 /// Was the equation of this image read as a different formula a second
 /// time (and not corrected by hand since)? Then it is worth checking
-/// against the book: how many symbols the two readings differ in.
+/// against the book: how many symbols the two readings differ in. One the
+/// reader corrected, or confirmed with a mark, is not.
 pub fn needs_check(k: &str) -> Option<usize> {
-    if read_correction(k).is_some() {
+    // (corrected, or marked as looked at against the book and right as it is)
+    if read_correction(k).is_some() || read_mark(k).is_some() {
         return None;
     }
     // (what two recognizers say comes before what one says twice)
