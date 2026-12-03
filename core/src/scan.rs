@@ -2375,6 +2375,26 @@ fn words_of(inl: &[Inline]) -> usize {
     }).sum()
 }
 
+/// A line of formulas that the reader began with its equation number
+/// ("(3.119)$\\hat{\\mathcal{P}}\\psi(\\vec r) = \\psi(-\\vec r).$"): the number
+/// at its end, where it stands on the page.
+fn number_last(inl: &mut Vec<Inline>) {
+    let Some(Inline::Text(first)) = inl.first() else { return };
+    let t = first.trim_start();
+    let Some(rest) = t.strip_prefix('(') else { return };
+    let Some((n, after)) = rest.split_once(')') else { return };
+    if crate::blocks::equation_ref(n) != Some(n) || !n.contains('.') || !inl[1..].iter().any(|x| matches!(x, Inline::Math(_))) || end_number(inl).is_some() {
+        return;
+    }
+    let (n, after) = (n.to_string(), after.to_string());
+    if after.trim().is_empty() {
+        inl.remove(0);
+    } else {
+        inl[0] = Inline::Text(after);
+    }
+    inl.push(Inline::Text(format!(" ({n})")));
+}
+
 /// Chapter and count of an equation number: "4.109" → ("4", 109).
 fn number_parts(n: &str) -> Option<(&str, u32)> {
     let (chapter, count) = n.split_once('.')?;
@@ -4695,7 +4715,18 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     }
                 }
                 let worded = |i: &[Inline]| end_number(i).map(|(n, _)| n).filter(|n| under(&blks) && bare_line(i) && words_of(i) <= 12 && !plain(i).starts_with(char::is_uppercase) && next_number(&blks, n));
-                if let Some((n, tex)) = if let Block::Para(i) = &block { own_number(i).or_else(|| worded(i)).map(|n| (n, line_latex(i))) } else { None } {
+                // (… or standing alone, a displayed line of formulas and a
+                // word or two, "If ∂A/∂t = 0 ⟹ dA/dt = {A, H}. (F.42)", its
+                // number also before it: "(3.119) P̂ψ(r) = ψ(−r).")
+                let alone = |i: &[Inline]| end_number(i).map(|(n, _)| n).filter(|n| bare_line(i) && words_of(i) <= 2 && i.iter().any(|x| matches!(x, Inline::Math(_))) && next_number(&blks, n));
+                if let Block::Para(i) = &block {
+                    let mut moved = i.clone();
+                    number_last(&mut moved);
+                    if moved != *i && (own_number(&moved).is_some() || alone(&moved).is_some()) {
+                        block = Block::Para(moved);
+                    }
+                }
+                if let Some((n, tex)) = if let Block::Para(i) = &block { own_number(i).or_else(|| worded(i)).or_else(|| alone(i)).map(|n| (n, line_latex(i))) } else { None } {
                     let above = blks.last_mut().filter(|o| o.page == pi && matches!(&o.block, Block::Equation { tag: None, latex, .. } if !latex.is_empty()));
                     if let Some(Blk { block: Block::Equation { latex, tag, source, .. }, .. }) = above {
                         if !source.as_deref().is_some_and(|k| crate::ocr::read_correction(k).is_some()) {
@@ -5680,6 +5711,10 @@ mod tests {
         let mut blks = vec![eq("a", Some("9.268")), eq("b", None), eq("b2", None), eq("c", Some("9.270"))];
         number_gaps(&mut blks);
         assert!(matches!(&blks[1].block, Block::Equation { tag: None, .. }));
+        // a number before its formula goes behind it
+        let mut i = vec![w("(3.119)"), m("P\\psi = \\psi")];
+        number_last(&mut i);
+        assert_eq!(i, vec![m("P\\psi = \\psi"), w(" (3.119)")]);
         // (in braces of its own)
         assert_eq!(number_written_in("x = 0. {(4.218)}"), Some(("x = 0.".into(), "4.218".into())));
         // a number at the end of each row of a table of rows: each is an anchor
