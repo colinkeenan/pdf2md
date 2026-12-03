@@ -31,7 +31,7 @@ pub enum Reading {
 pub(crate) const SCRIPT: &str = include_str!("math_ocr.py");
 /// The version of `canonical()` in math_ocr.py: when it changes, the kept
 /// second readings are compared again (see [`second_readings`]).
-const COMPARISON: &str = "2: one sign under two names, systems and determinants as tables\n";
+const COMPARISON: &str = "3: one sign under two names, systems and determinants as tables, the number written as text, a formula in a one-cell table\n";
 /// The second opinion on each reading, from the page reader's recognizer.
 pub(crate) const CHECK_SCRIPT: &str = include_str!("math_check.py");
 /// The rules its choices are made by (RULES in math_check.py).

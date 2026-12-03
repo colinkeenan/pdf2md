@@ -1021,8 +1021,14 @@ def as_picture(dst, f):
 def canonical(t: str) -> list:
     """LaTeX reduced to what changes the formula: no spacing commands,
     \\left/\\right or sizes, optional braces; one bold style; as tokens."""
-    # (the equation's number, which one reading may have and the other not)
+    # (the equation's number, which one reading may have and the other not;
+    # also as text behind the formula, "\\text{, (1.51)}", its comma kept)
     t = re.sub(r"\\tag\{[^{}]*\}", "", t)
+    t = re.sub(r"\\text\{\s*([,.;:]?)\s*\(\s*[0-9A-Za-z.]{1,8}\s*\)\s*\}\s*$", r"\1", t.strip())
+    # (a formula wrapped whole in a table of one column and one row)
+    m = re.fullmatch(r"\\begin\{array\}\{[lcr]\}(.*)\\end\{array\}", t.strip(), re.S)
+    if m and "\\\\" not in m.group(1):
+        t = m.group(1)
     t = re.sub(r"(\\quad|\\qquad|\s)+\(\s*[0-9A-Za-z.]{1,8}\s*\)\s*(\\end\{[a-z]+\}\s*)*$", lambda m: "".join(re.findall(r"\\end\{[a-z]+\}", m.group(0))), t.strip())
     # (commands that are the same thing, while the spaces still tell
     # where a command ends)
