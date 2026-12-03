@@ -363,7 +363,16 @@ pub fn equation_numbers(latex: &str, tag: Option<&str>) -> Vec<String> {
         for row in latex.split("\\\\") {
             let row = row.trim_end();
             let row = row.strip_suffix(|c: char| c == '\n').unwrap_or(row);
-            let row = row.split("\\end{").next().unwrap_or(row).trim_end();
+            // (the close of the table behind the last row, not a matrix's in the row)
+            let mut row = row;
+            while let Some(i) = row.rfind("\\end{") {
+                let close = &row[i..];
+                if close.find('}').is_some_and(|j| close[j + 1..].trim().is_empty()) {
+                    row = row[..i].trim_end();
+                } else {
+                    break;
+                }
+            }
             let Some(inner) = row.strip_suffix(')') else { continue };
             let Some(open) = inner.rfind('(') else { continue };
             let (before, n) = (inner[..open].trim_end(), &inner[open + 1..]);

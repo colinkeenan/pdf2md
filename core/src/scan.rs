@@ -5720,6 +5720,7 @@ mod tests {
         // a number at the end of each row of a table of rows: each is an anchor
         assert_eq!(crate::equation_numbers("\\begin{aligned}\na &= b, \\qquad (7.229) \\\\\nc &= d. \\qquad (7.230)\n\\end{aligned}", None), vec!["7.229", "7.230"]);
         assert_eq!(crate::equation_numbers("\\begin{aligned}\na &= f(1.5) \\\\\nc &= d\n\\end{aligned}", None), Vec::<String>::new());
+        assert_eq!(crate::equation_numbers("\\begin{aligned}\n& a = \\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix} x, \\qquad (12.1001) \\\\\n& b = c \\qquad (12.1002)\n\\end{aligned}", None), vec!["12.1001", "12.1002"]);
         // the equation of a scan has it as its number
         let Block::Equation { latex, tag, .. } = equation(&["A+B=C+D, (4.39)".into()], "", "k".into()) else { unreachable!() };
         assert_eq!((latex.as_str(), tag.as_deref()), ("A+B=C+D,", Some("4.39")));
