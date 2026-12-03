@@ -2315,9 +2315,15 @@ fn equation(maths: &[String], beside: &str, key: String) -> Block {
     while let Some((before, after)) = latex.split_once("\\label{") {
         latex = format!("{}{}", before, after.split_once('}').map_or("", |x| x.1).trim_start());
     }
-    // the reader's own correction of it comes first
+    // the reader's own correction of it comes first (a correction is kept
+    // without its number: the number the reading wrote into the formula
+    // stays the equation's)
+    let written = tag.is_none().then(|| number_written_in(&latex).map(|x| x.1)).flatten();
     if let Some(fixed) = crate::ocr::read_correction(&key) {
         latex = fixed;
+        if number_written_in(&latex).is_none() {
+            tag = tag.or(written);
+        }
     }
     // (… or written into it as it stands beside it on the page: "RR^T =
     // I, (7.18)". Its number, as the equation's: it has its anchor then,
