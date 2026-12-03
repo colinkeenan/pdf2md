@@ -1127,10 +1127,16 @@ fn check_equations(path: &Path, scan: &mut Scan) {
     // row, a table of numbers without end), or wrote words into: the
     // second reading of it, if that one is whole.
     for b in scan.blks.iter_mut() {
-        if let Block::Equation { latex, source: Some(k), .. } = &mut b.block {
+        if let Block::Equation { latex, tag, source: Some(k), .. } = &mut b.block {
             if !whole(latex) && crate::ocr::read_correction(k).is_none() {
                 if let Some(second) = crate::ocr::second_reading(k).filter(|s| whole(s)) {
+                    // (the number the first reading wrote into a row stays
+                    // the equation's, where the second has none)
+                    let numbers = crate::equation_numbers(latex, None);
                     *latex = tame(&second);
+                    if let ([n], None, true) = (&numbers[..], &tag, crate::equation_numbers(latex, None).is_empty()) {
+                        *tag = Some(n.clone());
+                    }
                 }
             }
         }
@@ -2432,6 +2438,127 @@ fn numbers_inside(latex: &str) -> Option<String> {
     }
     rows.push(rest.trim().to_string());
     Some(format!("\\begin{{aligned}}\n{}\n\\end{{aligned}}", rows.iter().map(|r| format!("& {r}")).collect::<Vec<_>>().join(" \\\\\n")))
+}
+
+/// The numbers of a book's equations, in order: where one is missing between
+/// two that were read, and the page shows what it stood beside, it is
+/// that one's again. The reader of a scan lost a number now and then — or
+/// its last figure ("(12.96)" for (12.961)), or it took a formula of two
+/// numbered equations for one with one number.
+/// - a number that is no next one, the start of the one missing there: that one;
+/// - one or two numbers missing, and as many equations without a number
+///   (or lines of nothing but formulas) between their neighbours: theirs, in order;
+/// - nothing between, and the equation before or after the gap is a
+///   formula of equations (rows that begin with their own left side) one
+///   more than the numbers missing, with one number: each equation its
+///   number, at the end of its last row, as on the page.
+fn number_gaps(blks: &mut [Blk]) {
+    let numbers_of = |b: &Block| match b {
+        Block::Equation { latex, tag, .. } => crate::equation_numbers(latex, tag.as_deref()),
+        _ => Vec::new(),
+    };
+    let used = |blks: &[Blk]| blks.iter().flat_map(|o| numbers_of(&o.block)).collect::<std::collections::HashSet<String>>();
+    // (a block's chapter and its first and last count)
+    let span = |b: &Block| {
+        let n: Vec<(String, u32)> = numbers_of(b).iter().filter_map(|t| number_parts(t).map(|(c, k)| (c.to_string(), k))).collect();
+        let (c, _) = n.first()?.clone();
+        n.iter().all(|x| x.0 == c).then(|| (c, n.iter().map(|x| x.1).min().unwrap_or(0), n.iter().map(|x| x.1).max().unwrap_or(0)))
+    };
+    let numbered = |blks: &[Blk]| blks.iter().enumerate().filter(|(_, o)| !numbers_of(&o.block).is_empty()).map(|(k, _)| k).collect::<Vec<_>>();
+    // the number with a figure lost
+    let all = used(blks);
+    let at = numbered(blks);
+    for w in at.windows(3) {
+        let (Some((c0, _, a)), Some((c1, k1, _)), Some((c2, b, _))) = (span(&blks[w[0]].block), span(&blks[w[1]].block), span(&blks[w[2]].block)) else { continue };
+        if c0 != c1 || c1 != c2 || (a < k1 && k1 < b) || b <= a + 1 {
+            continue;
+        }
+        let Block::Equation { tag: Some(t), .. } = &blks[w[1]].block else { continue };
+        let free: Vec<String> = (a + 1..b).map(|k| format!("{c1}.{k}")).filter(|n| !all.contains(n) && n.starts_with(t.as_str())).collect();
+        if let ([n], Block::Equation { tag, .. }) = (&free[..], &mut blks[w[1]].block) {
+            *tag = Some(n.clone());
+        }
+    }
+    // the gaps
+    let all = used(blks);
+    let at = numbered(blks);
+    for w in at.windows(2) {
+        let (Some((ca, _, a)), Some((cb, b, _))) = (span(&blks[w[0]].block), span(&blks[w[1]].block)) else { continue };
+        if ca != cb || b <= a + 1 {
+            continue;
+        }
+        let missing: Vec<String> = (a + 1..b).map(|k| format!("{ca}.{k}")).collect();
+        if missing.iter().any(|n| all.contains(n)) {
+            continue;
+        }
+        let between: Vec<usize> = (w[0] + 1..w[1])
+            .filter(|&k| match &blks[k].block {
+                Block::Equation { latex, tag: None, .. } => !latex.trim().is_empty(),
+                Block::Para(i) => i.iter().any(|x| matches!(x, Inline::Math(_))) && i.iter().all(|x| match x {
+                    Inline::Math(_) => true,
+                    Inline::Text(t) => !t.chars().any(char::is_alphanumeric),
+                    _ => false,
+                }),
+                _ => false,
+            })
+            .collect();
+        if !between.is_empty() {
+            if between.len() == missing.len() && missing.len() <= 2 {
+                for (k, n) in between.into_iter().zip(missing) {
+                    let block = &mut blks[k].block;
+                    match block {
+                        Block::Equation { tag, .. } => *tag = Some(n),
+                        Block::Para(i) => *block = Block::Equation { latex: join_line("", &line_latex(i)), tag: Some(n), source: None, place: None },
+                        _ => {}
+                    }
+                }
+            }
+            continue;
+        }
+        // (a formula of equations before or after the gap)
+        for (k, first) in [(w[0], a), (w[1], a + 1)] {
+            let Block::Equation { latex, tag, .. } = &mut blks[k].block else { continue };
+            let Some(own) = tag.clone() else { continue };
+            if !crate::equation_numbers(latex, None).is_empty() || !(own == format!("{ca}.{a}") && k == w[0] || own == format!("{ca}.{b}") && k == w[1]) {
+                continue;
+            }
+            if let Some(rows) = number_equations(latex, &(first..first + missing.len() as u32 + 1).map(|x| format!("{ca}.{x}")).collect::<Vec<_>>()) {
+                *latex = rows;
+                *tag = None;
+                break;
+            }
+        }
+    }
+}
+
+/// The rows of a formula of equations, each equation's last row with its
+/// number: where the formula holds as many equations as numbers. A row
+/// that begins with its own left side begins an equation; one that begins
+/// "&= …", "&+ …" goes on with the one before.
+fn number_equations(latex: &str, numbers: &[String]) -> Option<String> {
+    let body = latex.trim();
+    let (open, inner, close) = ["aligned", "split", "gathered", "array"].iter().find_map(|env| {
+        let start = body.find(&format!("\\begin{{{env}}}"))?;
+        let close = format!("\\end{{{env}}}");
+        let inner_start = body[start..].find('\n').map(|i| start + i + 1)?;
+        let end = body.rfind(&close)?;
+        (start == 0 && end + close.len() == body.len() && end >= inner_start).then(|| (&body[..inner_start], &body[inner_start..end], &body[end..]))
+    })?;
+    let rows: Vec<&str> = inner.split("\\\\").map(str::trim).filter(|r| !r.is_empty()).collect();
+    let goes_on = |r: &str| {
+        let (left, right) = r.split_once('&').unwrap_or(("", r));
+        left.trim().is_empty() && ["=", "+", "-", "<", ">", "\\le", "\\ge", "\\approx", "\\simeq", "\\equiv", "\\times", "\\cdot"].iter().any(|s| right.trim_start().starts_with(s))
+    };
+    let starts: Vec<usize> = (0..rows.len()).filter(|&k| k == 0 || !goes_on(rows[k])).collect();
+    if starts.len() != numbers.len() || numbers.len() < 2 {
+        return None;
+    }
+    let ends: Vec<usize> = starts.iter().skip(1).map(|s| s - 1).chain([rows.len() - 1]).collect();
+    let rows: Vec<String> = rows.iter().enumerate().map(|(k, r)| match ends.iter().position(|e| *e == k) {
+        Some(i) => format!("{r} \\qquad ({})", numbers[i]),
+        None => r.to_string(),
+    }).collect();
+    Some(format!("{}{}\n{}", open, rows.join(" \\\\\n"), close))
 }
 
 /// A row of an equation of several rows that the reader of a scan read a
@@ -4616,6 +4743,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
             }
         }
     }
+    number_gaps(&mut blks);
     drop_repeated_rows(&mut blks);
     if openers.is_none() {
         join_titles(&mut blks, chapter_size);
@@ -5535,6 +5663,23 @@ mod tests {
         assert_eq!(numbers_inside("a = b, \\quad (4.114) c = d."), Some("\\begin{aligned}\n& a = b, \\qquad (4.114) \\\\\n& c = d.\n\\end{aligned}".into()));
         assert_eq!(numbers_inside("a = b, \\quad \\text{(E.44) }c = d"), Some("\\begin{aligned}\n& a = b, \\qquad (E.44) \\\\\n& c = d\n\\end{aligned}".into()));
         assert_eq!(numbers_inside("a = f(4.1) + 2, \\quad (n = 1)"), None);
+        // a lost number found again by its neighbours
+        let mut blks = vec![eq("a", Some("9.275")), eq("b", None), eq("c", Some("9.277"))];
+        number_gaps(&mut blks);
+        assert!(matches!(&blks[1].block, Block::Equation { tag: Some(t), .. } if t == "9.276"));
+        // (… a last figure lost)
+        let mut blks = vec![eq("a", Some("12.960")), eq("b", Some("12.96")), eq("c", Some("12.962"))];
+        number_gaps(&mut blks);
+        assert!(matches!(&blks[1].block, Block::Equation { tag: Some(t), .. } if t == "12.961"));
+        // (… a formula of two equations with one number)
+        let mut blks = vec![eq("\\begin{aligned}\nA &= B \\\\\n&= C \\\\\nD &= E \\\\\n&= F\n\\end{aligned}", Some("12.620")), eq("x", Some("12.621"))];
+        blks.insert(0, eq("y", Some("12.618")));
+        number_gaps(&mut blks);
+        assert!(matches!(&blks[1].block, Block::Equation { latex, tag: None, .. } if latex.contains("&= C \\qquad (12.619)") && latex.contains("&= F \\qquad (12.620)")));
+        // (… but two unnumbered for one number: no)
+        let mut blks = vec![eq("a", Some("9.268")), eq("b", None), eq("b2", None), eq("c", Some("9.270"))];
+        number_gaps(&mut blks);
+        assert!(matches!(&blks[1].block, Block::Equation { tag: None, .. }));
         // (in braces of its own)
         assert_eq!(number_written_in("x = 0. {(4.218)}"), Some(("x = 0.".into(), "4.218".into())));
         // a number at the end of each row of a table of rows: each is an anchor
