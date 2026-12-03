@@ -1024,7 +1024,7 @@ def canonical(t: str) -> list:
     # (the equation's number, which one reading may have and the other not;
     # also as text behind the formula, "\\text{, (1.51)}", its comma kept)
     t = re.sub(r"\\tag\{[^{}]*\}", "", t)
-    t = re.sub(r"\\text\{\s*([,.;:]?)\s*\(\s*[0-9A-Za-z.]{1,8}\s*\)\s*\}\s*$", r"\1", t.strip())
+    t = re.sub(r"(?:\\[ ,;:!]|\\q?quad|\s)*\\text\{\s*([,.;:]?)\s*\(\s*[0-9A-Za-z.]{1,8}\s*\)\s*\}\s*$", r"\1", t.strip())
     # (a formula wrapped whole in a table of one column and one row)
     m = re.fullmatch(r"\\begin\{array\}\{[lcr]\}(.*)\\end\{array\}", t.strip(), re.S)
     if m and "\\\\" not in m.group(1):
