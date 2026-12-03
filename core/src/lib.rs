@@ -373,6 +373,12 @@ pub fn equation_numbers(latex: &str, tag: Option<&str>) -> Vec<String> {
                     break;
                 }
             }
+            // (the number may be written as text: "\\qquad \\text{(4.99)}")
+            let row = match row.strip_suffix(')').is_none().then(|| row.strip_suffix(")}").and_then(|r| r.rsplit_once("\\text{("))).flatten() {
+                Some((before, n)) => format!("{before}({n})"),
+                None => row.to_string(),
+            };
+            let row = row.as_str();
             let Some(inner) = row.strip_suffix(')') else { continue };
             let Some(open) = inner.rfind('(') else { continue };
             let (before, n) = (inner[..open].trim_end(), &inner[open + 1..]);
