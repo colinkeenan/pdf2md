@@ -2417,6 +2417,36 @@ fn next_number(blks: &[Blk], n: &str) -> bool {
     }
 }
 
+/// The star of a complex conjugate, raised behind its letter or bracket,
+/// that the reader of a scan took for a bullet: "(\\phi,\\psi)^{\\bullet}"
+/// is "(\\phi,\\psi)^{*}".
+/// Bullets set over a letter are the dots of a time derivative:
+/// "\\overset{\\bullet}{q}" is q̇, two of them q̈, "\\overset{\\bullet^2}{q_j}"
+/// is q̇ squared.
+fn starred(latex: &str) -> String {
+    let mut t = latex.replace("^{\\bullet}", "^{*}").replace("^\\bullet", "^{*}");
+    for (over, accent) in [("\\overset{\\bullet \\bullet}{", "\\ddot{"), ("\\stackrel{\\bullet \\bullet}{", "\\ddot{"), ("\\overset{\\bullet\\bullet}{", "\\ddot{"), ("\\stackrel{\\bullet\\bullet}{", "\\ddot{"), ("\\overset{\\bullet}{", "\\dot{"), ("\\stackrel{\\bullet}{", "\\dot{")] {
+        t = t.replace(over, accent);
+    }
+    // (a square over the dot: behind the dotted letter)
+    while let Some(at) = t.find("\\overset{\\bullet^2}{") {
+        let open = at + "\\overset{\\bullet^2}{".len();
+        let mut depth = 1;
+        let close = t[open..].char_indices().find(|&(_, c)| {
+            depth += match c {
+                '{' => 1,
+                '}' => -1,
+                _ => 0,
+            };
+            depth == 0
+        });
+        let Some((end, _)) = close else { break };
+        let inner = t[open..open + end].to_string();
+        t = format!("{}\\dot{{{inner}}}^{{2}}{}", &t[..at], &t[open + end + 1..]);
+    }
+    t
+}
+
 /// Two equations the page sets on one line, each with its number at its
 /// end, that the reader read as one formula, the first number inside it:
 /// "… \quad (4.114) \cot \alpha_n …". Rows, each with its number at its
@@ -4768,10 +4798,21 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
         })
     };
     for o in blks.iter_mut() {
-        if let Block::Equation { latex, .. } = &mut o.block {
-            if let Some(rows) = numbers_inside(latex) {
-                *latex = rows;
+        match &mut o.block {
+            Block::Equation { latex, .. } => {
+                if let Some(rows) = numbers_inside(latex) {
+                    *latex = rows;
+                }
+                *latex = starred(latex);
             }
+            Block::Para(inl) | Block::Item { text: inl, .. } => {
+                for i in inl.iter_mut() {
+                    if let Inline::Math(m) = i {
+                        *m = starred(m);
+                    }
+                }
+            }
+            _ => {}
         }
     }
     number_gaps(&mut blks);
@@ -5715,6 +5756,9 @@ mod tests {
         let mut i = vec![w("(3.119)"), m("P\\psi = \\psi")];
         number_last(&mut i);
         assert_eq!(i, vec![m("P\\psi = \\psi"), w(" (3.119)")]);
+        // a raised bullet is a conjugate's star
+        assert_eq!(starred("(\\phi,\\psi)^{\\bullet} = Y_{00}^\\bullet"), "(\\phi,\\psi)^{*} = Y_{00}^{*}");
+        assert_eq!(starred("m \\stackrel{\\bullet \\bullet}{q}_{j} + \\overset{\\bullet}{q} + \\overset{\\bullet^2}{q_j}"), "m \\ddot{q}_{j} + \\dot{q} + \\dot{q_j}^{2}");
         // (in braces of its own)
         assert_eq!(number_written_in("x = 0. {(4.218)}"), Some(("x = 0.".into(), "4.218".into())));
         // a number at the end of each row of a table of rows: each is an anchor
