@@ -2345,6 +2345,68 @@ fn own_number(inl: &[Inline]) -> Option<String> {
     .then(|| n.to_string())
 }
 
+/// The formulas of such a line, without its number, as one LaTeX line:
+/// what stands between them ("or", "and", a comma) set apart by a quad as
+/// on the page, a sign behind a formula kept with it.
+fn line_latex(inl: &[Inline]) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    let last = inl.len().saturating_sub(1);
+    for (k, i) in inl.iter().enumerate() {
+        match i {
+            Inline::Math(m) => {
+                if gap {
+                    out.push_str(" \\quad ");
+                }
+                out.push_str(m.trim());
+                gap = true;
+            }
+            Inline::Text(t) => {
+                let t = if k == last { t.trim_end().strip_suffix(')').and_then(|t| t.rsplit_once('(')).map_or(t.as_str(), |x| x.0) } else { t };
+                for w in t.split_whitespace() {
+                    if w.chars().any(char::is_alphanumeric) {
+                        out.push_str(&format!("{}\\text{{{w}}}", if out.is_empty() { "" } else { " \\quad " }));
+                        gap = true;
+                    } else {
+                        // (a comma, a full stop, an arrow: behind what is before it)
+                        let sign = match w {
+                            "⟹" | "⇒" => "\\Longrightarrow",
+                            "→" => "\\rightarrow",
+                            _ => w,
+                        };
+                        if sign.starts_with('\\') {
+                            out.push_str(&format!("{}{sign}", if out.is_empty() { "" } else { " \\quad " }));
+                            gap = true;
+                        } else {
+                            out.push_str(sign);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out.trim().to_string()
+}
+
+/// An equation and the rest of its line (`line_latex`): "a = b" and ",
+/// \\quad c = d." are "a = b, \\quad c = d.".
+fn join_line(equation: &str, rest: &str) -> String {
+    let rest = rest.trim();
+    let (signs, rest) = rest.split_at(rest.find(|c: char| !",;.".contains(c)).unwrap_or(rest.len()));
+    let rest = rest.trim_start().strip_prefix("\\quad").map_or(rest, str::trim_start);
+    let equation = equation.trim();
+    match (equation.is_empty(), rest.is_empty()) {
+        (true, _) => rest.to_string(),
+        (false, true) => format!("{equation}{signs}"),
+        // (an equation of several rows: the rest goes on in its last row)
+        (false, false) => match equation.rsplit_once("\n\\end{") {
+            Some((rows, end)) => format!("{rows}{signs} \\quad {rest}\n\\end{{{end}"),
+            None => format!("{equation}{signs} \\quad {rest}"),
+        },
+    }
+}
+
 /// An equation number that the reader of a scan wrote into the formula, at
 /// its end, as it stands at the right margin: "A+B=C+D, (4.39)", "… \qquad
 /// (6.124)", "& (9.55)" at the end of the last row of an `aligned`. The
@@ -4240,8 +4302,22 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 }
                 // (an equation the reader took for a line of text, its
                 // number at its end: the place the number names)
-                if let Some(n) = matches!(&block, Block::Para(_)).then(|| if let Block::Para(i) = &block { own_number(i) } else { None }).flatten() {
-                    push(&mut blks, Block::Anchor(crate::equation_id(&n)));
+                // It is a displayed equation with that number. Where the
+                // equation right above it, on this page, has no number,
+                // the two are one line of the page that the reader cut in
+                // two at a gap ("Â = Â†   or   ⟨ψ|Â|φ⟩ = …   (2.81)"): the
+                // line goes on in that equation. (One the reader has
+                // corrected by hand is the whole line already.)
+                if let Some((n, tex)) = if let Block::Para(i) = &block { own_number(i).map(|n| (n, line_latex(i))) } else { None } {
+                    let above = blks.last_mut().filter(|o| o.page == pi && matches!(&o.block, Block::Equation { tag: None, latex, .. } if !latex.is_empty()));
+                    if let Some(Blk { block: Block::Equation { latex, tag, source, .. }, .. }) = above {
+                        if !source.as_deref().is_some_and(|k| crate::ocr::read_correction(k).is_some()) {
+                            *latex = join_line(latex, &tex);
+                        }
+                        *tag = Some(n);
+                        continue;
+                    }
+                    block = Block::Equation { latex: join_line("", &tex), tag: Some(n), source: None, place: None };
                 }
                 let title = part_page && openers.as_ref().is_some_and(|o| o[pi].is_some_and(|o| o.at == bi)) && matches!(block, Block::Heading { .. });
                 push(&mut blks, block);
@@ -5160,6 +5236,14 @@ mod tests {
         assert_eq!(line(vec![w("as shown in "), m("x"), w(" (2.3)")]), None);
         assert_eq!(line(vec![w("see (2.3)")]), None);
         assert_eq!(line(vec![m("x = 1"), w(" (2)")]), None);
+        // … and its formulas as one line, joined to the equation above
+        let tex = |i: Vec<Inline>| line_latex(&i);
+        assert_eq!(tex(vec![w("or "), m("U^\\dagger U = I"), w(", (2.225)")]), "\\text{or} \\quad U^\\dagger U = I,");
+        assert_eq!(join_line("\\hat A = \\hat A^\\dagger", &tex(vec![w("or "), m("a = b"), w(". (2.81)")])), "\\hat A = \\hat A^\\dagger \\quad \\text{or} \\quad a = b.");
+        assert_eq!(join_line("2a_1 = 0", &tex(vec![w(", "), m("3a_1 + a_2 = 0"), w(", "), m("a_3 = 0"), w(". (2.19)")])), "2a_1 = 0, \\quad 3a_1 + a_2 = 0, \\quad a_3 = 0.");
+        assert_eq!(join_line("x = 1", &tex(vec![w(", and "), m("y = 2"), w(". (12.507)")])), "x = 1, \\quad \\text{and} \\quad y = 2.");
+        assert_eq!(join_line("\\begin{aligned}\n& a = b\n\\end{aligned}", ", \\quad c = d"), "\\begin{aligned}\n& a = b, \\quad c = d\n\\end{aligned}");
+        assert_eq!(join_line("", &tex(vec![m("E = 6.787"), w(" (4.357)")])), "E = 6.787");
         // the equation of a scan has it as its number
         let Block::Equation { latex, tag, .. } = equation(&["A+B=C+D, (4.39)".into()], "", "k".into()) else { unreachable!() };
         assert_eq!((latex.as_str(), tag.as_deref()), ("A+B=C+D,", Some("4.39")));
