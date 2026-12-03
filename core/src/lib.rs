@@ -357,6 +357,25 @@ pub fn equation_numbers(latex: &str, tag: Option<&str>) -> Vec<String> {
             v.push(t.to_string());
         }
     }
+    // (a number at the end of a row of a table of rows, where a scan's
+    // reader wrote it as it stands at the margin: "a &= b, \qquad (7.229) \\")
+    if latex.contains("\\\\") && latex.contains("\\begin{") {
+        for row in latex.split("\\\\") {
+            let row = row.trim_end();
+            let row = row.strip_suffix(|c: char| c == '\n').unwrap_or(row);
+            let row = row.split("\\end{").next().unwrap_or(row).trim_end();
+            let Some(inner) = row.strip_suffix(')') else { continue };
+            let Some(open) = inner.rfind('(') else { continue };
+            let (before, n) = (inner[..open].trim_end(), &inner[open + 1..]);
+            let numbered = n.split_once('.').is_some_and(|(c, k)| {
+                let k = k.strip_suffix(|c: char| c.is_ascii_lowercase()).unwrap_or(k);
+                (!c.is_empty() && c.len() <= 2 && c.bytes().all(|b| b.is_ascii_digit()) || c.len() == 1 && c.bytes().all(|b| b.is_ascii_uppercase())) && !k.is_empty() && k.len() <= 4 && k.bytes().all(|b| b.is_ascii_digit())
+            });
+            if numbered && (before.ends_with("\\qquad") || before.ends_with("\\quad") || before.ends_with('&')) && !v.iter().any(|x| x == n) {
+                v.push(n.to_string());
+            }
+        }
+    }
     v
 }
 

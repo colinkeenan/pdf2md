@@ -2328,62 +2328,263 @@ fn equation(maths: &[String], beside: &str, key: String) -> Block {
 /// text: formulas, with nothing between them but signs and "and", "or",
 /// and the number at the end ("$A-B = \\frac{k_2}{k_1}(C-D),$ (4.40)").
 fn own_number(inl: &[Inline]) -> Option<String> {
+    let (n, open) = end_number(inl)?;
     let Some((Inline::Text(last), before)) = inl.split_last() else { return None };
-    let t = last.trim_end();
-    let open = t.strip_suffix(')')?.rfind('(')?;
-    let n = &t[open + 1..t.len() - 1];
-    if crate::blocks::equation_ref(n) != Some(n) || !n.contains('.') {
-        return None;
-    }
     let between = |t: &str| t.split_whitespace().all(|w| ["and", "or", "⟹", "⇒", "→"].contains(&w) || w.chars().all(|c| !c.is_alphanumeric()));
     let formulas = before.iter().filter(|i| matches!(i, Inline::Math(_))).count();
-    (formulas >= 1 && between(&t[..open]) && before.iter().all(|i| match i {
+    (formulas >= 1 && between(&last[..open]) && before.iter().all(|i| match i {
         Inline::Math(_) | Inline::Anchor(_) => true,
         Inline::Text(t) => between(t),
         _ => false,
     }))
-    .then(|| n.to_string())
+    .then_some(n)
 }
 
-/// The formulas of such a line, without its number, as one LaTeX line:
-/// what stands between them ("or", "and", a comma) set apart by a quad as
-/// on the page, a sign behind a formula kept with it.
+/// The number "(4.109)" at the end of a line of text, as a number of an
+/// equation ("4.109", "A.12"), and where it begins in the last text.
+fn end_number(inl: &[Inline]) -> Option<(String, usize)> {
+    let Some(Inline::Text(last)) = inl.last() else { return None };
+    let t = last.trim_end();
+    let open = t.strip_suffix(')')?.rfind('(')?;
+    let n = &t[open + 1..t.len() - 1];
+    (crate::blocks::equation_ref(n) == Some(n) && n.contains('.')).then(|| (n.to_string(), open))
+}
+
+/// A line that holds nothing but text, formulas and invisible anchors —
+/// no index term, note or citation, which a formula could not hold.
+fn bare_line(inl: &[Inline]) -> bool {
+    // (… and no LaTeX the reader wrote into the text, "\\times 10^{-19}")
+    inl.iter().all(|i| match i {
+        Inline::Text(t) | Inline::Emph(t) => !t.contains(['\\', '{', '}', '^', '_']),
+        Inline::Math(_) | Inline::Sup(_) | Inline::Anchor(_) | Inline::Break => true,
+        _ => false,
+    })
+}
+
+/// The words of a line outside its formulas.
+fn words_of(inl: &[Inline]) -> usize {
+    inl.iter().map(|i| match i {
+        Inline::Text(t) | Inline::Emph(t) => t.split_whitespace().filter(|w| w.chars().any(char::is_alphabetic)).count(),
+        _ => 0,
+    }).sum()
+}
+
+/// Chapter and count of an equation number: "4.109" → ("4", 109).
+fn number_parts(n: &str) -> Option<(&str, u32)> {
+    let (chapter, count) = n.split_once('.')?;
+    Some((chapter, count.trim_end_matches(|c: char| c.is_ascii_lowercase()).parse().ok()?))
+}
+
+/// Whether the number is the next of its chapter: a few counts after the
+/// last number of that chapter the equations before it have, and not one
+/// they have already — a line that ends in a reference to an equation
+/// before it is no equation of its own.
+fn next_number(blks: &[Blk], n: &str) -> bool {
+    let Some((chapter, count)) = number_parts(n) else { return false };
+    let last = blks.iter().rev().find_map(|o| match &o.block {
+        Block::Equation { latex, tag, .. } => crate::equation_numbers(latex, tag.as_deref()).iter().filter_map(|t| number_parts(t)).filter(|(c, _)| *c == chapter).map(|(_, k)| k).max(),
+        _ => None,
+    });
+    match last {
+        Some(k) => k < count && count <= k + 3,
+        None => count <= 3,
+    }
+}
+
+/// Two equations the page sets on one line, each with its number at its
+/// end, that the reader read as one formula, the first number inside it:
+/// "… \quad (4.114) \cot \alpha_n …". Rows, each with its number at its
+/// end as on the page (an anchor each); the last number stays the
+/// equation's.
+fn numbers_inside(latex: &str) -> Option<String> {
+    if latex.contains("\\\\") {
+        return None;
+    }
+    let shape = |n: &str| {
+        n.split_once('.').is_some_and(|(c, k)| {
+            let k = k.strip_suffix(|c: char| c.is_ascii_lowercase()).unwrap_or(k);
+            (!c.is_empty() && c.len() <= 2 && c.bytes().all(|b| b.is_ascii_digit()) || c.len() == 1 && c.bytes().all(|b| b.is_ascii_uppercase())) && !k.is_empty() && k.len() <= 4 && k.bytes().all(|b| b.is_ascii_digit())
+        })
+    };
+    let mut rows = Vec::new();
+    let mut rest = latex;
+    'find: loop {
+        for (i, _) in rest.match_indices('(') {
+            let before = rest[..i].trim_end();
+            let (before, texted) = match before.strip_suffix("\\text{") {
+                Some(b) => (b.trim_end(), true),
+                None => (before, false),
+            };
+            let Some(row) = before.strip_suffix("\\qquad").or_else(|| before.strip_suffix("\\quad")) else { continue };
+            let Some((n, after)) = rest[i + 1..].split_once(')') else { continue };
+            let after = if texted { after.trim_start().strip_prefix('}') } else { Some(after) };
+            let Some(after) = after.map(str::trim_start) else { continue };
+            if shape(n) && !after.is_empty() && !row.trim().is_empty() {
+                rows.push(format!("{} \\qquad ({n})", row.trim_end()));
+                rest = after;
+                continue 'find;
+            }
+        }
+        break;
+    }
+    if rows.is_empty() {
+        return None;
+    }
+    rows.push(rest.trim().to_string());
+    Some(format!("\\begin{{aligned}}\n{}\n\\end{{aligned}}", rows.iter().map(|r| format!("& {r}")).collect::<Vec<_>>().join(" \\\\\n")))
+}
+
+/// A row of an equation of several rows that the reader of a scan read a
+/// second time, as an equation of its own, right before or after it on the
+/// page: the same number, the same letters. It goes, the rows stay.
+fn drop_repeated_rows(blks: &mut Vec<Blk>) {
+    // (the letters and figures of a formula, without its frame and room)
+    let letters = |t: &str| {
+        let mut t = t.to_string();
+        for env in ["aligned", "array", "split", "gathered"] {
+            t = t.replace(&format!("\\begin{{{env}}}"), "").replace(&format!("\\end{{{env}}}"), "");
+        }
+        t.replace("\\qquad", "").replace("\\quad", "").chars().filter(|c| c.is_alphanumeric()).collect::<String>()
+    };
+    let numbers = |b: &Block| match b {
+        Block::Equation { latex, tag, .. } => crate::equation_numbers(latex, tag.as_deref()),
+        _ => Vec::new(),
+    };
+    let mut k = 1;
+    while k < blks.len() {
+        let (a, b) = (&blks[k - 1], &blks[k]);
+        let (na, nb) = (numbers(&a.block), numbers(&b.block));
+        let repeat = |one: &Block, rows: &Block, n: &[String], all: &[String]| {
+            let (Block::Equation { latex: single, .. }, Block::Equation { latex: table, .. }) = (one, rows) else { return false };
+            n.len() == 1 && all.len() >= 2 && all.contains(&n[0]) && !single.contains("\\\\") && {
+                let mine = letters(&number_written_in(single).map_or(single.clone(), |x| x.0));
+                !mine.is_empty() && table.split("\\\\").any(|row| letters(&number_written_in(row.trim()).map_or(row.to_string(), |x| x.0).replace(&format!("({})", n[0]), "")) == mine)
+            }
+        };
+        if a.page == b.page && repeat(&b.block, &a.block, &nb, &na) {
+            blks.remove(k);
+        } else if a.page == b.page && repeat(&a.block, &b.block, &na, &nb) {
+            blks.remove(k - 1);
+        } else {
+            k += 1;
+        }
+    }
+}
+
+/// The formulas and words of such a line, without its number, as one LaTeX
+/// line, set as the page sets it: formulas apart by a quad, "and", "or"
+/// alone between them as well, a phrase ("with probability", "is an
+/// integer with") as text close to its formulas; a sign behind what is
+/// before it.
 fn line_latex(inl: &[Inline]) -> String {
+    #[derive(PartialEq, Clone, Copy)]
+    enum Last {
+        None,
+        Formula,
+        Sign,
+        Conj,
+        Words,
+        Figures,
+    }
+    let escape = |t: &str| t.chars().map(|c| if "%&#_{}$".contains(c) { format!("\\{c}") } else { c.to_string() }).collect::<String>();
     let mut out = String::new();
-    let mut gap = false;
-    let last = inl.len().saturating_sub(1);
+    let mut last = Last::None;
+    let formula = |out: &mut String, last: &mut Last, m: &str| {
+        match *last {
+            // (the space behind words is in their text; a formula that
+            // goes on "= …" goes on)
+            Last::None | Last::Words => {}
+            Last::Figures => out.push(' '),
+            _ if m.starts_with('=') || m.starts_with("\\sim") || m.starts_with("\\approx") => out.push(' '),
+            _ => out.push_str(" \\quad "),
+        }
+        out.push_str(m.trim());
+        *last = Last::Formula;
+    };
+    let end = inl.len().saturating_sub(1);
     for (k, i) in inl.iter().enumerate() {
-        match i {
+        let text = match i {
             Inline::Math(m) => {
-                if gap {
-                    out.push_str(" \\quad ");
-                }
-                out.push_str(m.trim());
-                gap = true;
+                formula(&mut out, &mut last, m);
+                continue;
             }
-            Inline::Text(t) => {
-                let t = if k == last { t.trim_end().strip_suffix(')').and_then(|t| t.rsplit_once('(')).map_or(t.as_str(), |x| x.0) } else { t };
-                for w in t.split_whitespace() {
-                    if w.chars().any(char::is_alphanumeric) {
-                        out.push_str(&format!("{}\\text{{{w}}}", if out.is_empty() { "" } else { " \\quad " }));
-                        gap = true;
-                    } else {
-                        // (a comma, a full stop, an arrow: behind what is before it)
-                        let sign = match w {
-                            "⟹" | "⇒" => "\\Longrightarrow",
-                            "→" => "\\rightarrow",
-                            _ => w,
-                        };
-                        if sign.starts_with('\\') {
-                            out.push_str(&format!("{}{sign}", if out.is_empty() { "" } else { " \\quad " }));
-                            gap = true;
-                        } else {
-                            out.push_str(sign);
-                        }
-                    }
+            // (one letter in italics is a quantity, more are words)
+            Inline::Emph(t) if t.trim().chars().count() == 1 => {
+                formula(&mut out, &mut last, t);
+                continue;
+            }
+            Inline::Emph(t) => format!("\\textit{{{}}}", escape(t.trim())),
+            // (a raised figure, "10²⁷": on what is before it)
+            Inline::Sup(t) => {
+                out.push_str(&format!("^{{{}}}", t.trim()));
+                continue;
+            }
+            Inline::Text(t) if k == end => escape(end_number(inl).map_or(t.as_str(), |(_, open)| &t[..open])),
+            Inline::Text(t) => escape(t),
+            _ => continue,
+        };
+        // (signs before, the words, signs behind)
+        let signs = |c: char| ",;.: ".contains(c);
+        let core = text.trim_matches(signs);
+        let lead = if core.is_empty() { text.trim() } else { text[..text.find(core).unwrap_or(0)].trim() };
+        let tail = if core.is_empty() { "" } else { text[text.find(core).unwrap_or(0) + core.len()..].trim() };
+        if !lead.is_empty() {
+            out.push_str(lead);
+            last = Last::Sign;
+        }
+        if core.is_empty() {
+            continue;
+        }
+        if !core.chars().any(char::is_alphanumeric) {
+            // (an arrow, an "=": what goes on in the formula)
+            let sign = match core {
+                "⟹" | "⇒" => "\\Longrightarrow",
+                "→" => "\\rightarrow",
+                _ => core,
+            };
+            formula(&mut out, &mut last, sign);
+            last = if sign.starts_with('\\') { Last::Formula } else { Last::Words };
+        } else if ["and", "or"].contains(&core) {
+            if last != Last::None {
+                out.push_str(" \\quad ");
+            }
+            out.push_str(&format!("\\text{{{core}}}"));
+            last = Last::Conj;
+        } else {
+            // (words as text; figures and signs among them, "= 9.25 × 10",
+            // as the formula they are)
+            let tokens: Vec<&str> = core.split_whitespace().collect();
+            let mut runs: Vec<(bool, Vec<&str>)> = Vec::new();
+            for t in tokens {
+                let worded = t.chars().any(char::is_alphabetic);
+                match runs.last_mut() {
+                    Some((w, run)) if *w == worded => run.push(t),
+                    _ => runs.push((worded, vec![t])),
                 }
             }
-            _ => {}
+            let count = runs.len();
+            for (r, (worded, run)) in runs.into_iter().enumerate() {
+                let run = run.join(" ");
+                if !worded {
+                    let m = run.replace('×', "\\times ").replace('·', "\\cdot ").replace('−', "-").replace('∼', "\\sim ").replace('≈', "\\approx ");
+                    formula(&mut out, &mut last, m.trim());
+                    last = Last::Figures;
+                    continue;
+                }
+                let before = match last {
+                    Last::None => "",
+                    Last::Formula | Last::Figures => " ",
+                    _ => " \\quad ",
+                };
+                let space = if matches!(last, Last::Formula | Last::Figures) { " " } else { "" };
+                let after = if r + 1 < count || (tail.is_empty() && k < end) { " " } else { "" };
+                out.push_str(&format!("{before}\\text{{{space}{run}{after}}}"));
+                last = Last::Words;
+            }
+        }
+        if !tail.is_empty() {
+            out.push_str(tail);
+            last = Last::Sign;
         }
     }
     out.trim().to_string()
@@ -2399,6 +2600,23 @@ fn join_line(equation: &str, rest: &str) -> String {
     match (equation.is_empty(), rest.is_empty()) {
         (true, _) => rest.to_string(),
         (false, true) => format!("{equation}{signs}"),
+        // (a line that goes on "= …" is the equation's second row, under
+        // its "=" on the page)
+        (false, false) if signs.is_empty() && rest.starts_with('=') && !equation.contains("\\\\") => {
+            let mut depth = 0i32;
+            let at = equation.char_indices().find(|&(_, c)| {
+                depth += match c {
+                    '{' | '(' | '[' => 1,
+                    '}' | ')' | ']' => -1,
+                    _ => 0,
+                };
+                c == '=' && depth == 0
+            });
+            match at {
+                Some((i, _)) => format!("\\begin{{aligned}}\n{} &{} \\\\\n&{rest}\n\\end{{aligned}}", equation[..i].trim_end(), &equation[i..]),
+                None => format!("\\begin{{aligned}}\n& {equation} \\\\\n& \\quad {rest}\n\\end{{aligned}}"),
+            }
+        }
         // (an equation of several rows: the rest goes on in its last row)
         (false, false) => match equation.rsplit_once("\n\\end{") {
             Some((rows, end)) => format!("{rows}{signs} \\quad {rest}\n\\end{{{end}"),
@@ -2415,12 +2633,21 @@ fn join_line(equation: &str, rest: &str) -> String {
 /// before it (by a space, a comma, a cell's "&"), and the only such in the
 /// formula: a formula with a number in each of its rows keeps them.
 fn number_written_in(latex: &str) -> Option<(String, String)> {
+    // (… also in braces of its own: "= 0. {(4.218)}")
+    let unbraced;
+    let latex = match latex.trim_end().strip_suffix(")}").and_then(|b| b.rsplit_once("{(")) {
+        Some((before, n)) if !n.contains(['(', ')', '{', '}']) => {
+            unbraced = format!("{before} ({n})");
+            unbraced.as_str()
+        }
+        _ => latex,
+    };
     let shape = |n: &str| {
         let Some((chapter, count)) = n.split_once('.') else { return false };
         let count = count.strip_suffix(|c: char| c.is_ascii_lowercase()).unwrap_or(count);
         (chapter.len() <= 2 && chapter.bytes().all(|c| c.is_ascii_digit()) && !chapter.is_empty() || chapter.len() == 1 && chapter.bytes().all(|c| c.is_ascii_uppercase()))
             && !count.is_empty()
-            && count.len() <= 3
+            && count.len() <= 4
             && count.bytes().all(|c| c.is_ascii_digit())
     };
     // (how many numbers of that shape the formula holds, set apart)
@@ -4308,7 +4535,40 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 // two at a gap ("Â = Â†   or   ⟨ψ|Â|φ⟩ = …   (2.81)"): the
                 // line goes on in that equation. (One the reader has
                 // corrected by hand is the whole line already.)
-                if let Some((n, tex)) = if let Block::Para(i) = &block { own_number(i).map(|n| (n, line_latex(i))) } else { None } {
+                // The same with words in the line, or nothing but the
+                // number (". (1.133)", ", with probability P₀ = 1/5,
+                // (5.317)"): a short line right under an equation without
+                // a number, with the next number of the chapter.
+                let under = |blks: &[Blk]| blks.last().filter(|o| o.page == pi && matches!(&o.block, Block::Equation { tag: None, latex, .. } if !latex.is_empty())).is_some();
+                // Lines of formulas under one another, one of them with the
+                // number ("H₁(y) = 2y," / "H₂(y) = …, (4.129)" / "H₄(y) =
+                // …"): rows of the equation above them, the number on its
+                // row as on the page.
+                if let (Block::Para(i), true) = (&block, under(&blks)) {
+                    let lines: Vec<&[Inline]> = i.split(|x| matches!(x, Inline::Break)).filter(|l| !plain(l).trim().is_empty()).collect();
+                    let numbered: Vec<String> = lines.iter().filter_map(|l| end_number(l).map(|x| x.0)).collect();
+                    let fit = (lines.len() >= 2 || i.iter().any(|x| matches!(x, Inline::Break)))
+                        && bare_line(i)
+                        && numbered.len() == 1
+                        && next_number(&blks, &numbered[0])
+                        && lines.iter().all(|l| l.iter().any(|x| matches!(x, Inline::Math(_))) && words_of(l) <= 6);
+                    if let (true, Some(Blk { block: Block::Equation { latex, source, .. }, .. })) = (fit, blks.last_mut()) {
+                        if !latex.contains("\\\\") && !source.as_deref().is_some_and(|k| crate::ocr::read_correction(k).is_some()) {
+                            let mut rows = vec![latex.trim().to_string()];
+                            for l in &lines {
+                                let tex = join_line("", &line_latex(l));
+                                rows.push(match end_number(l) {
+                                    Some((n, _)) => format!("{tex} \\qquad ({n})"),
+                                    None => tex,
+                                });
+                            }
+                            *latex = format!("\\begin{{aligned}}\n{}\n\\end{{aligned}}", rows.iter().map(|r| format!("& {r}")).collect::<Vec<_>>().join(" \\\\\n"));
+                            continue;
+                        }
+                    }
+                }
+                let worded = |i: &[Inline]| end_number(i).map(|(n, _)| n).filter(|n| under(&blks) && bare_line(i) && words_of(i) <= 12 && !plain(i).starts_with(char::is_uppercase) && next_number(&blks, n));
+                if let Some((n, tex)) = if let Block::Para(i) = &block { own_number(i).or_else(|| worded(i)).map(|n| (n, line_latex(i))) } else { None } {
                     let above = blks.last_mut().filter(|o| o.page == pi && matches!(&o.block, Block::Equation { tag: None, latex, .. } if !latex.is_empty()));
                     if let Some(Blk { block: Block::Equation { latex, tag, source, .. }, .. }) = above {
                         if !source.as_deref().is_some_and(|k| crate::ocr::read_correction(k).is_some()) {
@@ -4349,6 +4609,14 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
             all.iter().copied().filter(|s| *s > smallest && count(*s, false) >= 3).max_by_key(|s| count(*s, false))
         })
     };
+    for o in blks.iter_mut() {
+        if let Block::Equation { latex, .. } = &mut o.block {
+            if let Some(rows) = numbers_inside(latex) {
+                *latex = rows;
+            }
+        }
+    }
+    drop_repeated_rows(&mut blks);
     if openers.is_none() {
         join_titles(&mut blks, chapter_size);
     }
@@ -5244,6 +5512,34 @@ mod tests {
         assert_eq!(join_line("x = 1", &tex(vec![w(", and "), m("y = 2"), w(". (12.507)")])), "x = 1, \\quad \\text{and} \\quad y = 2.");
         assert_eq!(join_line("\\begin{aligned}\n& a = b\n\\end{aligned}", ", \\quad c = d"), "\\begin{aligned}\n& a = b, \\quad c = d\n\\end{aligned}");
         assert_eq!(join_line("", &tex(vec![m("E = 6.787"), w(" (4.357)")])), "E = 6.787");
+        // (words of a phrase as one text, close to their formulas; a lone
+        // number behind the equation)
+        assert_eq!(join_line("L_z = 0", &tex(vec![w(", with probability "), m("P_0 = \\frac{1}{5}"), w(", (5.317)")])), "L_z = 0, \\quad \\text{with probability }P_0 = \\frac{1}{5},");
+        assert_eq!(join_line("x = 1", &tex(vec![w(". (1.133)")])), "x = 1.");
+        assert_eq!(tex(vec![w(", "), Inline::Emph("n".into()), w(" is an integer with "), m("n > 2"), w(", (1.1)")]), ", \\quad n \\text{ is an integer with }n > 2,");
+        assert_eq!(tex(vec![w("(for even states), (4.109)")]), "\\text{(for even states)},");
+        // a row read twice, as an equation of its own: it goes
+        let eq = |latex: &str, tag: Option<&str>| Blk { block: Block::Equation { latex: latex.into(), tag: tag.map(Into::into), source: None, place: None }, page: 3, centered: false, goes_on: false };
+        let table = "\\begin{aligned}\na &= b, \\qquad (2.378) \\\\\nc &= d. \\qquad (2.379)\n\\end{aligned}";
+        for mut blks in [vec![eq(table, None), eq("c = d.", Some("2.379"))], vec![eq("c = d.", Some("2.379")), eq(table, None)]] {
+            drop_repeated_rows(&mut blks);
+            assert!(matches!(&blks[..], [Blk { block: Block::Equation { latex, .. }, .. }] if latex == table));
+        }
+        // (… but another equation with the next number stays)
+        let mut blks = vec![eq(table, None), eq("e = f.", Some("2.380"))];
+        drop_repeated_rows(&mut blks);
+        assert_eq!(blks.len(), 2);
+        // (a line that goes on "= …": the second row, under the "=")
+        assert_eq!(join_line("S = S_{\\mu\\nu} dx^2", &tex(vec![w("= "), m("(dx)^2 + x^2 (dy)^2"), w(", (2.32)")])), "\\begin{aligned}\nS &= S_{\\mu\\nu} dx^2 \\\\\n&=(dx)^2 + x^2 (dy)^2,\n\\end{aligned}");
+        // two equations of one line, the first number inside: rows
+        assert_eq!(numbers_inside("a = b, \\quad (4.114) c = d."), Some("\\begin{aligned}\n& a = b, \\qquad (4.114) \\\\\n& c = d.\n\\end{aligned}".into()));
+        assert_eq!(numbers_inside("a = b, \\quad \\text{(E.44) }c = d"), Some("\\begin{aligned}\n& a = b, \\qquad (E.44) \\\\\n& c = d\n\\end{aligned}".into()));
+        assert_eq!(numbers_inside("a = f(4.1) + 2, \\quad (n = 1)"), None);
+        // (in braces of its own)
+        assert_eq!(number_written_in("x = 0. {(4.218)}"), Some(("x = 0.".into(), "4.218".into())));
+        // a number at the end of each row of a table of rows: each is an anchor
+        assert_eq!(crate::equation_numbers("\\begin{aligned}\na &= b, \\qquad (7.229) \\\\\nc &= d. \\qquad (7.230)\n\\end{aligned}", None), vec!["7.229", "7.230"]);
+        assert_eq!(crate::equation_numbers("\\begin{aligned}\na &= f(1.5) \\\\\nc &= d\n\\end{aligned}", None), Vec::<String>::new());
         // the equation of a scan has it as its number
         let Block::Equation { latex, tag, .. } = equation(&["A+B=C+D, (4.39)".into()], "", "k".into()) else { unreachable!() };
         assert_eq!((latex.as_str(), tag.as_deref()), ("A+B=C+D,", Some("4.39")));
