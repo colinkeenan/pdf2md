@@ -442,6 +442,20 @@ fn new_dir(dir: &Path) -> PathBuf {
         .expect("some name is free")
 }
 
+/// Copy a folder and what is in it (files and folders).
+fn copy_dir(from: &Path, to: &Path) {
+    let Ok(entries) = std::fs::read_dir(from) else { return };
+    let _ = std::fs::create_dir_all(to);
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            copy_dir(&p, &to.join(e.file_name()));
+        } else {
+            let _ = std::fs::copy(&p, to.join(e.file_name()));
+        }
+    }
+}
+
 /// Move everything inside `dir` into a new sibling folder "<name> (previous)"
 /// (numbered if that exists) and return it. `dir` itself is left, empty.
 fn move_contents_aside(dir: &Path) -> Result<PathBuf, String> {
@@ -455,7 +469,8 @@ fn move_contents_aside(dir: &Path) -> Result<PathBuf, String> {
     for e in entries.flatten() {
         // (an errata sheet is the reader's, not the conversion's: it stays,
         // and the record of its entries that are in the book)
-        if pdf2md_core::errata::stays(&e.path()) {
+        // (nor are the reader's hand corrections)
+        if pdf2md_core::errata::stays(&e.path()) || e.file_name() == pdf2md_core::ocr::CORRECTIONS {
             continue;
         }
         let to = aside.join(e.file_name());
@@ -566,6 +581,10 @@ fn run(job: &Job, replace: bool) -> Result<(String, PathBuf), String> {
         }
     }
     let files = write_book(&book, &dest).map_err(|e| e.to_string())?;
+    // (written beside the old folder: the hand corrections go along)
+    if dest != job.book_dir() {
+        copy_dir(&job.book_dir().join(pdf2md_core::ocr::CORRECTIONS), &dest.join(pdf2md_core::ocr::CORRECTIONS));
+    }
     if let Some(before) = &dates {
         pdf2md_core::emit::keep_dates(&dest, before);
     }
@@ -578,6 +597,10 @@ fn run(job: &Job, replace: bool) -> Result<(String, PathBuf), String> {
     }
     if !book.warnings.is_empty() {
         msg.push_str(&format!(" ({} warnings)", book.warnings.len()));
+    }
+    // (what became of corrected table cells, where a table was read anew)
+    for n in pdf2md_core::ocr::take_notices() {
+        msg.push_str(&format!(" · {n}"));
     }
     note_book(&dest);
     Ok((msg, dest))

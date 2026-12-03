@@ -47,20 +47,56 @@ pub fn key(png_base64: &str) -> String {
     format!("{h:016x}")
 }
 
-/// Hand corrections of equations, by image: `~/.local/share/pdf2md/corrections/`
-/// (apart from the cache, so clearing the cache never loses them).
+/// The folder in a book's folder that holds the reader's hand corrections
+/// (equations by picture, table cells, program code, pictures under
+/// tables): everything of a book is in its folder.
+pub const CORRECTIONS: &str = ".pdf2md-corrections";
+
+/// The book being converted: its corrections are used (one book at a time,
+/// as the app and the command line convert them). Set by
+/// [`collect_corrections`], or by [`use_book`] where nothing is collected.
+static BOOK: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// Use the hand corrections in this book folder from now on.
+pub fn use_book(dir: &std::path::Path) {
+    *BOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some(dir.to_path_buf());
+}
+
+/// The corrections of the book being converted: `<book>/.pdf2md-corrections/`.
 fn corrections_dir() -> Option<PathBuf> {
+    BOOK.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|d| d.join(CORRECTIONS))
+}
+
+/// Where all books' corrections were kept until 2026-12-03:
+/// `~/.local/share/pdf2md/corrections/`.
+fn shared_corrections_dir() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
     Some(base.join("pdf2md").join("corrections"))
 }
 
+/// The file of a correction in the book's corrections (`name`: "KEY.tex",
+/// "KEY.0.1.cell", …). A correction that is not there but still in the
+/// folder all books shared once is copied into the book's folder first:
+/// a book takes its own corrections along as it is converted again.
+fn correction_file(name: &str) -> Option<PathBuf> {
+    let dir = corrections_dir()?;
+    let p = dir.join(name);
+    if !p.exists() {
+        if let Some(old) = shared_corrections_dir().map(|d| d.join(name)).filter(|o| o.exists()) {
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::copy(&old, &p);
+        }
+    }
+    Some(p)
+}
+
 /// The reader's correction of a table's cell (`row`, `column` from 0),
 /// if there is one: the cell's Markdown as the reader left it (which may
 /// be nothing: a cell emptied by hand).
 pub(crate) fn read_cell_correction(table: &str, row: usize, column: usize) -> Option<String> {
-    let t = std::fs::read_to_string(corrections_dir()?.join(format!("{table}.{row}.{column}.cell"))).ok()?;
+    let t = std::fs::read_to_string(correction_file(&format!("{table}.{row}.{column}.cell"))?).ok()?;
     // (A table's caption is no cell: for two days its title cell was taken
     // for the first cell of the table, and its text in book.md, where the
     // links go elsewhere, for a correction of that cell.)
@@ -68,6 +104,240 @@ pub(crate) fn read_cell_correction(table: &str, row: usize, column: usize) -> Op
         return None;
     }
     Some(t.trim().to_string())
+}
+
+/// The keys of the tables of the book being converted (all of them, set
+/// before any is written: a kept table that is one of them is no earlier
+/// reading of another table), and of those written so far.
+static TABLES_IN_BOOK: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static TABLES_WRITTEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// What the conversion has to tell about the reader's corrections of
+/// table cells (carried over to a table read anew, or not used).
+static NOTICES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// What there is to tell about the corrections of table cells, once.
+pub fn take_notices() -> Vec<String> {
+    std::mem::take(&mut *NOTICES.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+fn notice(n: String) {
+    NOTICES.lock().unwrap_or_else(|e| e.into_inner()).push(n);
+}
+
+/// The tables of the book about to be written, by key.
+pub(crate) fn tables_in_book(keys: Vec<String>) {
+    *TABLES_IN_BOOK.lock().unwrap_or_else(|e| e.into_inner()) = keys;
+    TABLES_WRITTEN.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+/// The cells of table `key` the reader corrected: (row, column, file).
+/// (Ones still in the folder all books once shared are taken along.)
+fn corrected_cells(key: &str) -> CorrectedCells {
+    let mut out = Vec::new();
+    let dirs = [corrections_dir(), shared_corrections_dir()];
+    for d in dirs.iter().flatten() {
+        let Ok(entries) = std::fs::read_dir(d) else { continue };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(rc) = name.strip_prefix(key).and_then(|r| r.strip_prefix('.')).and_then(|r| r.strip_suffix(".cell")) else { continue };
+            let Some((r, c)) = rc.split_once('.').and_then(|(r, c)| Some((r.parse().ok()?, c.parse().ok()?))) else { continue };
+            if out.iter().any(|(r0, c0, _)| (*r0, *c0) == (r, c)) {
+                continue;
+            }
+            if let Some(f) = correction_file(&name) {
+                out.push((r, c, f));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A table's cells as read, as kept beside the corrections of its cells
+/// (`KEY.table`: "row.column", a tab, the cell's Markdown on one line).
+fn table_text(cells: &[Vec<String>]) -> String {
+    let mut s = String::new();
+    for (r, row) in cells.iter().enumerate() {
+        for (c, cell) in row.iter().enumerate() {
+            s.push_str(&format!("{r}.{c}\t{}\n", norm(cell)));
+        }
+    }
+    s
+}
+
+/// A table's cells by (row, column).
+type Grid = HashMap<(usize, usize), String>;
+
+/// The corrected cells of a table: (row, column, file).
+type CorrectedCells = Vec<(usize, usize, PathBuf)>;
+
+fn read_table_text(t: &str) -> Grid {
+    t.lines()
+        .filter_map(|l| {
+            let (rc, cell) = l.split_once('\t')?;
+            let (r, c) = rc.split_once('.')?;
+            Some(((r.parse().ok()?, c.parse().ok()?), cell.to_string()))
+        })
+        .collect()
+}
+
+/// A table about to be written: `key`, and its cells as read (Markdown,
+/// before the reader's corrections). A table with corrected cells keeps
+/// its reading beside them (`KEY.table`). A table without any may be one
+/// read differently from before, so that it has another key: the kept
+/// table it is most like, of the tables not in the book any more (on the
+/// same columns, its rows shifted by two at most, three in five of the
+/// cells not corrected the same), gives it its corrected cells, and what is said about it is told
+/// at the end of the conversion ([`take_notices`]). The old ones go to
+/// `retired/` among the corrections.
+pub(crate) fn table_written(key: &str, cells: &[Vec<String>]) {
+    {
+        let mut done = TABLES_WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
+        if done.iter().any(|k| k == key) {
+            return;
+        }
+        done.push(key.to_string());
+    }
+    let Some(dir) = corrections_dir() else { return };
+    let own = corrected_cells(key);
+    let file = dir.join(format!("{key}.table"));
+    if !own.is_empty() {
+        if !file.exists() {
+            let _ = std::fs::write(&file, table_text(cells));
+        }
+        return;
+    }
+    // the kept tables of this book that are not in it any more
+    let in_book = TABLES_IN_BOOK.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let mut kept: Vec<(String, Grid)> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(k) = name.strip_suffix(".table") else { continue };
+            if k == key || in_book.iter().any(|b| b == k) {
+                continue;
+            }
+            if let Ok(t) = std::fs::read_to_string(e.path()) {
+                kept.push((k.to_string(), read_table_text(&t)));
+            }
+        }
+    }
+    // (corrected before tables were kept: the record of what was written)
+    if let Some(w) = BOOK.lock().unwrap_or_else(|e| e.into_inner()).as_deref().and_then(read_written) {
+        let mut old: HashMap<String, Grid> = HashMap::new();
+        for (id, cell) in &w {
+            let mut parts = id.splitn(3, '.');
+            let (Some(k), Some(r), Some(c)) = (parts.next(), parts.next(), parts.next()) else { continue };
+            let (Ok(r), Ok(c)) = (r.parse(), c.parse()) else { continue };
+            if k.len() == 16 && k != key && !in_book.iter().any(|b| b == k) && !kept.iter().any(|(kk, _)| kk == k) {
+                old.entry(k.to_string()).or_default().insert((r, c), cell.clone());
+            }
+        }
+        kept.extend(old);
+    }
+    let new: Grid = cells.iter().enumerate().flat_map(|(r, row)| row.iter().enumerate().map(move |(c, cell)| ((r, c), norm(cell)))).collect();
+    let columns = |g: &Grid| g.keys().map(|(_, c)| c + 1).max().unwrap_or(0);
+    // (kept table, its corrected cells, shift of the rows, share of cells the same)
+    let mut best: Option<(String, CorrectedCells, isize, f64)> = None;
+    let mut tie = false;
+    for (k, old) in &kept {
+        if columns(old) != columns(&new) {
+            continue;
+        }
+        let fixed = corrected_cells(k);
+        if fixed.is_empty() {
+            continue;
+        }
+        for shift in -2isize..=2 {
+            let same = old
+                .iter()
+                .filter(|((r, c), _)| !fixed.iter().any(|(fr, fc, _)| (fr, fc) == (r, c)))
+                .filter(|((r, c), t)| (*r as isize + shift >= 0) && new.get(&((*r as isize + shift) as usize, *c)).is_some_and(|n| n == *t && !n.is_empty()))
+                .count();
+            // (of the cells not corrected: those may well differ)
+            let share = same as f64 / old.len().max(new.len()).saturating_sub(fixed.len()).max(1) as f64;
+            if same < 2 || share < 0.6 {
+                continue;
+            }
+            match &best {
+                Some((_, _, _, b)) if (share - b).abs() < 1e-9 => tie = true,
+                Some((_, _, _, b)) if share < *b => {}
+                _ => {
+                    best = Some((k.clone(), fixed.clone(), shift, share));
+                    tie = false;
+                }
+            }
+        }
+    }
+    let Some((old_key, fixed, shift, _)) = best else { return };
+    let what = cells.iter().flatten().map(|c| norm(c)).find(|c| !c.is_empty()).unwrap_or_default();
+    let what: String = what.chars().take(40).collect();
+    if tie {
+        notice(format!("The table that begins \"{what}\" was read differently from before; two earlier readings are as like it: their corrected cells are not carried over (kept in {CORRECTIONS})."));
+        return;
+    }
+    let (mut carried, mut right, mut lost) = (Vec::new(), 0, 0);
+    for (r, c, f) in &fixed {
+        let Ok(text) = std::fs::read_to_string(f) else { continue };
+        let r2 = *r as isize + shift;
+        match (r2 >= 0).then(|| new.get(&(r2 as usize, *c))).flatten() {
+            Some(now) if *now == norm(&text) => right += 1,
+            Some(_) => {
+                if std::fs::write(dir.join(format!("{key}.{r2}.{c}.cell")), &text).is_ok() {
+                    carried.push(format!("row {}, column {}", r2 + 1, c + 1));
+                }
+            }
+            None => lost += 1,
+        }
+    }
+    let _ = std::fs::write(&file, table_text(cells));
+    // (how the picture under it was left goes with it)
+    let picture = dir.join(format!("{old_key}.picture"));
+    if picture.exists() && !dir.join(format!("{key}.picture")).exists() {
+        let _ = std::fs::copy(&picture, dir.join(format!("{key}.picture")));
+    }
+    let retired = dir.join("retired");
+    if lost == 0 && std::fs::create_dir_all(&retired).is_ok() {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for e in entries.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if name.strip_prefix(&old_key).is_some_and(|r| r.starts_with('.')) {
+                    let _ = std::fs::rename(e.path(), retired.join(&name));
+                }
+            }
+        }
+    }
+    let mut n = format!("The table that begins \"{what}\" was read differently from before: {} corrected cell(s) carried over ({})", carried.len(), carried.join("; "));
+    if right > 0 {
+        n.push_str(&format!(", {right} now read as corrected"));
+    }
+    if lost > 0 {
+        n.push_str(&format!(", {lost} with no cell to go to (the earlier corrections stay in {CORRECTIONS})"));
+    }
+    notice(format!("{n}. Look at them."));
+}
+
+/// After the book is written: the corrected cells of kept tables that
+/// found no table in it, told once.
+pub(crate) fn tables_done() {
+    let Some(dir) = corrections_dir() else { return };
+    let written = TABLES_WRITTEN.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let mut unused: HashMap<String, usize> = HashMap::new();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if let Some(k) = name.strip_suffix(".cell").and_then(|r| r.split('.').next()) {
+                if !written.iter().any(|w| w == k) {
+                    *unused.entry(k.to_string()).or_default() += 1;
+                }
+            }
+        }
+    }
+    if !unused.is_empty() {
+        let cells: usize = unused.values().sum();
+        notice(format!("{cells} corrected cell(s) of {} table(s) found no table in this conversion: kept in {CORRECTIONS} ({}).", unused.len(), unused.keys().cloned().collect::<Vec<_>>().join(", ")));
+    }
 }
 
 /// Are two pieces of Markdown the same but for the files their links go
@@ -142,13 +412,13 @@ pub fn marked_table_pictures(text: &str) -> Vec<(String, String)> {
 /// How the reader left the picture under a table, if not shown: "closed"
 /// or "removed".
 pub(crate) fn read_picture_state(table: &str) -> Option<String> {
-    let t = std::fs::read_to_string(corrections_dir()?.join(format!("{table}.picture"))).ok()?;
+    let t = std::fs::read_to_string(correction_file(&format!("{table}.picture"))?).ok()?;
     let t = t.trim();
     matches!(t, "closed" | "removed").then(|| t.to_string())
 }
 
 pub(crate) fn read_correction(k: &str) -> Option<String> {
-    let t = std::fs::read_to_string(corrections_dir()?.join(format!("{k}.tex"))).ok()?;
+    let t = std::fs::read_to_string(correction_file(&format!("{k}.tex"))?).ok()?;
     let t = t.trim();
     (!t.is_empty()).then(|| t.to_string())
 }
@@ -156,7 +426,7 @@ pub(crate) fn read_correction(k: &str) -> Option<String> {
 /// The reader's correction of program code read from a picture (`KEY.code`
 /// among the corrections; the text as it stands between the fences).
 pub(crate) fn read_code_correction(k: &str) -> Option<String> {
-    let t = std::fs::read_to_string(corrections_dir()?.join(format!("{k}.code"))).ok()?;
+    let t = std::fs::read_to_string(correction_file(&format!("{k}.code"))?).ok()?;
     let t = t.trim_end();
     (!t.trim().is_empty()).then(|| t.to_string())
 }
@@ -225,14 +495,13 @@ pub fn mdbun_mark(t: &str) -> Option<&str> {
 /// beside it (`KEY.mark`; an empty `KEY.improved`, as the mark was kept
 /// when it said nothing more, is [`IMPROVED`]).
 pub(crate) fn read_mark(k: &str) -> Option<String> {
-    let dir = corrections_dir()?;
-    if let Ok(t) = std::fs::read_to_string(dir.join(format!("{k}.mark"))) {
+    // (an empty `KEY.mark`: the reader took the mark away; it stays, so
+    // that a copy in the folder all books once shared is not taken again)
+    if let Ok(t) = std::fs::read_to_string(correction_file(&format!("{k}.mark"))?) {
         let t = t.trim();
-        if mdbun_mark(t).is_some_and(|m| m.len() == t.len()) {
-            return Some(t.to_string());
-        }
+        return mdbun_mark(t).is_some_and(|m| m.len() == t.len()).then(|| t.to_string());
     }
-    dir.join(format!("{k}.improved")).exists().then(|| IMPROVED.to_string())
+    correction_file(&format!("{k}.improved"))?.exists().then(|| IMPROVED.to_string())
 }
 
 /// Before a book is converted again: find the equations the reader has
@@ -241,7 +510,9 @@ pub(crate) fn read_mark(k: &str) -> Option<String> {
 /// correction for that image. Returns how many were kept. Where the
 /// chapter files and book.md disagree, the most recently changed file wins.
 pub fn collect_corrections(dir: &std::path::Path) -> usize {
-    let (Some(cdir), Ok(entries)) = (corrections_dir(), std::fs::read_dir(dir)) else { return 0 };
+    use_book(dir);
+    let cdir = dir.join(CORRECTIONS);
+    let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
     // what pdf2md wrote there for each equation (see `record_written`)
     let written_then = read_written(dir);
     // image -> (time of the file, LaTeX as it stands there)
@@ -350,19 +621,15 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
     let mut kept = 0;
     for (k, (_, marked)) in &improved {
         // (as it was kept when it said nothing more)
-        let old = std::fs::remove_file(cdir.join(format!("{k}.improved"))).is_ok();
+        let _ = std::fs::remove_file(cdir.join(format!("{k}.improved")));
+        // (no mark any more: an empty file says so, see `read_mark`)
         let file = cdir.join(format!("{k}.mark"));
-        // (no mark any more: nothing to keep)
-        let done = match marked {
-            Some(m) => std::fs::write(&file, format!("{m}\n")).is_ok(),
-            None => std::fs::remove_file(&file).is_ok() || old,
-        };
+        let done = std::fs::write(&file, marked.as_ref().map_or(String::new(), |m| format!("{m}\n"))).is_ok();
         kept += usize::from(done);
     }
     for (id, (_, state)) in &pictures {
-        // (shown again: nothing to keep any more)
-        let done = if state == "open" { std::fs::remove_file(cdir.join(id)).is_ok() } else { std::fs::write(cdir.join(id), format!("{state}\n")).is_ok() };
-        kept += usize::from(done);
+        // (shown again: "open", which `read_picture_state` passes over)
+        kept += usize::from(std::fs::write(cdir.join(id), format!("{state}\n")).is_ok());
     }
     found.iter().filter(|(k, (_, latex))| std::fs::write(cdir.join(format!("{k}.tex")), format!("{latex}\n")).is_ok()).count()
         + cells.iter().filter(|(id, (_, cell))| std::fs::write(cdir.join(format!("{id}.cell")), format!("{cell}\n")).is_ok()).count()
@@ -1658,5 +1925,31 @@ mod tests {
         // (other words beside it are the equation's)
         assert!(with_labels("x y \\quad \\text{for all bra}", &labels).contains("\\text{for all bra}"));
         assert!(with_labels("\\text{bra ket}", &labels).contains("\\begin{array}{l}\n\\text{bra ket} "));
+    }
+
+    #[test]
+    fn corrected_cells_go_to_the_table_read_anew() {
+        let dir = std::env::temp_dir().join(format!("pdf2md-cells-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let c = dir.join(CORRECTIONS);
+        std::fs::create_dir_all(&c).unwrap();
+        let grid = |rows: &[&[&str]]| rows.iter().map(|r| r.iter().map(|x| x.to_string()).collect()).collect::<Vec<Vec<String>>>();
+        let old = grid(&[&["n", "E"], &["1", "x"], &["2", "4"], &["3", "9"]]);
+        std::fs::write(c.join("a0a0a0a0a0a0a0a0.table"), table_text(&old)).unwrap();
+        std::fs::write(c.join("a0a0a0a0a0a0a0a0.1.1.cell"), "1\n").unwrap();
+        std::fs::write(c.join("a0a0a0a0a0a0a0a0.3.1.cell"), "9\n").unwrap();
+        use_book(&dir);
+        // read again with a row more above, and the cell read as "l" now
+        let new = grid(&[&["Table", ""], &["n", "E"], &["1", "l"], &["2", "4"], &["3", "9"]]);
+        tables_in_book(vec!["b1b1b1b1b1b1b1b1".into()]);
+        table_written("b1b1b1b1b1b1b1b1", &new);
+        assert_eq!(std::fs::read_to_string(c.join("b1b1b1b1b1b1b1b1.2.1.cell")).unwrap().trim(), "1");
+        // (the other was read right this time: nothing to carry)
+        assert!(!c.join("b1b1b1b1b1b1b1b1.4.1.cell").exists());
+        assert!(c.join("retired/a0a0a0a0a0a0a0a0.1.1.cell").exists());
+        assert!(c.join("b1b1b1b1b1b1b1b1.table").exists());
+        let said = take_notices().join("\n");
+        assert!(said.contains("1 corrected cell(s) carried over (row 3, column 2), 1 now read as corrected"), "{said}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

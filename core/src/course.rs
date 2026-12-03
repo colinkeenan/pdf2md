@@ -923,6 +923,8 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
 
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     // the reader's notes and fixes from the earlier conversion
+    // (the hand corrections of this book's folder, for what is read from pictures)
+    crate::ocr::use_book(out);
     let mut user = crate::userdata::collect(out);
     emit::set_fixed(&user);
     if let Ok(mut d) = DOUBTS.lock() {

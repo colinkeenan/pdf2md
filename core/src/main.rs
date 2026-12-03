@@ -123,6 +123,10 @@ fn main() {
             for w in &book.warnings {
                 eprintln!("warning: {w}");
             }
+            // (the reader's corrections of table cells: carried over, or unused)
+            for n in pdf2md_core::ocr::take_notices() {
+                eprintln!("note: {n}");
+            }
         }
         Err(e) => {
             eprintln!("error writing output: {e}");

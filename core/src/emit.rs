@@ -1196,6 +1196,10 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
             // is kept for the next conversion)
             if !key.is_empty() {
                 out.push_str(&format!("<!-- pdf2md:table {key} -->\n"));
+                // (its reading kept beside its corrected cells, or those of
+                // an earlier reading of it carried over)
+                let read: Vec<Vec<String>> = rows.iter().map(|row| row.iter().map(|cell| render_inlines(&cell.text).replace("<br>\n", "<br>")).collect()).collect();
+                crate::ocr::table_written(key, &read);
             }
             // (html, with each cell's text between empty lines: Markdown
             // is read inside it, so links and headings work)
@@ -2316,7 +2320,14 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     crate::progress::report(Step::Files, 0, 1);
     let mut out = Vec::new();
     let mut written = Vec::new();
+    // (the tables of the book, before any is written: see `ocr::table_written`)
+    let tables = book.chapters.iter().flat_map(|c| c.lead.iter().chain(&c.blocks)).filter_map(|b| match &b.block {
+        Block::Table { key, .. } if !key.is_empty() => Some(key.clone()),
+        _ => None,
+    });
+    crate::ocr::tables_in_book(tables.collect());
     let texts: Vec<String> = (0..book.chapters.len()).map(|i| chapter_markdown_marked(book, i)).collect();
+    crate::ocr::tables_done();
     // notes made when the chapter files had other names go where their
     // chapters are now
     let mut user = book.user.clone();

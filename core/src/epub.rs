@@ -1200,6 +1200,8 @@ fn write_unpacked(root: &Path, epub: &Path, out: &Path) -> Result<Vec<PathBuf>, 
     // (links to a chapter that turned out empty go to the book's first file)
     let title = if pack.title.is_empty() { epub.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default() } else { pack.title.clone() };
 
+    // (the hand corrections of this book's folder, for what is read from pictures)
+    crate::ocr::use_book(out);
     // the reader's notes and fixes of the conversion before
     let mut user = crate::userdata::collect(out);
     crate::userdata::backup(&user, out);
