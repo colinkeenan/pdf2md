@@ -29,6 +29,9 @@ pub enum Reading {
 
 /// The recognizer script, written next to the cache when it is run.
 pub(crate) const SCRIPT: &str = include_str!("math_ocr.py");
+/// The version of `canonical()` in math_ocr.py: when it changes, the kept
+/// second readings are compared again (see [`second_readings`]).
+const COMPARISON: &str = "2: one sign under two names, systems and determinants as tables\n";
 /// The second opinion on each reading, from the page reader's recognizer.
 pub(crate) const CHECK_SCRIPT: &str = include_str!("math_check.py");
 /// The rules its choices are made by (RULES in math_check.py).
@@ -1072,6 +1075,16 @@ pub fn second_reading(k: &str) -> Option<String> {
 /// Without the recognizer nothing is said about any of them.
 pub fn second_readings(equations: &[(String, String, Vec<u8>)]) {
     let (Some(dir), Some(py)) = (cache_dir(), python()) else { return };
+    // (the comparison of two readings changed since they were compared:
+    // compared again, from the readings kept)
+    let stamp = dir.join("comparison");
+    if std::fs::read_to_string(&stamp).ok().as_deref() != Some(COMPARISON) {
+        let script = dir.join("math_ocr.py");
+        let _ = std::fs::write(&script, SCRIPT);
+        if Command::new(&py).arg(&script).arg("--reverify").arg(&dir).status().is_ok_and(|s| s.success()) {
+            let _ = std::fs::write(&stamp, COMPARISON);
+        }
+    }
     let pending = dir.join("pending");
     if std::fs::create_dir_all(&pending).is_err() {
         return;

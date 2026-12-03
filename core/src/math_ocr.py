@@ -1030,6 +1030,17 @@ def canonical(t: str) -> list:
     t = re.sub(r"\\cal(?![a-zA-Z])", r"\\mathcal", t)
     t = re.sub(r"\\[td]frac(?![a-zA-Z])", r"\\frac", t)
     t = re.sub(r"\\iint(?![a-zA-Z])", r"\\int\\int", t)
+    # (one sign, two names; one shape of a letter, two names)
+    for a, b in (("mid", "|"), ("vert", "|"), ("implies", "\\Longrightarrow"), ("geq", "\\ge"), ("leq", "\\le"), ("neq", "\\ne"),
+                 ("varepsilon", "\\epsilon"), ("varphi", "\\phi"), ("vartheta", "\\theta"), ("overrightarrow", "\\vec"), ("dotsc", "\\dots"), ("dotsb", "\\dots"), ("lbrace", "\\{"), ("rbrace", "\\}")):
+        t = re.sub(r"\\" + a + r"(?![a-zA-Z])", lambda m: b, t)
+    t = re.sub(r"\.\.\.|\.\s\.\s\.", r"\\dots", t)
+    # (a system in a brace, a determinant, a bare matrix: the same table in
+    # its brackets)
+    t = t.replace("\\begin{cases}", "\\left\\{\\begin{array}{ll}").replace("\\end{cases}", "\\end{array}\\right.")
+    t = t.replace("\\begin{vmatrix}", "|\\begin{array}").replace("\\end{vmatrix}", "\\end{array}|")
+    t = t.replace("\\begin{Bmatrix}", "\\{\\begin{array}").replace("\\end{Bmatrix}", "\\end{array}\\}")
+    t = t.replace("\\begin{matrix}", "\\begin{array}").replace("\\end{matrix}", "\\end{array}")
     # (a forced space, before the spaces go: its backslash would take the
     # next letter for a command's name)
     t = re.sub(r"(?<!\\)((?:\\\\)*)\\\s", r"\1 ", t)
@@ -1236,5 +1247,24 @@ def main():
     settle(todo + verify_only, dst, plain)
 
 
+def reverify(dst: Path):
+    """The comparison changed: every equation read a second time before is
+    compared again from its two readings, without reading it again."""
+    changed = 0
+    for v in dst.glob("*.verify"):
+        tex, second = v.with_suffix(".tex"), v.with_suffix(".second")
+        if not tex.exists() or not second.exists() or tex.read_text().startswith("%"):
+            continue
+        n = difference(tex.read_text().strip(), second.read_text().strip())
+        verdict = "ok\n" if n == 0 else f"check {n}\n"
+        if v.read_text() != verdict:
+            v.write_text(verdict)
+            changed += 1
+    print(f"  {changed} equations compared again with the new comparison", file=sys.stderr, flush=True)
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1] == "--reverify":
+        reverify(Path(sys.argv[2]))
+    else:
+        main()
