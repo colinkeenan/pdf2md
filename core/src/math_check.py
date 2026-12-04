@@ -41,7 +41,7 @@ from PIL import Image  # noqa: E402
 BATCH = 32
 # Which rules the choice was made by, on the second line of NAME.agree: a
 # choice made by older rules is made again (keep in step with ocr.rs).
-RULES = "rules 7"
+RULES = "rules 8"
 # The rule for italic l's (`ells_by_picture`), in NAME.ell: applied once to
 # the reading chosen, whatever chose it (keep in step with ocr.rs).
 ELL_RULE = "ell 1"
@@ -828,6 +828,30 @@ def ells_by_picture(img: Image.Image, t: str):
     return out if out != t else None
 
 
+def with_seen_stop(img: Image.Image, written: str, raw: str):
+    """The full stop or comma at the end of a formula that the other
+    recognizer read and the reading written lacks, where the picture ends
+    in such a mark (`ends_in_mark`): the math recognizer drops it now and
+    then ("l = 0, 1, 2, …." came out without its full stop). None where
+    the reading stays."""
+    if "\\begin{array}" in written:
+        return None
+    # (what it ends in, behind closing braces and the end of its rows)
+    tail = re.sub(r"(?:\s|\}|\\end\{[a-z]+\*?\}|\\\\)+$", "", written)
+    # (three stops are an ellipsis, not its full stop)
+    if re.search(r"[.,;:]$", tail) and not re.search(r"(?<!\.)\.\.\.$", tail):
+        return None
+    end = re.search(r"([.,;])\s*(?:</math>)?\s*$", raw.strip())
+    if not end or raw.strip().endswith("...</math>") or not ends_in_mark(img):
+        return None
+    stop = end.group(1)
+    # (inside a last row or an aligned block: before its \end)
+    closing = re.search(r"\s*\\end\{(?:aligned|split|gathered|align\*?)\}\s*$", written)
+    if closing:
+        return written[: closing.start()] + stop + "\n" + written[closing.start() :].lstrip()
+    return written + stop
+
+
 def set_in_lines(img: Image.Image, written: str, readings):
     """A formula of several lines written as one line, set in its lines
     again: the picture shows as many lines as another reading of it has
@@ -1395,6 +1419,10 @@ def main():
         bare = without_unseen_stop(Image.open(f), best or first, (dst / f"{f.stem}.surya").read_text())
         if bare is not None:
             best = bare
+        # (a full stop or comma only the other recognizer read, the picture shows)
+        seen = with_seen_stop(Image.open(f), best or first, (dst / f"{f.stem}.surya").read_text())
+        if seen is not None:
+            best = seen
         target = dst / f"{f.stem}.best"
         if best is None:
             if target.exists():

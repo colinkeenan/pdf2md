@@ -35,7 +35,7 @@ const COMPARISON: &str = "4: one sign under two names, systems and determinants 
 /// The second opinion on each reading, from the page reader's recognizer.
 pub(crate) const CHECK_SCRIPT: &str = include_str!("math_check.py");
 /// The rules its choices are made by (RULES in math_check.py).
-const CHECK_RULES: &str = "rules 7";
+const CHECK_RULES: &str = "rules 8";
 /// The rule for italic l's read as I or 1 (ELL_RULE in math_check.py), in
 /// `KEY.ell`: applied once to whatever reading was chosen.
 const ELL_RULE: &str = "ell 1";
@@ -806,7 +806,7 @@ fn read_cached(dir: &std::path::Path, k: &str) -> Option<Reading> {
         let best = std::fs::read_to_string(dir.join(format!("{k}.best"))).unwrap_or_default();
         // (not one kept from when the picture was taken for program code)
         let t = if best.trim().is_empty() || best.starts_with('%') { t } else { best.trim() };
-        let latex = align_rows(&unglue(unwrap_cell(&strip_numbers(t))));
+        let latex = align_rows(&ellipses(&unglue(unwrap_cell(&strip_numbers(t)))));
         // words set small under parts of the equation, found in the image
         let labels: Vec<(f32, String)> = std::fs::read_to_string(dir.join(format!("{k}.labels")))
             .unwrap_or_default()
@@ -1126,6 +1126,61 @@ fn array_rows(t: &str) -> Option<Vec<String>> {
 
 /// Every command KaTeX knows (taken from its source), one per line.
 const LATEX_COMMANDS: &str = include_str!("latex_commands.txt");
+
+/// Three full stops in a formula are the ellipsis the page prints ("1, 2,
+/// 3, …"): written `\\ldots`, as LaTeX sets it (three stops in math mode
+/// stand apart like full stops). One recognizer writes the ellipsis one
+/// way, the other the other way. Words in `\\text{…}` are left alone.
+fn ellipses(t: &str) -> String {
+    if !t.contains("...") {
+        return t.to_string();
+    }
+    let b = t.as_bytes();
+    let mut out = String::with_capacity(t.len() + 8);
+    // (the depth of braces at which each \\text-like group opened)
+    let mut text_groups: Vec<usize> = Vec::new();
+    let mut depth = 0usize;
+    let mut text_next = false;
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if c == b'\\' {
+            let name: String = t[i + 1..].chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let len = if name.is_empty() { t[i + 1..].chars().next().map_or(0, |c| c.len_utf8()) } else { name.len() };
+            text_next = matches!(name.as_str(), "text" | "textrm" | "textit" | "textbf" | "mbox" | "mathrm" | "operatorname");
+            out.push_str(&t[i..i + 1 + len]);
+            i += 1 + len;
+            continue;
+        }
+        if c == b'{' {
+            depth += 1;
+            if text_next {
+                text_groups.push(depth);
+            }
+        } else if c == b'}' {
+            if text_groups.last() == Some(&depth) {
+                text_groups.pop();
+            }
+            depth = depth.saturating_sub(1);
+        }
+        if !c.is_ascii_whitespace() {
+            text_next = false;
+        }
+        // (four stops: the ellipsis and a full stop)
+        if t[i..].starts_with("...") && !t[i + 3..].starts_with("..") && (i == 0 || b[i - 1] != b'.') && text_groups.is_empty() {
+            out.push_str("\\ldots");
+            i += 3;
+            if t[i..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                out.push(' ');
+            }
+            continue;
+        }
+        let ch = t[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
 
 /// A command glued to the letters after it ("\\cdotb" for "\\cdot b"): the
 /// model sometimes leaves out the space. When a command name is no command
@@ -1768,6 +1823,16 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn three_stops_are_an_ellipsis() {
+        assert_eq!(ellipses("a_i|n_1,...,n_i,...\\rangle"), "a_i|n_1,\\ldots,n_i,\\ldots\\rangle");
+        assert_eq!(ellipses("l=0,1,2,...."), "l=0,1,2,\\ldots.");
+        assert_eq!(ellipses("1,.....,2"), "1,.....,2");
+        assert_eq!(ellipses("x=1, \\text{and so on...}"), "x=1, \\text{and so on...}");
+        assert_eq!(ellipses("1,2,... \\quad n"), "1,2,\\ldots \\quad n");
+        assert_eq!(ellipses("\\ldots"), "\\ldots");
+    }
+
     use super::*;
 
     #[test]
