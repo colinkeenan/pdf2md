@@ -15,6 +15,8 @@ errs in other places than the math recognizer does:
                  the math recognizer did not bear the first out
     NAME.agree   "ok", or "check N": no two readings are the same
                  formula, and N symbols differ
+    NAME.ell     the rule for italic l's has been applied to the reading
+                 written (`ells_by_picture`)
 
 The choice: where the two recognizers read the same formula, bold letters
 and ways of writing aside, the reading whose matrices are whole (no empty
@@ -40,6 +42,14 @@ BATCH = 32
 # Which rules the choice was made by, on the second line of NAME.agree: a
 # choice made by older rules is made again (keep in step with ocr.rs).
 RULES = "rules 7"
+# The rule for italic l's (`ells_by_picture`), in NAME.ell: applied once to
+# the reading chosen, whatever chose it (keep in step with ocr.rs).
+ELL_RULE = "ell 1"
+
+
+def chosen_by_these_rules(dst: Path, name: str) -> bool:
+    agree = dst / f"{name}.agree"
+    return agree.exists() and agree.read_text().splitlines()[1:2] == [RULES]
 
 
 def tell(what: str, n: int, total: int):
@@ -657,6 +667,167 @@ def without_unseen_stop(img: Image.Image, written: str, raw: str):
     return cut if cut.strip() and m.plausible(cut) else None
 
 
+def thin_pieces(img: Image.Image):
+    """The pieces of ink of an equation picture that may be a letter like
+    l or I, a digit 1 or a bracket: (x, y, width, height, ink weights
+    0..1 of the piece alone), in the picture's own pixels. None without
+    OpenCV."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return None
+    a = 255 - np.array(img.convert("L")).astype(np.int32)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats((a > 60).astype(np.uint8), 8)
+    out = []
+    for k in range(1, n):
+        x, y, w, h, _ = (int(v) for v in stats[k])
+        if h >= 6 and w <= 0.7 * h:
+            ink = np.where(labels[y : y + h, x : x + w] == k, a[y : y + h, x : x + w], 0) / 255.0
+            out.append((x, y, w, h, ink))
+    return out
+
+
+def stem_shape(ink):
+    """Of a thin piece of ink: how far its top rows and its bottom rows
+    reach left and right of the (slanting) stem through its middle rows,
+    how far it leans over its height (+: its top to the right), and the
+    width of its widest middle row. In pixels."""
+    import numpy as np
+
+    h, w = ink.shape
+    ys, xs = np.arange(h), np.arange(w)
+    centre = (ink * xs).sum(1) / (ink.sum(1) + 1e-6)
+    mid = slice(h // 4, h - h // 4)
+    a, b = np.polyfit(ys[mid], centre[mid], 1)
+    reach = []
+    end = max(1, h // 6)
+    for rows in (range(0, end + 1), range(h - 1 - end, h)):
+        left = right = 0.0
+        for y in rows:
+            c = a * y + b
+            for x in range(w):
+                v = ink[y, x]
+                if v > 0.2:
+                    left, right = max(left, (c - x) * v), max(right, (x - c) * v)
+        reach += [left, right]
+    widest = max(ink[y].sum() for y in range(h // 4, h - h // 4))
+    return reach + [-a * (h - 1), widest]
+
+
+def ell_or_eye(piece):
+    """"l" for a piece shaped like an italic l (a slanting stroke with a
+    small serif at its top left and a hook to the right at its foot), "I"
+    for an italic capital I (serifs to both sides at top and foot), "?"
+    for another slanting stroke, None for what is no slanting stroke of a
+    letter's height (an upright 1, a bar, a bracket, a wider letter).
+    Measured on the books' equation pictures at 96 dpi, where a script l
+    is 8 pixels high: the two recognizers read such an l as I, 1 or J."""
+    x, y, w, h, ink = piece
+    if not (7 <= h <= 13 and 2 <= w <= 0.65 * h):
+        return None
+    top_left, top_right, foot_left, foot_right, lean, widest = stem_shape(ink)
+    if widest > 2.2 or lean < 1.0:
+        return None
+    if top_right <= 0.2 and foot_left <= 0.2 and foot_right >= 0.3 and top_left >= 0.15:
+        return "l"
+    if min(top_right, foot_left) >= 0.25 and min(top_left, foot_right) >= 0.2:
+        return "I"
+    return "?"
+
+
+# a bare letter I of a formula (not in a bold, upright or text group)
+BARE_I = re.compile(r"(?<![\\a-zA-Z])I(?![a-zA-Z])")
+# a superscript (I), (1) or (l): ^{(l)}, ^(l)
+SCRIPT_PAREN = re.compile(r"(\^\s*\{?\s*\(\s*)(I|1|l)(\s*\)\s*\}?)")
+UPRIGHT_GROUP = re.compile(r"\\(?:mathbf|mathrm|text|textrm|textbf|boldsymbol|bm|pmb|operatorname|mathsf|mathtt|bf|rm)(?![a-zA-Z])")
+
+
+def in_upright_group(t: str, at: int) -> bool:
+    """Is the character at `at` inside the braces of \\mathbf{…},
+    \\mathrm{…}, \\text{…} or the like (where an I is a Roman numeral or
+    an upright letter)?"""
+    depth, groups = 0, []
+    pending = False
+    i = 0
+    while i < at:
+        g = UPRIGHT_GROUP.match(t, i)
+        if g:
+            pending = True
+            i = g.end()
+            continue
+        c = t[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "{":
+            depth += 1
+            if pending:
+                groups.append(depth)
+            pending = False
+        elif c == "}":
+            if groups and groups[-1] == depth:
+                groups.pop()
+            depth -= 1
+        elif not c.isspace():
+            pending = False
+        i += 1
+    return bool(groups)
+
+
+def ells_by_picture(img: Image.Image, t: str):
+    """The reading with the italic l's of the picture that it gives as I or
+    1 written as l again, or None where it stays. Two cases, both decided
+    by the shapes of the letters in the picture (`ell_or_eye`):
+
+    - a superscript in brackets, b^{(I)} or C_k^{(1)}: where every letter
+      that stands between brackets in the picture is an l, and there are
+      as many as the reading has such superscripts;
+    - a bare I, P_I: where the picture has no piece shaped like an I and
+      at least as many shaped like an l as the reading has l's and I's.
+
+    The interaction-picture U_I, an I_1 and the like keep their I: the
+    picture shows the serifs."""
+    pieces = thin_pieces(img)
+    if not pieces:
+        return None
+    kinds = [ell_or_eye(p) for p in pieces]
+    out = t
+
+    # (a piece between two brackets: a thin piece left of it and one right
+    # of it, as high as it at least, no more than 3 pixels away; or one of
+    # them, the other run into the letter before it, for a piece of a
+    # script's size level with the top of its bracket)
+    def bracketed(i):
+        x, y, w, h, _ = pieces[i]
+        left = right = level = False
+        for j, (x2, y2, w2, h2, _) in enumerate(pieces):
+            if j == i or h2 < h or y2 > y + 1 or y2 + h2 < y + h - 1 or w2 > 0.5 * h2:
+                continue
+            near = False
+            if 0 <= x - (x2 + w2) <= 3:
+                left = near = True
+            if 0 <= x2 - (x + w) <= 3:
+                right = near = True
+            if near and y - y2 <= 2:
+                level = True
+        return (left and right) or ((left or right) and level and h <= 9)
+
+    inside = [kinds[i] for i in range(len(pieces)) if 6 <= pieces[i][3] <= 13 and bracketed(i)]
+    scripts = [m_ for m_ in SCRIPT_PAREN.finditer(out)]
+    wrong = [s for s in scripts if s.group(2) != "l"]
+    if wrong and inside and all(k == "l" for k in inside) and len(inside) >= len(scripts):
+        out = SCRIPT_PAREN.sub(lambda s: s.group(1) + "l" + s.group(3), out)
+
+    bare = [b for b in BARE_I.finditer(out) if not in_upright_group(out, b.start())]
+    if bare and "I" not in kinds:
+        ells = len([b for b in re.finditer(r"(?<![\\a-zA-Z])l(?![a-zA-Z])", out) if not in_upright_group(out, b.start())])
+        if kinds.count("l") >= ells + len(bare):
+            for b in reversed(bare):
+                out = out[: b.start()] + "l" + out[b.end() :]
+    return out if out != t else None
+
+
 def set_in_lines(img: Image.Image, written: str, readings):
     """A formula of several lines written as one line, set in its lines
     again: the picture shows as many lines as another reading of it has
@@ -1172,6 +1343,11 @@ def main():
     code = [f for f in files if (dst / f"{f.stem}.tex").exists() and (dst / f"{f.stem}.tex").read_text().startswith("%CODE\n")]
     read_code([f for f in code if not (dst / f"{f.stem}.surya-code").exists()], dst, state)
     read([f for f in math if not (dst / f"{f.stem}.surya").exists()], dst, "surya", 2, state)
+    # (the readings chosen by these rules already are kept: some of them
+    # were chosen once more since, by hand or by a later look at the page)
+    made = {f for f in math if chosen_by_these_rules(dst, f.stem)}
+    after_choice = [f for f in math if f in made]
+    math = [f for f in math if f not in made]
 
     def readings(f):
         first = (dst / f"{f.stem}.tex").read_text().strip()
@@ -1229,6 +1405,18 @@ def main():
         (dst / f"{f.stem}.agree").write_text(("ok\n" if n == 0 else f"check {n}\n") + RULES + "\n")
         doubtful += n > 0
     print(f"  {changed} of {len(math)} equations are written as the page reader's recognizer read them; {doubtful} are listed to check (no two readings agree)", file=sys.stderr, flush=True)
+    # (an italic l the readings give as I or 1: the picture shows its shape)
+    ells = 0
+    for f in math + after_choice:
+        written = dst / f"{f.stem}.best"
+        t = written.read_text().strip() if written.exists() else (dst / f"{f.stem}.tex").read_text().strip()
+        ell = ells_by_picture(Image.open(f), t)
+        if ell is not None:
+            written.write_text(ell + "\n")
+            ells += 1
+        (dst / f"{f.stem}.ell").write_text(ELL_RULE + "\n")
+    if ells:
+        print(f"  {ells} equations had an italic l read as I or 1: l again", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

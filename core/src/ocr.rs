@@ -36,6 +36,9 @@ const COMPARISON: &str = "4: one sign under two names, systems and determinants 
 pub(crate) const CHECK_SCRIPT: &str = include_str!("math_check.py");
 /// The rules its choices are made by (RULES in math_check.py).
 const CHECK_RULES: &str = "rules 7";
+/// The rule for italic l's read as I or 1 (ELL_RULE in math_check.py), in
+/// `KEY.ell`: applied once to whatever reading was chosen.
+const ELL_RULE: &str = "ell 1";
 
 /// Stable name for an image: FNV-1a 64 of its data.
 pub fn key(png_base64: &str) -> String {
@@ -1196,9 +1199,10 @@ fn second_opinion(images: &[&str], out: &mut HashMap<String, Reading>) {
         let math = matches!(out.get(&k), Some(Reading::Latex(_))) && read_correction(&k).is_none();
         // (not chosen yet, or chosen by older rules)
         let chosen = std::fs::read_to_string(dir.join(format!("{k}.agree"))).is_ok_and(|t| t.lines().nth(1) == Some(CHECK_RULES));
+        let ells = std::fs::read_to_string(dir.join(format!("{k}.ell"))).is_ok_and(|t| t.trim() == ELL_RULE);
         // (program code: read once more, by this recognizer)
         let code = matches!(out.get(&k), Some(Reading::Code(_))) && read_code_correction(&k).is_none() && !dir.join(format!("{k}.surya-code")).exists();
-        if ((math && !chosen) || code) && !todo.iter().any(|(t, _)| *t == k) {
+        if ((math && !(chosen && ells)) || code) && !todo.iter().any(|(t, _)| *t == k) {
             todo.push((k, img));
         }
     }
