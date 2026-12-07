@@ -2327,6 +2327,12 @@ fn equation(maths: &[String], beside: &str, key: String) -> Block {
         if number_written_in(&latex).is_none() && !carried {
             tag = tag.or(written);
         }
+        // (… but one that writes a number of its own into the formula
+        // gives the equation that number: the reader saw it on the page,
+        // where the reading may have taken a neighbour's, Zettili's (A.15))
+        if let Some((bare, number)) = number_written_in(&latex) {
+            (latex, tag) = (bare, Some(number));
+        }
     }
     // (… or written into it as it stands beside it on the page: "RR^T =
     // I, (7.18)". Its number, as the equation's: it has its anchor then,
@@ -2823,6 +2829,12 @@ fn number_written_in(latex: &str) -> Option<(String, String)> {
     let unbraced;
     let latex = match latex.trim_end().strip_suffix(")}").and_then(|b| b.rsplit_once("{(")) {
         Some((before, n)) if !n.contains(['(', ')', '{', '}']) => {
+            // (the braces of "\text{(2.141)}" go with their \text)
+            // (… and so does the "\ " of room before it)
+            let before = match before.strip_suffix("\\text") {
+                Some(b) => b.strip_suffix("\\ ").filter(|x| !x.ends_with('\\')).unwrap_or(b),
+                None => before,
+            };
             unbraced = format!("{before} ({n})");
             unbraced.as_str()
         }
