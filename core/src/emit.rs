@@ -1151,7 +1151,10 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
                 }
                 return;
             }
-            let tag = tag.as_ref().map(|t| format!(" \\tag{{{t}}}")).unwrap_or_default();
+            // (not where the formula shows its number itself, as a hand
+            // correction may: "=[\Lambda]. \ \text{(E.74)}", "\text{, (5.159)}",
+            // or at the end of a row of a table of rows)
+            let tag = tag.as_ref().filter(|t| !latex.contains(&format!("({t})"))).map(|t| format!(" \\tag{{{t}}}")).unwrap_or_default();
             out.push_str(&display(&format!("{}{tag}", mend(latex)), math_form()));
             // (changed by the reader: mdBun's mark of that, on the line
             // under the block)
