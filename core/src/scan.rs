@@ -2321,7 +2321,10 @@ fn equation(maths: &[String], beside: &str, key: String) -> Block {
     let written = tag.is_none().then(|| number_written_in(&latex).map(|x| x.1)).flatten();
     if let Some(fixed) = crate::ocr::read_correction(&key) {
         latex = fixed;
-        if number_written_in(&latex).is_none() {
+        // (… unless it carries that number itself, at the end of a row:
+        // "\qquad (7.440) \\ … \qquad (7.441)")
+        let carried = written.as_ref().is_some_and(|n| latex.contains(&format!("({n})")));
+        if number_written_in(&latex).is_none() && !carried {
             tag = tag.or(written);
         }
     }
