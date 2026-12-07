@@ -1185,7 +1185,10 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
         // left it is how it is written again.
         Block::Picture { page, area, alt } if alt == crate::TABLE_READ || alt == crate::TABLE_SET => {
             // (which table: the one just written)
-            let key = out.trim_end().ends_with("</table>").then(|| out.rfind("<!-- pdf2md:table ").and_then(|i| out.get(i + 18..i + 34))).flatten();
+            // (behind mdBun's mark, if the reader changed the table as a whole)
+            let end = out.trim_end();
+            let end = end.rsplit_once('\n').filter(|(_, last)| crate::ocr::mdbun_mark(last).is_some_and(|m| m.len() == last.len())).map_or(end, |(t, _)| t);
+            let key = end.ends_with("</table>").then(|| out.rfind("<!-- pdf2md:table ").and_then(|i| out.get(i + 18..i + 34))).flatten();
             let state = key.and_then(crate::ocr::read_picture_state);
             if state.as_deref() != Some("removed") {
                 let open = if state.is_none() { " open" } else { "" };
@@ -1203,6 +1206,12 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
                 // an earlier reading of it carried over)
                 let read: Vec<Vec<String>> = rows.iter().map(|row| row.iter().map(|cell| render_inlines(&cell.text).replace("<br>\n", "<br>")).collect()).collect();
                 crate::ocr::table_written(key, &read);
+                // (changed by the reader as a whole: written as the reader left it,
+                // with mdBun's mark under it)
+                if let Some((html, mark)) = crate::ocr::read_whole_table(key) {
+                    out.push_str(&format!("{html}\n{mark}\n\n"));
+                    return;
+                }
             }
             // (html, with each cell's text between empty lines: Markdown
             // is read inside it, so links and headings work)

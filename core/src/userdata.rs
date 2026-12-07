@@ -334,6 +334,11 @@ fn table_above(before: &str) -> Option<&str> {
         }
         before = t[..open].trim_end();
     }
+    // (mdBun's mark of a table changed as a whole stands under it)
+    let last = before.rfind('\n').map_or(0, |i| i + 1);
+    if mdbun_mark(&before[last..]).is_some_and(|m| last + m.len() == before.len()) {
+        before = before[..last].trim_end();
+    }
     let table = before.strip_suffix("</table>")?;
     let at = table.rfind(MARK)?;
     let k = table[at + MARK.len()..].get(..16)?;
@@ -344,7 +349,11 @@ fn table_above(before: &str) -> Option<&str> {
 /// and behind the box of its picture if it has one.
 fn under_table(text: &str, k: &str) -> Option<usize> {
     let i = text.find(&format!("<!-- pdf2md:table {k} -->"))?;
-    let end = i + text[i..].find("</table>")? + 8;
+    let mut end = i + text[i..].find("</table>")? + 8;
+    // (behind mdBun's mark of a table changed as a whole)
+    if let Some(m) = text[end..].strip_prefix('\n').and_then(mdbun_mark) {
+        end += 1 + m.len();
+    }
     let rest = &text[end..];
     let lead = rest.len() - rest.trim_start().len();
     let boxed = rest[lead..].starts_with("<details").then(|| rest[lead..].find("</details>")).flatten().filter(|c| rest[lead..lead + c].contains(TABLE_PICTURE));

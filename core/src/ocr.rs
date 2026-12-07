@@ -376,6 +376,11 @@ pub fn marked_tables(text: &str) -> Vec<(String, String)> {
         rest = &rest[i + 18..];
         let Some(k) = rest.get(..16).filter(|k| k.chars().all(|c| c.is_ascii_hexdigit())) else { continue };
         let Some(end) = rest.find("</table>") else { break };
+        // (a table changed as a whole is kept whole, not cell by cell)
+        if table_mark(&rest[end + 8..]).is_some() {
+            rest = &rest[end..];
+            continue;
+        }
         let table = &rest[..end];
         for (r, row) in table.split("<tr>").skip(1).enumerate() {
             let row = row.split("</tr>").next().unwrap_or("");
@@ -390,6 +395,53 @@ pub fn marked_tables(text: &str) -> Vec<(String, String)> {
     out
 }
 
+/// mdBun's mark of a table changed as a whole, on the line under its
+/// `</table>` (`text` begins right behind that): the same mark a changed
+/// equation has (see [`mdbun_mark`]).
+fn table_mark(text: &str) -> Option<&str> {
+    text.strip_prefix("\r\n").or_else(|| text.strip_prefix('\n')).and_then(mdbun_mark)
+}
+
+/// The tables of a Markdown text that carry a key and were changed as a
+/// whole (mdBun's mark under them): key, the table from `<table` to
+/// `</table>`, and the mark. Such a table is kept whole: its rows and
+/// cells may be more or fewer than the reading's.
+pub fn marked_whole_tables(text: &str) -> Vec<(String, String, String)> {
+    let mut out = Vec::new();
+    for (k, html, mark) in keyed_tables(text) {
+        if let Some(m) = mark {
+            out.push((k, html, m));
+        }
+    }
+    out
+}
+
+/// Every table of a Markdown text that carries a key: key, the table from
+/// `<table` to `</table>`, and mdBun's mark under it, if it has one.
+fn keyed_tables(text: &str) -> Vec<(String, String, Option<String>)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("<!-- pdf2md:table ") {
+        rest = &rest[i + 18..];
+        let Some(k) = rest.get(..16).filter(|k| k.chars().all(|c| c.is_ascii_hexdigit())) else { continue };
+        let (Some(open), Some(end)) = (rest.find("<table"), rest.find("</table>")) else { break };
+        if open < end {
+            out.push((k.to_string(), rest[open..end + 8].to_string(), table_mark(&rest[end + 8..]).map(str::to_string)));
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
+/// The reader's table, changed as a whole (`KEY.whole` among the
+/// corrections: the table, and mdBun's mark on its last line).
+pub(crate) fn read_whole_table(k: &str) -> Option<(String, String)> {
+    let t = std::fs::read_to_string(correction_file(&format!("{k}.whole"))?).ok()?;
+    let (html, mark) = t.trim_end().rsplit_once('\n')?;
+    let html = html.trim_end();
+    (html.starts_with("<table") && html.ends_with("</table>") && mdbun_mark(mark).is_some_and(|m| m.len() == mark.len())).then(|| (html.to_string(), mark.to_string()))
+}
+
 /// How the picture under each table that carries a key stands in a
 /// Markdown text: "KEY.picture" and "open" (shown), "closed" (folded away:
 /// `<details>` without `open`) or "removed".
@@ -401,7 +453,12 @@ pub fn marked_table_pictures(text: &str) -> Vec<(String, String)> {
         let Some(k) = rest.get(..16).filter(|k| k.chars().all(|c| c.is_ascii_hexdigit())) else { continue };
         let Some(end) = rest.find("</table>") else { break };
         rest = &rest[end + 8..];
-        let after = rest.trim_start();
+        // (behind mdBun's mark of a table changed as a whole)
+        let after = match table_mark(rest) {
+            Some(m) => &rest[rest.find(m).map_or(0, |i| i + m.len())..],
+            None => rest,
+        };
+        let after = after.trim_start();
         let state = match after.strip_prefix("<details") {
             Some(tag) if tag.split('>').next().is_some_and(|t| t.contains("open")) => "open",
             Some(_) => "closed",
@@ -583,6 +640,8 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
     // table has no reading to compare with).
     let mut cells: HashMap<String, (std::time::SystemTime, String)> = HashMap::new();
     let mut pictures: HashMap<String, (std::time::SystemTime, String)> = HashMap::new();
+    // table -> (time of the file, the table changed as a whole and its mark; none: given back)
+    let mut wholes: HashMap<String, (std::time::SystemTime, Option<(String, String)>)> = HashMap::new();
     if let (Some(written), Ok(entries)) = (&written_then, std::fs::read_dir(dir)) {
         for e in entries.flatten() {
             let p = e.path();
@@ -604,6 +663,26 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
                     }
                 }
             }
+            // (and a table changed as a whole, or given back to the reading:
+            // its mark taken away where the conversion wrote one)
+            for (k, html, mark) in keyed_tables(&text) {
+                let now = mark.map(|m| (html, m));
+                let then = (written.get(&format!("{k}.whole")), written.get(&format!("{k}.wholemark")));
+                let same = match (&now, then) {
+                    (Some((h, m)), (Some(wh), Some(wm))) => same_but_links(wh, &norm(h)) && wm == m,
+                    (None, (None, _)) => true,
+                    _ => false,
+                };
+                if same {
+                    continue;
+                }
+                match wholes.get(&k) {
+                    Some((t, _)) if *t >= time => {}
+                    _ => {
+                        wholes.insert(k, (time, now));
+                    }
+                }
+            }
             // (and the picture under a table: folded away, taken out, or shown again)
             for (id, state) in marked_table_pictures(&text) {
                 if written.get(&id).is_none_or(|w| *w == state) {
@@ -618,10 +697,17 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
             }
         }
     }
-    if (found.is_empty() && cells.is_empty() && pictures.is_empty() && improved.is_empty() && codes.is_empty()) || std::fs::create_dir_all(&cdir).is_err() {
+    if (found.is_empty() && cells.is_empty() && pictures.is_empty() && improved.is_empty() && codes.is_empty() && wholes.is_empty()) || std::fs::create_dir_all(&cdir).is_err() {
         return 0;
     }
     let mut kept = 0;
+    for (k, (_, now)) in &wholes {
+        let file = cdir.join(format!("{k}.whole"));
+        kept += usize::from(match now {
+            Some((html, mark)) => std::fs::write(&file, format!("{html}\n{mark}\n")).is_ok(),
+            None => std::fs::remove_file(&file).is_ok(),
+        });
+    }
     for (k, (_, marked)) in &improved {
         // (as it was kept when it said nothing more)
         let _ = std::fs::remove_file(cdir.join(format!("{k}.improved")));
@@ -732,6 +818,14 @@ pub fn record_written(dir: &std::path::Path, texts: &[&str]) -> std::io::Result<
         for (id, cell) in marked_tables(t) {
             if seen.insert(id.clone()) {
                 s.push_str(&format!("{id}\t{}\n", norm(&cell)));
+            }
+        }
+    }
+    // (and each table changed as a whole: "KEY.whole", and its mark)
+    for t in texts {
+        for (k, html, mark) in marked_whole_tables(t) {
+            if seen.insert(format!("{k}.whole")) {
+                s.push_str(&format!("{k}.whole\t{}\n{k}.wholemark\t{mark}\n", norm(&html)));
             }
         }
     }
@@ -1903,6 +1997,18 @@ mod tests {
                 ("0123456789abcdef.1.1".to_string(), "2.320 and\nmore".to_string()),
             ]
         );
+    }
+
+    #[test]
+    fn a_table_changed_as_a_whole_is_kept_whole() {
+        let mark = "<!-- mdBun:corrected by=\"Ann\" was=\"&lt;table&gt;&#10;&lt;/table&gt;\" -->";
+        let whole = "<table>\n<tr>\n<td>\n\nn\n\n</td>\n</tr>\n</table>";
+        let md = format!("<!-- pdf2md:table 0123456789abcdef -->\n{whole}\n{mark}\n\n<details open>\n<summary>The table as printed</summary>\n\n![x](p.png)\n\n</details>\n\n<!-- pdf2md:table fedcba9876543210 -->\n<table>\n<tr>\n<td>\n\nm\n\n</td>\n</tr>\n</table>\n");
+        // (its cells are no corrections of their own; the other table's are)
+        assert_eq!(marked_tables(&md), [("fedcba9876543210.0.0".to_string(), "m".to_string())]);
+        assert_eq!(marked_whole_tables(&md), [("0123456789abcdef".to_string(), whole.to_string(), mark.to_string())]);
+        // (the picture under it is found behind the mark)
+        assert_eq!(marked_table_pictures(&md)[0], ("0123456789abcdef.picture".to_string(), "open".to_string()));
     }
 
     #[test]
