@@ -56,6 +56,10 @@ pub struct Fix {
     /// the converted text it replaces, and the whole span
     pub was: String,
     pub span: String,
+    /// which time `was` stands in the paragraph as converted it replaces
+    /// (from 0): "t₂" changed twice in one sentence, or a word that a fix
+    /// before it in the paragraph makes, is put back where it was
+    pub nth: usize,
 }
 
 /// A marker the reader put inside a sentence (`<sup>[✎](#mine-3)</sup>`,
@@ -468,7 +472,9 @@ fn collect_file(text: &str, slug_at: &dyn Fn(usize) -> Option<String>) -> UserDa
         let p0 = text[..i].rfind("\n\n").map_or(0, |k| k + 2);
         let p1 = text[i..].find("\n\n").map_or(text.len(), |k| i + k);
         let para = undo_fixes(&text[p0..p1]);
-        data.fixes.push(Fix { slug: slug_at(i), paragraph: fingerprint(&para), was, span: span.to_string() });
+        let head = undo_fixes(&text[p0..i]).len();
+        let nth = occurrences(&para, &was).iter().filter(|&&k| k < head).count();
+        data.fixes.push(Fix { slug: slug_at(i), paragraph: fingerprint(&para), was, span: span.to_string(), nth });
     }
     // markers inside sentences
     for (a, b) in mark_ranges(text) {
@@ -865,14 +871,15 @@ pub fn apply(text: &mut String, data: &UserData, slug: Option<&str>) -> Vec<Note
 }
 
 /// (`book`: the text is book.md's, or a part of it.)
-/// Where the words a fix replaced stand in a paragraph: in its text, not
-/// within a tag (the "1964" of `<a id="ref-feynman-hibbs-1964">`, the words
-/// an earlier fix keeps in its `data-was`) or a link's address
+/// Each place where the words a fix replaced stand in a paragraph: in its
+/// text, not within a tag (the "1964" of `<a id="ref-feynman-hibbs-1964">`,
+/// the words an earlier fix keeps in its `data-was`) or a link's address
 /// (`](15-bibliography.md#ref-zee-2010)`).
-fn find_words(block: &str, was: &str) -> Option<usize> {
+fn occurrences(block: &str, was: &str) -> Vec<usize> {
     if was.is_empty() {
-        return Some(0);
+        return vec![0];
     }
+    let mut out = Vec::new();
     let mut from = 0;
     while let Some(k) = block[from..].find(was).map(|k| from + k) {
         let before = &block[..k];
@@ -883,11 +890,36 @@ fn find_words(block: &str, was: &str) -> Option<usize> {
         });
         let in_address = before.rfind("](").map(|i| &before[i..]).is_some_and(|t| !t.contains(')') && !t.contains(char::is_whitespace));
         if !in_tag && !in_address {
-            return Some(k);
+            out.push(k);
         }
         from = k + was.len();
     }
-    None
+    out
+}
+
+/// Where the text of `block` as converted (its fixes undone) from `at`, of
+/// `len` bytes, stands in `block`, if wholly outside the fixes put back.
+fn outside_fixes(block: &str, at: usize, len: usize) -> Option<usize> {
+    const OPEN: &str = "<span class=\"fix\" data-was=\"";
+    let (mut plain, mut real) = (0usize, 0usize); // where we are: in the text undone, in the block
+    let mut rest = block;
+    loop {
+        let next = rest.find(OPEN);
+        let run = next.unwrap_or(rest.len());
+        if at >= plain && at + len <= plain + run {
+            return Some(real + at - plain);
+        }
+        let i = next?;
+        let span = &rest[i..];
+        let was = unescape(span[OPEN.len()..].split('"').next().unwrap_or(""));
+        let end = span.find("</span>").map_or(span.len(), |c| c + 7);
+        plain += run + was.len();
+        real += i + end;
+        rest = &span[end..];
+        if at < plain {
+            return None;
+        }
+    }
 }
 
 fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) -> Vec<Note> {
@@ -900,8 +932,15 @@ fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) 
         for block in text.clone().split("\n\n") {
             // (the paragraph as converted: a fix put back before this one,
             // near the paragraph's start, changes its first words)
-            if fingerprint(&undo_fixes(block)) == f.paragraph {
-                if let Some(k) = find_words(block, &f.was) {
+            let undone = undo_fixes(block);
+            if fingerprint(&undone) == f.paragraph {
+                // (the time it stood there, as converted, and not inside a
+                // fix put back before it; else, a paragraph converted
+                // otherwise now, the first time it stands outside them)
+                let times = occurrences(&undone, &f.was);
+                let here = times.get(f.nth).and_then(|&k| outside_fixes(block, k, f.was.len()));
+                let first = || times.iter().find_map(|&k| outside_fixes(block, k, f.was.len()));
+                if let Some(k) = here.or_else(first) {
                     let at = pos + k;
                     text.replace_range(at..at + f.was.len(), &f.span);
                     placed = true;
@@ -1391,6 +1430,38 @@ mod tests {
     }
 
     #[test]
+    fn fixes_of_the_same_words_go_back_where_they_were() {
+        // Sakurai's misprint after (2.12): "from t0 to t1, … from t1 to t2,
+        // then from t1 to t2" made "from t0 to t2, … from t0 to t1, then
+        // from t1 to t2". The third fix's "t2" is the one the first fix
+        // makes: put back first, the third went inside it
+        let fix = |was: &str, now: &str| format!("<span class=\"fix\" data-was=\"{}\" data-by=\"Colin\">{now}</span>", was.replace('$', "&#36;").replace('`', "&#96;"));
+        let (t0, t1, t2) = ("$`t_{0}`$", "$`t_{1}`$", "$`t_{2}`$");
+        let converted = format!("# Chapter\n\nEvolution from {t0} to {t1}, then from {t1} to {t2}, then from {t1} to {t2}, a reasonable requirement.\n");
+        let edited = format!("# Chapter\n\nEvolution from {t0} to {}, then {} to {}, then from {t1} to {t2}, a reasonable requirement.\n", fix(t1, t2), fix(&format!("from {t1}"), &format!("from {t0}")), fix(t2, t1));
+        let d = collect_file(&edited, &|_| Some("02-chapter".into()));
+        assert_eq!(d.fixes.iter().map(|f| f.nth).collect::<Vec<_>>(), [0, 0, 0]);
+        let mut new = converted.clone();
+        apply(&mut new, &d, Some("02-chapter"));
+        assert_eq!(new, edited);
+        // (and again from what that wrote)
+        let d = collect_file(&new, &|_| Some("02-chapter".into()));
+        let mut again = converted;
+        apply(&mut again, &d, Some("02-chapter"));
+        assert_eq!(again, edited);
+    }
+
+    #[test]
+    fn the_second_time_words_stand_is_fixed_there() {
+        let edited = "# Chapter\n\nThe cat and the <span class=\"fix\" data-was=\"cat\">dog</span> met.\n";
+        let d = collect_file(edited, &|_| Some("01-chapter".into()));
+        assert_eq!(d.fixes[0].nth, 1);
+        let mut new = "# Chapter\n\nThe cat and the cat met.\n".to_string();
+        apply(&mut new, &d, Some("01-chapter"));
+        assert_eq!(new, edited);
+    }
+
+    #[test]
     fn a_fix_is_redone_in_the_text_not_in_a_tag_or_an_address() {
         // the year of an entry whose anchor has the year too, behind a link
         // whose address has it, and a second fix of the same words
@@ -1400,11 +1471,11 @@ mod tests {
         let mut new = "# Bibliography\n\n<a id=\"ref-feynman-hibbs-1964\"></a>Feynman and Hibbs (1964), see [Sakurai (1964)](15-bibliography.md#ref-sakurai-1964); of 1964 too.\n".to_string();
         assert!(apply(&mut new, &d, Some("15-bibliography")).is_empty());
         assert_eq!(new, edited);
-        assert_eq!(find_words("<a id=\"x-1964\"></a>[in 1964](a.md#y-1964)", "1964"), Some(23));
-        assert_eq!(find_words("if $`a<b`$ and $`c=\"1\"`$ then 1964", "1964"), Some(30));
-        assert_eq!(find_words("<a id=\"x-1964\"></a>none", "1964"), None);
+        assert_eq!(occurrences("<a id=\"x-1964\"></a>[in 1964](a.md#y-1964)", "1964").first(), Some(&23));
+        assert_eq!(occurrences("if $`a<b`$ and $`c=\"1\"`$ then 1964", "1964").first(), Some(&30));
+        assert!(occurrences("<a id=\"x-1964\"></a>none", "1964").is_empty());
         // (words that begin with a tag are found at it)
-        assert_eq!(find_words("so <a id=\"ix-1\">Dirac</a> said", "<a id=\"ix-1\">Dirac</a>"), Some(3));
+        assert_eq!(occurrences("so <a id=\"ix-1\">Dirac</a> said", "<a id=\"ix-1\">Dirac</a>").first(), Some(&3));
     }
 
     #[test]
@@ -1523,7 +1594,7 @@ mod tests {
         let block = format!("{} a b -->\n\n```math\na + b\n```", EQ_FIX);
         let d = UserData {
             eqs: vec![EqFix { slug: Some("02-two".into()), was: "a b".into(), block: block.clone() }],
-            fixes: vec![Fix { slug: Some("02-two".into()), paragraph: fingerprint("The same words here."), was: "same".into(), span: "<span class=\"fix\" data-was=\"same\">very</span>".into() }],
+            fixes: vec![Fix { slug: Some("02-two".into()), paragraph: fingerprint("The same words here."), was: "same".into(), span: "<span class=\"fix\" data-was=\"same\">very</span>".into(), nth: 0 }],
             ..Default::default()
         };
         let mut new = book.clone();
@@ -1547,7 +1618,7 @@ mod tests {
         let span = "<span class=\"fix\" data-was=\"see [Problem 2](02-two.md#problem-2)\" data-by=\"Claude\">do [Problem 2](02-two.md#problem-2)</span>";
         let d = UserData {
             notes: vec![Note { slug: Some("01-one".into()), after: fingerprint("First paragraph, see Problem 2 there."), anchor: None, text: note.into() }],
-            fixes: vec![Fix { slug: Some("01-one".into()), paragraph: fingerprint("First paragraph, see Problem 2 there."), was: "see [Problem 2](02-two.md#problem-2)".into(), span: span.into() }],
+            fixes: vec![Fix { slug: Some("01-one".into()), paragraph: fingerprint("First paragraph, see Problem 2 there."), was: "see [Problem 2](02-two.md#problem-2)".into(), span: span.into(), nth: 0 }],
             ..Default::default()
         };
         let write = |dir: &Path, d: &UserData| {
