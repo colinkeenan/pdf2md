@@ -126,6 +126,28 @@ fn tokens(html: &str) -> Vec<Tok> {
     out
 }
 
+/// The address a saved page was taken from: its canonical link (written by
+/// `tools/ocw-download.py`).
+fn address(html: &str) -> Option<String> {
+    let head = &html[..html.find("<body").unwrap_or(html.len())];
+    let at = head.find("rel=\"canonical\"")?;
+    let tag = &head[head[..at].rfind('<')?..];
+    let tag = &tag[..tag.find('>')?];
+    let href = &tag[tag.find("href=\"")? + 6..];
+    let href = &href[..href.find('"')?];
+    href.starts_with("http").then(|| href.replace("&amp;", "&"))
+}
+
+/// The course's own address, from the address of one of its pages.
+fn course_home(page: &str) -> String {
+    ["/pages/", "/lists/", "/video_galleries/"].iter().find_map(|k| page.find(k).map(|i| format!("{}/", &page[..i]))).unwrap_or_else(|| page.to_string())
+}
+
+/// The line under a file's title that names where it is online.
+fn online(url: &str) -> String {
+    format!("Online: [{url}]({url})\n\n")
+}
+
 fn squeeze(t: &str) -> String {
     t.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -1031,7 +1053,9 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     let by_name: HashMap<String, String> = sections.iter().flat_map(|s| s.items.iter()).filter_map(|(e, f)| Some((e.name.clone()?, format!("{}.md", files[(*f)?].slug)))).collect();
     let link = |href: &str| -> Option<String> { link_name(href).and_then(|n| by_name.get(&n).cloned()) };
     for (k, (_, html)) in plain_pages.iter().enumerate() {
-        files[first_pdf + k].body = markdown(html, 2, &link);
+        // (where the page is online: from it the rest of the course is found)
+        let from = address(html).map(|a| online(&a)).unwrap_or_default();
+        files[first_pdf + k].body = format!("{from}{}", markdown(html, 2, &link));
     }
 
     // the PDFs
@@ -1081,6 +1105,10 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
 
     // the contents
     let mut c = String::new();
+    // (the course online: the address of the first page that names its own)
+    if let Some(a) = pages.iter().chain(&topics_page).find_map(|p| std::fs::read_to_string(p).ok().as_deref().and_then(address)) {
+        c.push_str(&online(&course_home(&a)));
+    }
     for (k, f) in files.iter().skip(1).take(plain_pages.len()).enumerate() {
         c.push_str(&format!("- [{}]({}.md)\n", f.title, f.slug));
         for s in sections.iter().filter(|s| s.page == Some(k)) {
@@ -1276,6 +1304,15 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_address() {
+        let html = "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <link rel=\"canonical\" href=\"https://ocw.mit.edu/courses/8-321-x/pages/syllabus/\">\n  </head>\n  <body><main><a rel=\"canonical\" href=\"https://no\">x</a></main></body></html>";
+        let a = address(html).unwrap();
+        assert_eq!(a, "https://ocw.mit.edu/courses/8-321-x/pages/syllabus/");
+        assert_eq!(course_home(&a), "https://ocw.mit.edu/courses/8-321-x/");
+        assert_eq!(address("<html><body><main>none</main></body></html>"), None);
+    }
 
     #[test]
     fn a_page_as_markdown() {

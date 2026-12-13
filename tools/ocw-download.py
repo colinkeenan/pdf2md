@@ -4,7 +4,7 @@
     tools/ocw-download.py https://ocw.mit.edu/courses/<course>/ "<Course> Downloads"
 
 Saves what each page of the course's menu holds as <page>.html (links made
-whole addresses) and the PDFs each page lists into a folder named after the
+whole addresses, the page's own address as its canonical link) and the PDFs each page lists into a folder named after the
 page ("Lecture Notes", "Assignments"), and what is said in its videos, from
 the caption files of the course's download package. Files that are there
 are kept.
@@ -120,7 +120,7 @@ def main():
             time.sleep(0.2)
         body = re.sub(r'(href|src)="/(?!/)', r'\1="%s/' % HOST, body)
         with open(os.path.join(folder, name + ".html"), "w") as f:
-            f.write('<!DOCTYPE html>\n<html lang="en">\n  <body>\n    <main id="course-content-section">%s</main>\n  </body>\n</html>\n' % body)
+            f.write('<!DOCTYPE html>\n<html lang="en">\n  <head>\n    <link rel="canonical" href="%s/%s/%s/">\n  </head>\n  <body>\n    <main id="course-content-section">%s</main>\n  </body>\n</html>\n' % (url, kind, name, body))
         if not files:
             continue
         sub = os.path.join(folder, title_of(name))
