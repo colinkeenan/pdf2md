@@ -13,12 +13,15 @@ pub fn escape_text(t: &str) -> String {
 
 fn escape(t: &str) -> String {
     let mut s = String::with_capacity(t.len());
-    for c in t.chars() {
+    for (i, c) in t.char_indices() {
         match c {
             '\\' | '*' | '_' | '`' | '$' => {
                 s.push('\\');
                 s.push(c);
             }
+            // (a bracket that a reader would take for a link's: "[He](2s)²",
+            // an electron configuration, is no link to "2s")
+            '[' if t[i + 1..].find(']').is_some_and(|k| !t[i + 1..i + 1 + k].contains('[') && t[i + 2 + k..].starts_with('(')) => s.push_str("\\["),
             '<' => s.push_str("&lt;"),
             '>' => s.push_str("&gt;"),
             c => s.push(c),
@@ -2412,6 +2415,12 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn brackets_that_are_no_link() {
+        assert_eq!(escape_text("[He](2s)2 and [Ar](4s)1"), "\\[He](2s)2 and \\[Ar](4s)1");
+        assert_eq!(escape_text("[a, b] (c) and [0, 1]"), "[a, b] (c) and [0, 1]");
+    }
 
     #[test]
     fn a_box_of_text_is_a_container_around_ordinary_markdown() {
