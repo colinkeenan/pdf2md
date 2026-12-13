@@ -163,13 +163,14 @@ fn parse_page(number: u32, text: &str) -> PageRead {
                 for tag in ["sup", "/sup", "sub", "/sub"] {
                     html = html.replace(&format!("&lt;{tag}&gt;"), &format!("<{tag}>"));
                 }
+                let html = latin_twins(&html);
                 page.blocks.push(Raw { kind, left, top, right, bottom, lines, html, text: Vec::new(), indents: Vec::new() });
             }
             Some("line") => {
                 if let Some(b) = page.blocks.last_mut() {
                     // (marker writes some line ends out as "\n": two lines)
                     let text = line.split_once('\t').map_or("", |x| x.1);
-                    b.text.extend(text.split("\\n").map(str::trim).filter(|t| !t.is_empty()).map(str::to_string));
+                    b.text.extend(text.split("\\n").map(str::trim).filter(|t| !t.is_empty()).map(latin_twins));
                 }
             }
             _ => {}
@@ -2907,6 +2908,45 @@ fn has_words(inl: &[Inline]) -> bool {
     })
 }
 
+/// The Latin letter each Cyrillic letter of the same shape stands for.
+const TWINS: [(char, char); 26] = [
+    ('А', 'A'), ('В', 'B'), ('С', 'C'), ('Е', 'E'), ('Н', 'H'), ('І', 'I'), ('Ј', 'J'), ('К', 'K'), ('М', 'M'), ('О', 'O'), ('Р', 'P'), ('Ѕ', 'S'), ('Т', 'T'),
+    ('Х', 'X'), ('У', 'Y'), ('а', 'a'), ('с', 'c'), ('е', 'e'), ('і', 'i'), ('ј', 'j'), ('о', 'o'), ('р', 'p'), ('ѕ', 's'), ('х', 'x'), ('у', 'y'), ('һ', 'h'),
+];
+
+/// Words the page reader wrote in Cyrillic letters that look like Latin
+/// ones: Zettili's "Туре", "Н" and "В" in a table of the elements, "Р" for
+/// a P term. A word all of whose Cyrillic letters have such a twin is
+/// written in Latin; a word with any other Cyrillic letter is Cyrillic
+/// and stays as it is.
+fn latin_twins(t: &str) -> String {
+    let cyrillic = |c: char| ('\u{400}'..='\u{4FF}').contains(&c);
+    if !t.chars().any(cyrillic) {
+        return t.to_string();
+    }
+    let twin = |c: char| TWINS.iter().find(|(k, _)| *k == c).map(|(_, l)| *l);
+    let mut out = String::with_capacity(t.len());
+    let mut word = String::new();
+    let flush = |word: &mut String, out: &mut String| {
+        if word.chars().filter(|&c| cyrillic(c)).all(|c| twin(c).is_some()) {
+            out.extend(word.chars().map(|c| if cyrillic(c) { twin(c).unwrap_or(c) } else { c }));
+        } else {
+            out.push_str(word);
+        }
+        word.clear();
+    };
+    for c in t.chars() {
+        if c.is_alphabetic() {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
+
 // ---- tables -------------------------------------------------------------
 
 /// The rows and cells of a table as marker read it (`<table>` … `<td>`).
@@ -2933,12 +2973,193 @@ fn read_table(html: &str) -> Option<Vec<Vec<crate::Cell>>> {
         }
     }
     lost_dots(&mut rows);
+    short_rows(&mut rows);
+    letters_not_digits(&mut rows);
+    atoms_as_text(&mut rows);
     let width = |r: &Vec<crate::Cell>| r.iter().map(|c| c.span).sum::<usize>();
     let columns = rows.iter().map(width).max().unwrap_or(0);
     let cells: usize = rows.iter().map(Vec::len).sum();
     let filled = rows.iter().flatten().filter(|c| has_words(&c.text)).count();
     let even = rows.iter().all(|r| width(r) + 1 >= columns);
     (rows.len() >= 2 && columns >= 2 && even && filled * 5 >= cells * 3).then_some(rows)
+}
+
+/// What a cell holds, to tell which column it belongs to.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum CellKind {
+    Empty,
+    Number,
+    Word,
+    Other,
+}
+
+fn cell_kind(c: &crate::Cell) -> CellKind {
+    let t = crate::plain(&c.text);
+    let t = t.trim();
+    if t.is_empty() {
+        CellKind::Empty
+    } else if c.text.iter().all(|i| matches!(i, Inline::Text(_))) && t.chars().all(|c| c.is_ascii_digit() || ".,−-+ ".contains(c)) && t.chars().any(|c| c.is_ascii_digit()) {
+        CellKind::Number
+    } else if c.text.iter().all(|i| matches!(i, Inline::Text(_))) && t.chars().all(char::is_alphabetic) {
+        CellKind::Word
+    } else {
+        CellKind::Other
+    }
+}
+
+/// Rows that marker gave fewer cells than the table has columns: it
+/// leaves out empty cells, and the row's cells moved left under the wrong
+/// headings (Zettili's Table 8.1: only the first element of a shell has
+/// the shell's number, and the others had their Z under "Shell"). The
+/// empty cells are put back where the row's cells then match their
+/// columns best — what the full rows hold in each: numbers, words, or
+/// other things — and at the row's end, as before, where no place fits
+/// better.
+fn short_rows(rows: &mut [Vec<crate::Cell>]) {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if columns < 3 || rows.iter().flatten().any(|c| c.span != 1) {
+        return;
+    }
+    let full: Vec<&Vec<crate::Cell>> = rows.iter().filter(|r| r.len() == columns).collect();
+    if full.len() < 2 {
+        return;
+    }
+    // (what most of the full rows hold in each column)
+    let kinds: Vec<CellKind> = (0..columns)
+        .map(|k| {
+            let mut count: HashMap<CellKind, usize> = HashMap::new();
+            for r in &full {
+                *count.entry(cell_kind(&r[k])).or_default() += 1;
+            }
+            count.into_iter().max_by_key(|(kind, n)| (*n, *kind == CellKind::Empty)).map_or(CellKind::Other, |(kind, _)| kind)
+        })
+        .collect();
+    // (how well a row's cells fit, with its missing cells put in at `at`)
+    let fits = |r: &Vec<crate::Cell>, at: usize| -> usize {
+        let missing = columns - r.len();
+        (0..columns)
+            .filter(|&k| {
+                let kind = if k < at { cell_kind(&r[k]) } else if k < at + missing { CellKind::Empty } else { cell_kind(&r[k - missing]) };
+                kind == kinds[k]
+            })
+            .count()
+    };
+    // (the place that fits most of the short rows best: the same cell is
+    // left out of each of them, also of a row whose own cells would fit
+    // another place as well — a "0" for O fits a column of numbers)
+    let mut votes: HashMap<usize, usize> = HashMap::new();
+    for r in rows.iter().filter(|r| !r.is_empty() && r.len() < columns) {
+        if let Some(at) = (0..r.len()).max_by_key(|&at| (fits(r, at), std::cmp::Reverse(at))).filter(|&at| fits(r, at) > fits(r, r.len())) {
+            *votes.entry(at).or_default() += 1;
+        }
+    }
+    let Some(at) = votes.into_iter().max_by_key(|(at, n)| (*n, std::cmp::Reverse(*at))).map(|(at, _)| at) else { return };
+    for r in rows.iter_mut().filter(|r| !r.is_empty() && r.len() < columns && at < r.len()) {
+        if fits(r, at) > fits(r, r.len()) {
+            for _ in 0..columns - r.len() {
+                r.insert(at, crate::Cell { span: 1, ..Default::default() });
+            }
+        }
+    }
+}
+
+/// A "0" in a column of words (the symbols of the elements): the letter O,
+/// which the page reader took for the figure.
+fn letters_not_digits(rows: &mut [Vec<crate::Cell>]) {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    for k in 0..columns {
+        let filled: Vec<CellKind> = rows.iter().filter_map(|r| r.get(k)).map(cell_kind).filter(|&c| c != CellKind::Empty).collect();
+        let words = filled.iter().filter(|&&c| c == CellKind::Word).count();
+        if filled.len() < 5 || words + 1 < filled.len() {
+            continue;
+        }
+        for r in rows.iter_mut() {
+            if let Some(c) = r.get_mut(k) {
+                if matches!(c.text.as_slice(), [Inline::Text(t)] if t.trim() == "0") {
+                    c.text = vec![Inline::Text("O".into())];
+                }
+            }
+        }
+    }
+}
+
+/// The notation of atoms written as a formula, where the same column has
+/// it as text: marker reads some cells of a table of the elements as text
+/// with raised figures, "[He](2s)<sup>2</sup>", "<sup>1</sup>S<sub>0</sub>",
+/// and the others as formulas, "[He](2s)^2(2p)^1", "^{2}P_{1/2}" — set in
+/// italics there, the "He" of a formula is no element. Such a formula is
+/// written as the text cells are: symbols of elements (a capital and a
+/// small letter), orbitals ("2s"), letters of terms, figures, brackets,
+/// raised figures and lowered ones (a small formula, as the text cells
+/// have them).
+fn atoms_as_text(rows: &mut [Vec<crate::Cell>]) {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    for k in 0..columns {
+        let texts = rows.iter().filter_map(|r| r.get(k)).filter(|c| c.text.iter().any(|i| matches!(i, Inline::Sup(_))) && c.text.iter().all(|i| matches!(i, Inline::Text(_) | Inline::Sup(_)) || matches!(i, Inline::Math(m) if m.starts_with("_{")))).count();
+        if texts == 0 {
+            continue;
+        }
+        for r in rows.iter_mut() {
+            let Some(c) = r.get_mut(k) else { continue };
+            if let [Inline::Math(m)] = c.text.as_slice() {
+                if let Some(text) = atom_text(m) {
+                    c.text = text;
+                }
+            }
+        }
+    }
+}
+
+/// A formula of the notation of atoms as text with raised figures (see
+/// [`atoms_as_text`]); None for any other formula.
+fn atom_text(tex: &str) -> Option<Vec<Inline>> {
+    let t = tex.trim().trim_start_matches("{}");
+    let mut out: Vec<Inline> = Vec::new();
+    let push_text = |out: &mut Vec<Inline>, s: &str| match out.last_mut() {
+        Some(Inline::Text(t)) => t.push_str(s),
+        _ => out.push(Inline::Text(s.to_string())),
+    };
+    let chars: Vec<char> = t.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '^' || c == '_' {
+            // (a raised or lowered group: figures and "/")
+            let (inside, next) = if chars.get(i + 1) == Some(&'{') {
+                let close = chars[i + 2..].iter().position(|&x| x == '}')? + i + 2;
+                (chars[i + 2..close].iter().collect::<String>(), close + 1)
+            } else {
+                (chars.get(i + 1)?.to_string(), i + 2)
+            };
+            if inside.is_empty() || !inside.chars().all(|x| x.is_ascii_digit() || x == '/') {
+                return None;
+            }
+            if c == '^' {
+                out.push(Inline::Sup(inside));
+            } else {
+                out.push(Inline::Math(format!("_{{{inside}}}")));
+            }
+            i = next;
+        } else if c.is_ascii_alphabetic() {
+            // (a symbol of an element, a term's letter, or an orbital's
+            // letter right behind its figure)
+            let word: String = chars[i..].iter().take_while(|x| x.is_ascii_alphabetic()).collect();
+            let after_figure = i > 0 && chars[i - 1].is_ascii_digit();
+            let symbol = word.len() <= 2 && word.starts_with(|x: char| x.is_ascii_uppercase()) && word.chars().skip(1).all(|x| x.is_ascii_lowercase());
+            let orbital = after_figure && word.len() == 1 && "spdf".contains(word.as_str());
+            if !symbol && !orbital {
+                return None;
+            }
+            push_text(&mut out, &word);
+            i += word.len();
+        } else if c.is_ascii_digit() || "()[]= ".contains(c) {
+            push_text(&mut out, &c.to_string());
+            i += 1;
+        } else {
+            return None;
+        }
+    }
+    (out.iter().any(|x| matches!(x, Inline::Sup(_)))).then_some(out)
 }
 
 /// The dots of a series that marker's table reader left out: it writes
@@ -4917,6 +5138,42 @@ fn join_titles(blks: &mut Vec<Blk>, chapter_size: Option<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_table_of_the_elements_is_read_as_the_page_has_it() {
+        // Zettili's Table 8.1 as marker read it: no empty cell for the shell
+        // in the rows after a shell's first, Cyrillic Н and В, "0" for O,
+        // some cells formulas and some text
+        let row = |cells: &[&str]| format!("<tr>{}</tr>", cells.iter().map(|c| format!("<td>{c}</td>")).collect::<String>());
+        let html = format!(
+            "<table><tbody>{}{}{}{}{}{}{}</tbody></table>",
+            row(&["Shell", "Z", "Element", "configuration", "description", "energy (eV)"]),
+            row(&["1", "1", "Н", "(1s)<sup>1</sup>", "<sup>2</sup>S<sub>1/2</sub>", "13.60"]),
+            row(&["2", "He", "<math>(1s)^2</math>", "<math>^{1}S_{0}</math>", "24.58"]),
+            row(&["2", "3", "Li", "<math>[He](2s)^1 = (1s)^2(2s)^1</math>", "<sup>2</sup>S<sub>1/2</sub>", "5.39"]),
+            row(&["5", "В", "<math>[He](2s)^2(2p)^1</math>", "<math>^{2}P_{1/2}</math>", "8.30"]),
+            row(&["8", "0", "<math>[He](2s)^2(2p)^4</math>", "<math>{}^{3}P_{2}</math>", "13.61"]),
+            row(&["3", "11", "Na", "[Ne](3s)<sup>1</sup>", "<sup>2</sup>S<sub>1/2</sub>", "5.14"]),
+        );
+        let rows = read_table(&latin_twins(&html)).unwrap();
+        assert!(rows.iter().all(|r| r.len() == 6));
+        let cell = |r: usize, k: usize| crate::plain(&rows[r][k].text);
+        assert_eq!((cell(2, 0), cell(2, 1), cell(2, 2), cell(2, 5)), ("".into(), "2".into(), "He".into(), "24.58".into()));
+        assert_eq!((cell(1, 2), cell(4, 2), cell(5, 2)), ("H".into(), "B".into(), "O".into()));
+        assert_eq!(rows[4][3].text, vec![Inline::Text("[He](2s)".into()), Inline::Sup("2".into()), Inline::Text("(2p)".into()), Inline::Sup("1".into())]);
+        assert_eq!(rows[4][4].text, vec![Inline::Sup("2".into()), Inline::Text("P".into()), Inline::Math("_{1/2}".into())]);
+        // (a formula of another kind stays one, and so does a real Cyrillic word)
+        assert_eq!(atom_text("x^2 + y^2"), None);
+        assert_eq!(latin_twins("Туре and Дирак"), "Type and Дирак");
+    }
+
+    #[test]
+    fn a_short_row_keeps_its_cells_where_no_place_fits_better() {
+        let row = |cells: &[&str]| format!("<tr>{}</tr>", cells.iter().map(|c| format!("<td>{c}</td>")).collect::<String>());
+        let html = format!("<table><tbody>{}{}{}</tbody></table>", row(&["a", "b", "c"]), row(&["x", "y", "z"]), row(&["p", "q"]));
+        let rows = read_table(&html).unwrap();
+        assert_eq!(rows[2].len(), 2);
+    }
 
     #[test]
     fn the_rule_over_footnotes_and_the_size_of_their_type_are_read_from_the_page() {
