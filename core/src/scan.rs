@@ -2975,6 +2975,7 @@ fn read_table(html: &str) -> Option<Vec<Vec<crate::Cell>>> {
     lost_dots(&mut rows);
     short_rows(&mut rows);
     letters_not_digits(&mut rows);
+    orbital_letters(&mut rows);
     atoms_as_text(&mut rows);
     let width = |r: &Vec<crate::Cell>| r.iter().map(|c| c.span).sum::<usize>();
     let columns = rows.iter().map(width).max().unwrap_or(0);
@@ -3077,6 +3078,31 @@ fn letters_not_digits(rows: &mut [Vec<crate::Cell>]) {
             if let Some(c) = r.get_mut(k) {
                 if matches!(c.text.as_slice(), [Inline::Text(t)] if t.trim() == "0") {
                     c.text = vec![Inline::Text("O".into())];
+                }
+            }
+        }
+    }
+}
+
+/// A column of the letters of orbitals (s, p, d, f, g, h), most of them
+/// small as a book sets them: the page reader made some capitals (S, P,
+/// Zettili's table of the hydrogen levels); they are small as well.
+fn orbital_letters(rows: &mut [Vec<crate::Cell>]) {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let letter = |c: &crate::Cell| match c.text.as_slice() {
+        [Inline::Text(t)] if t.trim().chars().count() == 1 && "spdfghSPDFGH".contains(t.trim()) => t.trim().chars().next(),
+        _ => None,
+    };
+    for k in 0..columns {
+        let letters: Vec<char> = rows.iter().filter_map(|r| r.get(k)).filter_map(letter).collect();
+        let small = letters.iter().filter(|c| c.is_lowercase()).count();
+        if letters.len() < 4 || small * 2 <= letters.len() || small == letters.len() {
+            continue;
+        }
+        for r in rows.iter_mut() {
+            if let Some(c) = r.get_mut(k) {
+                if let Some(l) = letter(c) {
+                    c.text = vec![Inline::Text(l.to_lowercase().to_string())];
                 }
             }
         }
@@ -5165,6 +5191,17 @@ mod tests {
         // (a formula of another kind stays one, and so does a real Cyrillic word)
         assert_eq!(atom_text("x^2 + y^2"), None);
         assert_eq!(latin_twins("Туре and Дирак"), "Type and Дирак");
+    }
+
+    #[test]
+    fn the_letters_of_orbitals_are_small_where_most_of_them_are() {
+        let row = |cells: &[&str]| format!("<tr>{}</tr>", cells.iter().map(|c| format!("<td>{c}</td>")).collect::<String>());
+        let html = format!(
+            "<table><tbody>{}</tbody></table>",
+            [["n", "Orbitals"], ["1", "s"], ["2", "S"], ["", "p"], ["3", "s"], ["", "P"], ["", "d"]].iter().map(|r| row(r)).collect::<String>()
+        );
+        let rows = read_table(&html).unwrap();
+        assert_eq!(rows.iter().map(|r| crate::plain(&r[1].text)).collect::<Vec<_>>(), ["Orbitals", "s", "s", "p", "s", "p", "d"]);
     }
 
     #[test]
