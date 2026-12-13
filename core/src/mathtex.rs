@@ -4717,12 +4717,35 @@ fn stacked_systems(rest: &[MSpan], bars: &[Rule]) -> Option<Vec<f32>> {
 
 /// [`display`], each equation with the area of the page it was built
 /// from (without its number): the place a second reading of it is cut from.
-pub fn display_areas(
-    spans: Vec<MSpan>,
-    bars: &[Rule],
-    right_margin: f32,
-    body: f32,
-) -> Vec<(String, Option<String>, Area)> {
+pub fn display_areas(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32) -> Vec<(String, Option<String>, Area)> {
+    // (a brace under terms of a formula, its label and what it braces are
+    // made one piece on the formula's line: the place of the equation, of
+    // which a picture is read a second time, still takes in the brace and
+    // the label under it, which the page has there)
+    let (made, _) = underbraces(spans.clone(), bars);
+    let kept = |s: &MSpan| made.iter().any(|m| m.text == s.text && m.left == s.left && m.right == s.right && m.top == s.top && m.bottom == s.bottom);
+    let merged: Vec<MSpan> = spans.iter().filter(|s| !kept(s)).cloned().collect();
+    let mut out = built_displays(spans, bars, right_margin, body);
+    if !merged.is_empty() {
+        for e in out.iter_mut().filter(|e| e.0.contains("\\underbrace")) {
+            let a = e.2;
+            let under: Vec<MSpan> = merged
+                .iter()
+                .filter(|s| {
+                    let x = (s.left + s.right) / 2.0;
+                    x >= a[0] - 1.0 && x <= a[2] + 1.0 && s.cy() >= a[1] - body && s.cy() <= a[3] + 4.0 * body
+                })
+                .cloned()
+                .collect();
+            if !under.is_empty() {
+                e.2 = both(a, bounds(&under, &[]));
+            }
+        }
+    }
+    out
+}
+
+fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32) -> Vec<(String, Option<String>, Area)> {
     let (tags, rest): (Vec<MSpan>, Vec<MSpan>) = spans
         .into_iter()
         .partition(|s| tag_of(&s.text).is_some() && s.right >= right_margin - 1.5 * body);
@@ -5764,6 +5787,11 @@ mod groups_accents_underbraces {
             build_with(&v, &bars),
             "R \\equiv \\underbrace{\\partial \\Gamma_{ij} - \\partial \\Gamma}_{\\text{(A)}} + \\underbrace{\\Gamma_{ij} - \\Gamma}_{\\text{(B)}} ."
         );
+        // (the equation's place takes in the braces and their labels: the
+        // picture read a second time shows them, as the page does)
+        let built = display_areas(v, &bars, 600.0, 15.0);
+        assert_eq!(built.len(), 1);
+        assert!(built[0].2[3] >= 207.0, "{:?}", built[0].2);
     }
 }
 
