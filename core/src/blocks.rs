@@ -1336,25 +1336,28 @@ fn framed_title(doc: &Doc, page: &crate::layout::Page, l: &Line, st: &Stats) -> 
     Some(out)
 }
 
-/// A frame around a part of a displayed equation of one line, the line
-/// beginning left of the frame (Baumann (2.95): "ṅ/n = −3 ȧ/a ⇒" and the
-/// framed "n(t) ∝ a⁻³", then a full stop and the number): the equation, the
+/// A frame around a part of a displayed equation, the equation going on
+/// left or right of the frame (Baumann (2.95): "ṅ/n = −3 ȧ/a ⇒" and the
+/// framed "n(t) ∝ a⁻³", then a full stop and the number; (7.82): the
+/// framed formula, then "(k < k_eq),"): the equation, the
 /// framed part `\boxed`. The parts before, in and after the frame are each
 /// built as a formula. None where the frame holds no such part, or any
 /// piece of the line crosses the frame.
 fn framed_part(doc: &Doc, lines: &[Line], (left, right, top, bottom): (f32, f32, f32, f32), st: &Stats) -> Option<Found> {
-    let over: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].top >= top - 3.0 && lines[i].top < bottom).collect();
-    let [i] = over[..] else { return None };
-    let l = &lines[i];
-    if l.left >= left - 3.0 || l.size >= 1.3 * st.body {
+    // (the lines in the frame's height: the formula's line, and the pieces
+    // of a tall bracket or an integral's limit as lines of their own)
+    let over: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].top >= top - 3.0_f32.max(0.5 * lines[i].size) && lines[i].top < bottom).collect();
+    let (&first, &last) = (over.first()?, over.last()?);
+    if last + 1 - first != over.len() || over.iter().any(|&i| lines[i].size >= 1.3 * st.body) {
         return None;
     }
-    // (the lines above and under it are no part of the equation)
-    if lines.iter().enumerate().any(|(j, m)| j != i && m.top + m.size > top - 0.3 * l.size && m.top < bottom + 0.3 * l.size) {
+    let size = over.iter().map(|&i| lines[i].size).fold(0.0, f32::max);
+    // (the lines above and under them are no part of the equation)
+    if lines.iter().enumerate().any(|(j, m)| !over.contains(&j) && m.top + m.size > top - 0.3 * size && m.top < bottom + 0.3 * size) {
         return None;
     }
     let mut parts: [Vec<&crate::layout::Span>; 3] = [Vec::new(), Vec::new(), Vec::new()];
-    for s in l.spans.iter().filter(|s| !s.text.trim().is_empty()) {
+    for s in over.iter().flat_map(|&i| lines[i].spans.iter()).filter(|s| !s.text.trim().is_empty()) {
         if s.right() <= left + 1.0 {
             parts[0].push(s);
         } else if s.left >= left - 1.0 && s.right() <= right + 1.0 {
@@ -1365,13 +1368,17 @@ fn framed_part(doc: &Doc, lines: &[Line], (left, right, top, bottom): (f32, f32,
             return None;
         }
     }
-    if parts[0].is_empty() || parts[1].is_empty() || !parts[1].iter().any(|s| doc.is_math(s)) {
-        return None;
-    }
     let number = parts[2].iter().find_map(|s| mathtex::tag_of(s.text.trim()));
     parts[2].retain(|s| mathtex::tag_of(s.text.trim()).is_none());
+    // (a part outside the frame: before it, or after it more than the
+    // comma or full stop that closes the equation, "(k < k_eq)," after
+    // the framed (7.82))
+    let after = parts[2].iter().any(|s| !s.text.trim().chars().all(|c| ".,;:".contains(c)));
+    if (parts[0].is_empty() && !after) || parts[1].is_empty() || !parts[1].iter().any(|s| doc.is_math(s)) {
+        return None;
+    }
     let mut latex = String::new();
-    let mut last: Option<f32> = None;
+    let mut prev_end: Option<f32> = None;
     for (k, part) in parts.iter().enumerate() {
         if part.is_empty() {
             continue;
@@ -1379,11 +1386,11 @@ fn framed_part(doc: &Doc, lines: &[Line], (left, right, top, bottom): (f32, f32,
         let (a, b) = (part.iter().map(|s| s.left).fold(f32::MAX, f32::min), part.iter().map(|s| s.right()).fold(f32::MIN, f32::max));
         // (a wide gap between two parts, as after "⇒", is a quad; the
         // frame's own margin is none)
-        if let Some(end) = last {
-            latex.push_str(if (if k == 1 { left } else { a }) - end >= 0.8 * l.size { " \\quad " } else { " " });
+        if let Some(end) = prev_end {
+            latex.push_str(if (if k == 1 { left } else { a }) - end >= 0.8 * size { " \\quad " } else { " " });
         }
-        last = Some(if k == 1 { right } else { b });
-        let bars: Vec<Rule> = l.bars.iter().filter(|r| r.left >= a - 1.0 && r.right <= b + 1.0).copied().collect();
+        prev_end = Some(if k == 1 { right } else { b });
+        let bars: Vec<Rule> = over.iter().flat_map(|&i| lines[i].bars.iter()).filter(|r| r.left >= a - 1.0 && r.right <= b + 1.0).copied().collect();
         let eqs = mathtex::display(part.iter().map(|s| MSpan::new(doc, s)).collect(), &bars, st.right, st.body);
         let [(tex, _)] = &eqs[..] else { return None };
         if tex.is_empty() {
@@ -1392,7 +1399,7 @@ fn framed_part(doc: &Doc, lines: &[Line], (left, right, top, bottom): (f32, f32,
         latex.push_str(&if k == 1 { format!("\\boxed{{{tex}}}") } else { tex.clone() });
     }
     let area = Figure { left, right, top, bottom };
-    Some((i, i + 1, Some(Block::Equation { latex, tag: number, source: None, place: None }), area, false))
+    Some((first, last + 1, Some(Block::Equation { latex, tag: number, source: None, place: None }), area, false))
 }
 
 /// Text in a frame of drawn lines, or in a grid of them: a table, whose
@@ -1424,7 +1431,9 @@ fn grid_tables(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
             // whose lower line ends in "ρ −" and the comma)
             let closing = |s: &crate::layout::Span| s.left >= right - 1.0 && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| ".,;:".contains(c));
             let ends = l.spans.iter().filter(|s| !closing(s)).map(|s| s.right()).fold(l.left, f32::max);
-            l.top >= top - 3.0 && l.top < bottom && ((l.left >= left - 3.0 && l.left < right && (ends <= right + 0.6 * l.size || (out.len() == 1 && mathtex::tag_of(&out[0]).is_some()))) || number_only)
+            // (or a little over it: the upper limit of an integral sign that
+            // stands taller than the frame's margin, Baumann (7.43))
+            l.top >= top - 3.0_f32.max(0.5 * l.size) && l.top < bottom && ((l.left >= left - 3.0 && l.left < right && (ends <= right + 0.6 * l.size || (out.len() == 1 && mathtex::tag_of(&out[0]).is_some()))) || number_only)
         };
         if std::env::var_os("PDF2MD_TABLEDEBUG").is_some() {
             eprintln!("GRID {left:.0}..{right:.0} x {top:.0}..{bottom:.0} ({} x {})", g.xs.len() - 1, g.ys.len() - 1);
