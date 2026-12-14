@@ -3916,7 +3916,11 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
             let next_top = (i + 1 < end && !disp[i + 1]).then(|| lines[i + 1].top);
             // (a displayed equation, or a line that is nothing but a formula read from an image)
             let only_formula = |l: &Line| l.spans.iter().any(|s| s.tex.is_some()) && l.spans.iter().all(|s| s.tex.is_some() || s.text.trim().is_empty());
-            let before_display = i + 1 < end && (disp[i + 1] || only_formula(&lines[i + 1]));
+            // (… or an equation in a frame, built from it: the sentence that
+            // leads up to it is no heading, Baumann's "… we then find" over
+            // the boxed (6.197))
+            let boxed_next = panels.iter().any(|p| p.0 == i + 1 && matches!(p.2, Some(Block::Equation { .. })));
+            let before_display = i + 1 < end && (disp[i + 1] || only_formula(&lines[i + 1]) || boxed_next);
             // A row of pictures side by side with a line of names under
             // them, one name under each (portraits): each picture and its
             // name are one cell of a row, as on the page. Left as they
