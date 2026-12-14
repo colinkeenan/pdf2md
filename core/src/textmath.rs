@@ -69,7 +69,7 @@ fn is_greek(c: char) -> bool {
 
 /// Relations, operators and brackets that prose never uses.
 fn is_operator(c: char) -> bool {
-    "=≈≡≠≤≥→←↔⇒⇄∠∼≃≅∝±∓×∞∂∇∑∫√⟨⟩〈〉\u{2329}\u{232a}|ħℏћ∈⊗⊕≪≫∥⊥".contains(c)
+    "=≈≡≠≤≥→←↔⇒⇄∠∼≃≅∝±∓×∞∂∇∑∫√⟨⟩〈〉\u{2329}\u{232a}|ħℏћ∈∉⊗⊕≪≫∥⊥".contains(c)
 }
 
 fn is_sure(c: char) -> bool {

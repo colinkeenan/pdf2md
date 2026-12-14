@@ -211,6 +211,7 @@ pub fn sym(c: char) -> Option<&'static str> {
         '≡' => "\\equiv ",
         '∝' => "\\propto ",
         '∈' => "\\in ",
+        '∉' => "\\notin ",
         '⊙' => "\\odot ",
         '⊗' => "\\otimes ",
         '⊕' => "\\oplus ",
@@ -249,8 +250,67 @@ fn accent_after(c: char) -> Option<&'static str> {
     }
 }
 
+/// A letter that comes with its hat, tilde, bar or dot as one character
+/// (ê of a text font, where TeX's accent and letter were put together):
+/// the letter and the accent typed after it, so that it is `\hat{e}`.
+fn split_accented(c: char) -> Option<(char, char)> {
+    const HAT: &str = "âêîôûŷẑĉĝĥĵŝŵÂÊÎÔÛŶẐĈĜĤĴŜŴ";
+    const TILDE: &str = "ãẽĩõũỹñÃẼĨÕŨỸÑ";
+    const BAR: &str = "āēīōūȳĀĒĪŌŪȲ";
+    const DOT: &str = "ȧḃċḋėḟġḣṁṅȯṗṙṡṫẇẋẏż";
+    for (set, accent) in [(HAT, '\u{302}'), (TILDE, '\u{303}'), (BAR, '\u{304}'), (DOT, '\u{307}')] {
+        if set.contains(c) {
+            let base = match c {
+                'â' | 'ã' | 'ā' | 'ȧ' => 'a',
+                'Â' | 'Ã' | 'Ā' => 'A',
+                'ê' | 'ẽ' | 'ē' | 'ė' => 'e',
+                'Ê' | 'Ẽ' | 'Ē' => 'E',
+                'î' | 'ĩ' | 'ī' => 'i',
+                'Î' | 'Ĩ' | 'Ī' => 'I',
+                'ô' | 'õ' | 'ō' | 'ȯ' => 'o',
+                'Ô' | 'Õ' | 'Ō' => 'O',
+                'û' | 'ũ' | 'ū' => 'u',
+                'Û' | 'Ũ' | 'Ū' => 'U',
+                'ŷ' | 'ỹ' | 'ȳ' | 'ẏ' => 'y',
+                'Ŷ' | 'Ỹ' | 'Ȳ' => 'Y',
+                'ẑ' | 'ż' => 'z',
+                'Ẑ' => 'Z',
+                'ĉ' | 'ċ' => 'c',
+                'Ĉ' => 'C',
+                'ĝ' | 'ġ' => 'g',
+                'Ĝ' => 'G',
+                'ĥ' | 'ḣ' => 'h',
+                'Ĥ' => 'H',
+                'ĵ' => 'j',
+                'Ĵ' => 'J',
+                'ŝ' | 'ṡ' => 's',
+                'Ŝ' => 'S',
+                'ŵ' | 'ẇ' => 'w',
+                'Ŵ' => 'W',
+                'ñ' | 'ṅ' => 'n',
+                'Ñ' => 'N',
+                'ḃ' => 'b',
+                'ḋ' => 'd',
+                'ḟ' => 'f',
+                'ṁ' => 'm',
+                'ṗ' => 'p',
+                'ṙ' => 'r',
+                'ṫ' => 't',
+                'ẋ' => 'x',
+                _ => return None,
+            };
+            return Some((base, accent));
+        }
+    }
+    None
+}
+
 pub(crate) fn chars_tex(t: &str) -> String {
     let t = t.replace(". . .", "…").replace("...", "…");
+    let t: String = t.chars().flat_map(|c| match split_accented(c) {
+        Some((base, accent)) => vec![base, accent],
+        None => vec![c],
+    }).collect();
     let mut out = String::new();
     // (where the last sign written begins: an accent typed after it, the
     // tilde of "0̃", goes over it)
@@ -1682,6 +1742,10 @@ fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
                 // over the letter's index — it begins well inside the letter)
                 // (so does a hat or a tilde over an f, which leans furthest)
                 let leans = !matches!(name, "vec" | "not") && spans[j].size >= 0.9 * a.size && a.left < spans[j].right - 0.15 * a.size && mid - spans[j].right <= 0.15 * a.size;
+                // (an f leans furthest: in MathTime its hat begins just
+                // inside the f's box, the rest of it behind)
+                let f_leans = !matches!(name, "vec" | "not") && spans[j].text.trim_end().ends_with('f') && spans[j].size >= 0.9 * a.size && a.left < spans[j].right && mid - spans[j].right <= 0.3 * a.size;
+                let leans = leans || f_leans;
                 spans[j].left <= mid && (spans[j].right >= mid || leans) && ((spans[j].top - a.top).abs() <= 0.75 * a.size || drawn_over)
             })
             // (of a letter and its index, both under the accent's middle,
@@ -5692,6 +5756,13 @@ mod groups_accents_underbraces {
             build(&v),
             "\\left. \\begin{aligned} uu &= + 1 \\text{ for electron states } \\\\ &= - 1 \\text{ for positron states } \\end{aligned} \\right\\} = \\epsilon"
         );
+    }
+
+    #[test]
+    fn letter_with_its_accent_in_one_character() {
+        assert_eq!(chars_tex("ê"), "\\hat{e}");
+        assert_eq!(chars_tex("Ê"), "\\hat{E}");
+        assert_eq!(chars_tex("ẋ"), "\\dot{x}");
     }
 
     #[test]

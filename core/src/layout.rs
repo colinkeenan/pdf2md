@@ -4294,6 +4294,56 @@ pub fn parse_xml_with(xml: &str, lost: &HashMap<String, bool>) -> Result<Doc, St
 
     let size_of = |s: &Span| fonts.get(s.font).map_or(s.height, |f| f.size);
 
+    // ħ drawn as an italic h with a small minus sign over the top of its
+    // stem (Zangwill's MathTime fonts have no ħ): the two are one letter.
+    // Left apart, the minus stood as an exponent of the h or of the letter
+    // before it ("i h^{-}", "e^{-} h"), and in a sentence on a line of its own.
+    let math_font = |s: &Span| fonts.get(s.font).is_some_and(|f| f.math);
+    for (_, _, _, spans) in pages.iter_mut() {
+        let mut gone = vec![false; spans.len()];
+        for m in 0..spans.len() {
+            let bar = &spans[m];
+            if bar.text.trim() != "\u{2212}" || !math_font(bar) {
+                continue;
+            }
+            let (bc, bs) = (bar.top + 0.5 * bar.height, size_of(bar));
+            let h = (0..spans.len()).find(|&k| {
+                let s = &spans[k];
+                let hs = size_of(s);
+                k != m && !gone[k] && s.text.starts_with('h') && math_font(s) && bs <= 0.85 * hs
+                    && (bar.left - s.left).abs() <= 0.3 * hs
+                    && bar.left + bar.width <= s.left + 0.9 * hs
+                    && bc >= s.top && bc <= s.top + 0.6 * s.height
+            });
+            if let Some(k) = h {
+                spans[k].text.replace_range(0..1, "ħ");
+                gone[m] = true;
+            }
+        }
+        // ∉ drawn as ∈ with a slash of the math letters over it: one sign
+        // (left apart, "r = 0 ∈ / V")
+        for m in 0..spans.len() {
+            let slash = &spans[m];
+            if slash.text.trim() != "/" || !math_font(slash) || gone[m] {
+                continue;
+            }
+            let (sx, sy) = (slash.left + 0.5 * slash.width, slash.top + 0.5 * slash.height);
+            let on = (0..spans.len()).find(|&k| {
+                let s = &spans[k];
+                k != m && s.text.trim() == "∈" && sx > s.left && sx < s.left + s.width && sy > s.top && sy < s.top + s.height
+            });
+            if let Some(k) = on {
+                spans[k].text = spans[k].text.replace('∈', "∉");
+                gone[m] = true;
+            }
+        }
+        let mut i = 0;
+        spans.retain(|_| {
+            i += 1;
+            !gone[i - 1]
+        });
+    }
+
     // Body size: count characters per font size, take the most common.
     let mut counts: Vec<(f32, usize)> = Vec::new();
     for (_, _, _, spans) in &pages {
