@@ -259,7 +259,26 @@ impl FontInfo {
         }
         // (the first signs of the AMS symbol font: the centred dot of p·y)
         if upper.starts_with("MSAM") {
-            let sign = *["⊡", "⊞", "⊠", "□", "■", "·", "◊", "⧫"].get(self.slot(code)? as usize)?;
+            // (… and the signs of relations amssymb.sty puts there: ≳ at "26,
+            // where a font without a table gives "&", Baumann (2.117))
+            let sign = match self.slot(code)? {
+                slot @ 0..=7 => ["⊡", "⊞", "⊠", "□", "■", "·", "◊", "⧫"][slot as usize],
+                0x25 => "≿",
+                0x26 => "≳",
+                0x27 => "⪆",
+                0x29 => "∴",
+                0x2A => "∵",
+                0x2D => "≾",
+                0x2E => "≲",
+                0x2F => "⪅",
+                0x35 => "≦",
+                0x36 => "⩽",
+                0x37 => "≶",
+                0x3D => "≧",
+                0x3E => "⩾",
+                0x3F => "≷",
+                _ => return None,
+            };
             return known.trim().is_empty().then(|| sign.to_string());
         }
         // (any other font of TeX's: as pdftohtml gave it)
@@ -339,6 +358,18 @@ fn symbol(name: &str) -> Option<(&'static str, bool)> {
         "greatermuch" => "≫",
         "lessmuch" => "≪",
         "similarequal" => "≃",
+        // (signs of the AMS fonts, by their names there: MSAM10 without a
+        // table, where the code of "≳" is that of "&", Baumann (2.117))
+        "greaterorsimilar" => "≳",
+        "lessorsimilar" => "≲",
+        "greaterorapproxeql" => "⪆",
+        "lessorapproxeql" => "⪅",
+        "greaterorequalslant" => "⩾",
+        "lessorequalslant" => "⩽",
+        "greaterorless" => "≷",
+        "lessorgreater" => "≶",
+        "therefore" => "∴",
+        "because" => "∵",
         "similar" => "∼",
         "approxequal" => "≈",
         "equivalence" => "≡",
@@ -525,6 +556,11 @@ fn font_info(doc: &Document, font: &Dictionary) -> FontInfo {
     // (the nameless font of blackboard capitals)
     if info.base.is_empty() && !info.wide {
         info.misnamed = info.names.keys().any(|&code| info.slot_text(code).is_some());
+    }
+    // (the AMS font of signs without any table: pdftohtml gives its
+    // codes as the letters of those places, "&" for ≳)
+    if info.unicode.is_none() && info.base.to_uppercase().starts_with("MSAM") {
+        info.misnamed = true;
     }
     if !info.misnamed && (tex_font(&info.base) || info.base.to_uppercase().starts_with("MSAM")) {
         info.misnamed = gaps.iter().any(|&code| !info.blanks.contains(&code) && info.slot_text(code).is_some_and(|t| !t.trim().is_empty()));
