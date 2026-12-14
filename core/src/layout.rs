@@ -1876,15 +1876,19 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                 // (a side is cut only where the curve runs far past it)
                 // (and one drawn off the page is no piece, as below, before it is cut)
                 let off = b - t > 1200.0 || t < -50.0;
-                const REACH: f32 = 12.0;
+                // (a filled shape, not a stroke, shows only within its frame: cut at it,
+                // the shading of a sphere drawn far wider, Baumann Fig. A.8)
+                let reach: f32 = if tag.contains("stroke=") { 12.0 } else { 0.0 };
                 const FAR: f32 = 60.0;
                 let (l, r, t, b) = match frame {
                     Some(f) if paper && (l < f.0 - 1.0 || r > f.1 + 1.0 || t < f.2 - 1.0 || b > f.3 + 1.0) => (l.max(f.0), r.min(f.1), t.max(f.2), b.min(f.3)),
-                    Some(f) if l < f.0 - FAR || r > f.1 + FAR || t < f.2 - FAR || b > f.3 + FAR => (
-                        if l < f.0 - FAR { f.0 - REACH } else { l },
-                        if r > f.1 + FAR { f.1 + REACH } else { r },
-                        if t < f.2 - FAR { f.2 - REACH } else { t },
-                        if b > f.3 + FAR { f.3 + REACH } else { b },
+                    Some(f) if l < f.0 - FAR || r > f.1 + FAR || t < f.2 - 1.0 || b > f.3 + FAR => (
+                        if l < f.0 - FAR { f.0 - reach } else { l },
+                        if r > f.1 + FAR { f.1 + reach } else { r },
+                        // (over the frame no axis numbers stand: cut at it, the curves
+                        // leaving a plot's top came near the running head, Fig. 5.6)
+                        if t < f.2 - 1.0 { f.2 } else { t },
+                        if b > f.3 + FAR { f.3 + reach } else { b },
                     ),
                     _ => (l, r, t, b),
                 };
@@ -2294,9 +2298,16 @@ fn take_figure_labels(doc: &mut Doc) {
                         && !page.lines.iter().any(|o| !std::ptr::eq(o, line) && (o.top - line.top).abs() < 1.6 * m && o.left < line.right + m && o.right > line.left - m)
                 })
                 .collect();
+            let first_top = page.lines.iter().map(|l| l.top).fold(f32::MAX, f32::min);
             for (li, line) in page.lines.iter_mut().enumerate() {
                 // the picture's caption ("Fig. 3.6 …", "Table 5.1 …") is text
                 if crate::links::starts_like_caption(&plain_text(line)) {
+                    continue;
+                }
+                // (nor is the page's first line, wholly over the picture, a
+                // label of it: the running head and the page's number,
+                // Baumann p. 195 over the two plots of Fig. 5.6)
+                if line.top <= first_top + 0.5 && line.top + line.size <= f.top + 1.0 {
                     continue;
                 }
                 // "(a)" over this picture and under another one names the
@@ -2341,7 +2352,12 @@ fn take_figure_labels(doc: &mut Doc) {
                         label.extend(more);
                     }
                     let chars: usize = label.iter().map(|k| k.text.trim().chars().count()).sum();
-                    chars <= if label.len() > 1 { 4 } else { 3 }
+                    // (or a value named, "λ = 10⁵" at the end of a curve)
+                    let mut parts: Vec<&&Span> = label.iter().collect();
+                    parts.sort_by(|a, b| a.left.total_cmp(&b.left));
+                    let text: String = parts.iter().map(|k| k.text.trim()).collect();
+                    let named = text.split_once('=').is_some_and(|(name, value)| (1..=2).contains(&name.trim().chars().count()) && !value.trim().is_empty() && value.trim().chars().all(|c| c.is_ascii_digit() || c == '.' || c == '−'));
+                    (chars <= if label.len() > 1 { 4 } else { 3 } || (named && chars <= 8))
                         && spans
                             .iter()
                             .filter(|o| !label.iter().any(|k| std::ptr::eq(*k, *o)) && !inside(o))
@@ -2351,8 +2367,28 @@ fn take_figure_labels(doc: &mut Doc) {
                 // (where the piece taken last ends, and how many letters
                 // were taken for standing right behind such a piece)
                 let mut taken: Option<f32> = None;
+                // (and where the piece taken last begins, for the label's
+                // words in front of it: "Cladding" before "(n₂)" at a
+                // drawing's left, Zangwill Fig. 19.13)
+                let mut taken_from: Option<f32> = None;
+                // (… a label whose piece nearest the picture is in it or across its edge)
+                let mut from_inside = false;
                 let mut chained = 0;
-                for s in spans.iter() {
+                // (the pieces nearest the picture first, outwards on each
+                // side: a label's piece at its edge widens it for the rest,
+                // the "10" of "10⁻¹" left of a plot whose "−1" touches it)
+                let middle = (f.left + f.right) / 2.0;
+                let mut order: Vec<usize> = (0..spans.len()).collect();
+                order.sort_by(|&a, &b| {
+                    let (sa, sb) = (&spans[a], &spans[b]);
+                    match (sa.right() <= middle, sb.right() <= middle) {
+                        (true, true) => sb.right().total_cmp(&sa.right()),
+                        (false, false) => a.cmp(&b),
+                        (x, _) => if x { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater },
+                    }
+                });
+                for &si in &order {
+                    let s = &spans[si];
                     // (… or a letter or two of its lettering across the picture's edge, within
                     // its height, as the picture stands with the labels taken
                     // so far: the index of the label at its corner)
@@ -2360,8 +2396,8 @@ fn take_figure_labels(doc: &mut Doc) {
                     // plot's corner, Baumann Fig. 2.6)
                     // (a line of numbers only, the axis's row of them: a
                     // figure of a formula beside a picture stays there)
-                    let figures = |s: &Span| { let n = s.text.trim(); !n.is_empty() && n.chars().count() <= 4 && n.chars().all(|c| c.is_ascii_digit() || c == '.') };
-                    let number = figures(s) && spans.iter().all(|o| o.text.trim().is_empty() || figures(o));
+                    let figures = |s: &Span| { let n = s.text.trim().trim_start_matches(['−', '-']); !n.is_empty() && n.chars().count() <= 4 && n.chars().all(|c| c.is_ascii_digit() || c == '.') };
+                    let number = figures(s) && spans.iter().all(|o| matches!(o.text.trim(), "" | "−" | "-") || figures(o));
                     let across = ((pi(s) || lettering.get(s.font).copied().unwrap_or(false)) && s.text.trim().chars().count() <= 3 || number) && s.left <= f.right + 1.0 && s.right() >= f.left - 1.0 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0;
                     let inside = inside(s) || across;
                     let near = s.left < r && s.right() > l && s.top < b && s.bottom() > t;
@@ -2371,21 +2407,26 @@ fn take_figure_labels(doc: &mut Doc) {
                     // picture: "(" at its edge, and "R, B)" right behind it)
                     let count = s.text.trim().chars().count();
                     let follows = !inside && !around && count <= 4 && chained + count <= 6 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0 && taken.is_some_and(|x| s.left >= x - 1.0 && s.left - x < 0.35 * m);
-                    if follows {
+                    let words = s.text.split_whitespace().count().max(1);
+                    let precedes = !inside && !around && !follows && from_inside && (1..=2).contains(&words) && count <= 12 && chained + count <= 14 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0 && s.right() <= middle && taken_from.is_some_and(|x| s.right() <= x + 1.0 && x - s.right() < 0.35 * m);
+                    if follows || precedes {
                         chained += count;
                     }
                     let s = s.clone();
-                    if inside || around || follows {
+                    if inside || around || follows || precedes {
                         taken = Some(s.right());
+                        taken_from = Some(s.left);
+                        from_inside = inside || (precedes && from_inside);
                         f.left = f.left.min(s.left);
                         f.right = f.right.max(s.right());
                         f.top = f.top.min(s.top);
                         f.bottom = f.bottom.max(s.bottom());
                     } else {
-                        kept.push(s);
+                        kept.push((si, s));
                     }
                 }
-                line.spans = kept;
+                kept.sort_by_key(|(si, _)| *si);
+                line.spans = kept.into_iter().map(|(_, s)| s).collect();
             }
             page.lines.retain(|l| !l.spans.is_empty());
         }
