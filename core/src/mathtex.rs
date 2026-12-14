@@ -158,6 +158,7 @@ pub fn sym(c: char) -> Option<&'static str> {
         // (the d'Alembertian of a symbol font whose box comes under this code)
         '✷' => "\\Box ",
         'ı' => "\\imath ",
+        'ȷ' => "\\jmath ",
         '∂' => "\\partial ",
         '∇' => "\\nabla ",
         '∫' => "\\int ",
