@@ -2159,7 +2159,9 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 let tall_under = s.top >= b.bottom - 0.35 * size && s.cy() >= b.bottom + 0.3 * size;
                 // (… or, a larger sign set a little higher: its own bar begins
                 // where it ends, right under this bar)
-                let own_bar_under = is_radical(s) && bars.iter().any(|r| r.top > b.bottom - 0.5 && r.top <= b.bottom + 0.5 * size && (r.left - s.right).abs() <= 3.0);
+                // (a sign that reaches down past that bar: not the numerator's
+                // root, which ends where the denominator's does, Zangwill (3.37))
+                let own_bar_under = is_radical(s) && bars.iter().any(|r| r.top > b.bottom - 0.5 && r.top <= b.bottom + 0.5 * size && (r.left - s.right).abs() <= 3.0 && s.bottom > r.bottom + 2.0);
                 // (… and the small ℏ of a denominator, "ie over ℏc", whose box
                 // begins higher than a letter's)
                 let hbar_under = s.atom.is_none() && matches!(s.text.trim(), "ℏ" | "~") && s.family.starts_with("MSBM") && s.top >= b.bottom - 0.45 * s.size.min(size) && s.cy() >= b.bottom + 0.2 * s.size.min(size);

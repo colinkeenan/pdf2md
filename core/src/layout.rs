@@ -4559,7 +4559,11 @@ fn title_words(doc: &mut Doc) {
 /// A small piece that stands right under a big sign, within its width.
 fn under_sign(sign: &Span, s: &Span) -> bool {
     let mid = s.left + (s.right() - s.left) / 2.0;
-    !matches!(sign.text.trim(), "∫" | "∮") && mid > sign.left - 1.0 && mid < sign.right() + 1.0 && s.top >= sign.bottom() - 2.0 && s.top - sign.bottom() <= 0.9 * sign.height
+    // (a sign the PDF names no character for, MathTime's large integral
+    // with its limits over and under it, is given a box of only its top:
+    // its foot, and the lower limit, stand well under the box)
+    let reach = if sign.text.trim().is_empty() { 1.6 } else { 0.9 };
+    !matches!(sign.text.trim(), "∫" | "∮") && mid > sign.left - 1.0 && mid < sign.right() + 1.0 && s.top >= sign.bottom() - 2.0 && s.top - sign.bottom() <= reach * sign.height
 }
 
 fn group_lines(
