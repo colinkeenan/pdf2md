@@ -1336,6 +1336,65 @@ fn framed_title(doc: &Doc, page: &crate::layout::Page, l: &Line, st: &Stats) -> 
     Some(out)
 }
 
+/// A frame around a part of a displayed equation of one line, the line
+/// beginning left of the frame (Baumann (2.95): "ṅ/n = −3 ȧ/a ⇒" and the
+/// framed "n(t) ∝ a⁻³", then a full stop and the number): the equation, the
+/// framed part `\boxed`. The parts before, in and after the frame are each
+/// built as a formula. None where the frame holds no such part, or any
+/// piece of the line crosses the frame.
+fn framed_part(doc: &Doc, lines: &[Line], (left, right, top, bottom): (f32, f32, f32, f32), st: &Stats) -> Option<Found> {
+    let over: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].top >= top - 3.0 && lines[i].top < bottom).collect();
+    let [i] = over[..] else { return None };
+    let l = &lines[i];
+    if l.left >= left - 3.0 || l.size >= 1.3 * st.body {
+        return None;
+    }
+    // (the lines above and under it are no part of the equation)
+    if lines.iter().enumerate().any(|(j, m)| j != i && m.top + m.size > top - 0.3 * l.size && m.top < bottom + 0.3 * l.size) {
+        return None;
+    }
+    let mut parts: [Vec<&crate::layout::Span>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    for s in l.spans.iter().filter(|s| !s.text.trim().is_empty()) {
+        if s.right() <= left + 1.0 {
+            parts[0].push(s);
+        } else if s.left >= left - 1.0 && s.right() <= right + 1.0 {
+            parts[1].push(s);
+        } else if s.left >= right - 1.0 {
+            parts[2].push(s);
+        } else {
+            return None;
+        }
+    }
+    if parts[0].is_empty() || parts[1].is_empty() || !parts[1].iter().any(|s| doc.is_math(s)) {
+        return None;
+    }
+    let number = parts[2].iter().find_map(|s| mathtex::tag_of(s.text.trim()));
+    parts[2].retain(|s| mathtex::tag_of(s.text.trim()).is_none());
+    let mut latex = String::new();
+    let mut last: Option<f32> = None;
+    for (k, part) in parts.iter().enumerate() {
+        if part.is_empty() {
+            continue;
+        }
+        let (a, b) = (part.iter().map(|s| s.left).fold(f32::MAX, f32::min), part.iter().map(|s| s.right()).fold(f32::MIN, f32::max));
+        // (a wide gap between two parts, as after "⇒", is a quad; the
+        // frame's own margin is none)
+        if let Some(end) = last {
+            latex.push_str(if (if k == 1 { left } else { a }) - end >= 0.8 * l.size { " \\quad " } else { " " });
+        }
+        last = Some(if k == 1 { right } else { b });
+        let bars: Vec<Rule> = l.bars.iter().filter(|r| r.left >= a - 1.0 && r.right <= b + 1.0).copied().collect();
+        let eqs = mathtex::display(part.iter().map(|s| MSpan::new(doc, s)).collect(), &bars, st.right, st.body);
+        let [(tex, _)] = &eqs[..] else { return None };
+        if tex.is_empty() {
+            return None;
+        }
+        latex.push_str(&if k == 1 { format!("\\boxed{{{tex}}}") } else { tex.clone() });
+    }
+    let area = Figure { left, right, top, bottom };
+    Some((i, i + 1, Some(Block::Equation { latex, tag: number, source: None, place: None }), area, false))
+}
+
 /// Text in a frame of drawn lines, or in a grid of them: a table, whose
 /// cells are the fields of the grid (a frame alone: one cell).
 ///
@@ -1360,12 +1419,23 @@ fn grid_tables(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
             let out = beside(l);
             // (the number may be a line of its own, at the middle of the frame's height)
             let number_only = l.left >= right - 1.0 && out.len() == 1 && mathtex::tag_of(&out[0]).is_some();
-            l.top >= top - 3.0 && l.top < bottom && ((l.left >= left - 3.0 && l.left < right && (l.right <= right + 0.6 * l.size || (out.len() == 1 && mathtex::tag_of(&out[0]).is_some()))) || number_only)
+            // (the comma or full stop that closes the equation, just outside
+            // the frame, does not take its line out of it: Baumann (2.136),
+            // whose lower line ends in "ρ −" and the comma)
+            let closing = |s: &crate::layout::Span| s.left >= right - 1.0 && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| ".,;:".contains(c));
+            let ends = l.spans.iter().filter(|s| !closing(s)).map(|s| s.right()).fold(l.left, f32::max);
+            l.top >= top - 3.0 && l.top < bottom && ((l.left >= left - 3.0 && l.left < right && (ends <= right + 0.6 * l.size || (out.len() == 1 && mathtex::tag_of(&out[0]).is_some()))) || number_only)
         };
         if std::env::var_os("PDF2MD_TABLEDEBUG").is_some() {
             eprintln!("GRID {left:.0}..{right:.0} x {top:.0}..{bottom:.0} ({} x {})", g.xs.len() - 1, g.ys.len() - 1);
             for l in lines.iter().filter(|l| l.top >= top - 40.0 && l.top <= bottom + 10.0) {
                 eprintln!("  line {:.0}..{:.0} top {:.0} size {:.0} inside {} {:?}", l.left, l.right, l.top, l.size, inside(l), l.spans.iter().map(|s| s.text.chars().take(6).collect::<String>()).collect::<Vec<_>>());
+            }
+        }
+        if g.xs.len() == 2 && g.ys.len() == 2 {
+            if let Some(found) = framed_part(doc, lines, (left, right, top, bottom), st) {
+                out.push(found);
+                continue;
             }
         }
         let Some(first) = lines.iter().position(inside) else { continue };
@@ -1397,7 +1467,10 @@ fn grid_tables(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
                 if let [(latex, _)] = &eqs[..] {
                     if !latex.is_empty() {
                         let area = Figure { left, right, top, bottom };
-                        out.push((first, end, Some(Block::Equation { latex: format!("\\boxed{{{latex}}}"), tag: number, source: None, place: None }), area, false));
+                        // (and the comma or full stop after the frame closes it)
+                        let close: String = lines[first..end].iter().flat_map(|l| l.spans.iter()).filter(|s| s.left >= right - 1.0).map(|s| s.text.trim()).filter(|t| !t.is_empty() && t.chars().all(|c| ".,;:".contains(c))).collect();
+                        let close = if close.is_empty() { String::new() } else { format!(" {close}") };
+                        out.push((first, end, Some(Block::Equation { latex: format!("\\boxed{{{latex}}}{close}"), tag: number, source: None, place: None }), area, false));
                         continue;
                     }
                 }

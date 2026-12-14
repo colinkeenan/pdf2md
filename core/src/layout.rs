@@ -599,7 +599,15 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
             page.grids.retain(|g| {
                 // (a line may go on to the equation's number at the margin)
                 let inside: Vec<&Line> = page.lines.iter().filter(|l| l.top >= g.ys[0] - 3.0 && l.top < g.ys[g.ys.len() - 1] && l.left >= g.xs[0] - 3.0 && l.left < g.xs[g.xs.len() - 1]).collect();
-                !inside.is_empty() && inside.iter().all(|l| l.size < 1.3 * body)
+                // (or a frame around a part of a displayed equation, its
+                // line beginning left of the frame: Baumann (2.95)
+                // "ṅ/n = −3 ȧ/a ⇒ [n(t) ∝ a⁻³]", kept as a formula, not a
+                // picture with the equation's letters on it)
+                let part = || {
+                    let (l, r, t, b) = (g.xs[0], g.xs[g.xs.len() - 1], g.ys[0], g.ys[g.ys.len() - 1]);
+                    g.xs.len() == 2 && g.ys.len() == 2 && page.lines.iter().any(|ln| ln.top >= t - 3.0 && ln.top < b && ln.left < l - 3.0 && ln.size < 1.3 * body && ln.spans.iter().any(|s| s.left >= l && s.right() <= r && !s.text.trim().is_empty()))
+                };
+                (!inside.is_empty() && inside.iter().all(|l| l.size < 1.3 * body)) || part()
             });
             let grids = page.grids.clone();
             page.rules.retain(|r| !grids.iter().any(|g| g.ys.iter().any(|y| (r.top - y).abs() < 2.5) && r.left >= g.xs[0] - 3.0 && r.right <= g.xs[g.xs.len() - 1] + 3.0 && r.right - r.left >= 0.9 * (g.xs[1] - g.xs[0])));
@@ -1860,10 +1868,24 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                 // outline, as much as its clipping frame shows: the rest of
                 // it is not there to see. The curves of a plot, cut at the
                 // plot's frame, are left as drawn: their reach took the
-                // numbers along the axes into the picture.)
+                // numbers along the axes into the picture. But not further
+                // than the numbers stand: a curve of a logarithmic plot,
+                // drawn far under its frame, took the caption and half the
+                // page under it (Baumann Fig. 2.6, p. 32).)
                 let paper = !tag.contains("stroke=") && tag.split(" fill=\"rgb(").nth(1).and_then(|r| r.split(')').next()).is_some_and(|rgb| rgb.split(',').all(|c| c.trim() == "100%"));
+                // (a side is cut only where the curve runs far past it)
+                // (and one drawn off the page is no piece, as below, before it is cut)
+                let off = b - t > 1200.0 || t < -50.0;
+                const REACH: f32 = 12.0;
+                const FAR: f32 = 60.0;
                 let (l, r, t, b) = match frame {
                     Some(f) if paper && (l < f.0 - 1.0 || r > f.1 + 1.0 || t < f.2 - 1.0 || b > f.3 + 1.0) => (l.max(f.0), r.min(f.1), t.max(f.2), b.min(f.3)),
+                    Some(f) if l < f.0 - FAR || r > f.1 + FAR || t < f.2 - FAR || b > f.3 + FAR => (
+                        if l < f.0 - FAR { f.0 - REACH } else { l },
+                        if r > f.1 + FAR { f.1 + REACH } else { r },
+                        if t < f.2 - FAR { f.2 - REACH } else { t },
+                        if b > f.3 + FAR { f.3 + REACH } else { b },
+                    ),
                     _ => (l, r, t, b),
                 };
                 if r < l || b < t {
@@ -1873,7 +1895,7 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                 let bar = !tag.contains("stroke=") && !d.contains(['C', 'Q']) && ((b - t <= 1.5) || (r - l <= 1.5));
                 // a background box reaching far off the page (ebooks have
                 // them) is no drawing
-                let off_page = b - t > 1200.0 || t < -50.0;
+                let off_page = off || b - t > 1200.0 || t < -50.0;
                 // a low band filled with a light tint, no outline: the
                 // ground of a table's head or of an equation set on grey,
                 // not a piece of a drawing (with the rules of the table
@@ -2334,7 +2356,13 @@ fn take_figure_labels(doc: &mut Doc) {
                     // (… or a letter or two of its lettering across the picture's edge, within
                     // its height, as the picture stands with the labels taken
                     // so far: the index of the label at its corner)
-                    let across = (pi(s) || lettering.get(s.font).copied().unwrap_or(false)) && s.text.trim().chars().count() <= 3 && s.left <= f.right + 1.0 && s.right() >= f.left - 1.0 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0;
+                    // (… or a number of an axis across it: the "0" under a
+                    // plot's corner, Baumann Fig. 2.6)
+                    // (a line of numbers only, the axis's row of them: a
+                    // figure of a formula beside a picture stays there)
+                    let figures = |s: &Span| { let n = s.text.trim(); !n.is_empty() && n.chars().count() <= 4 && n.chars().all(|c| c.is_ascii_digit() || c == '.') };
+                    let number = figures(s) && spans.iter().all(|o| o.text.trim().is_empty() || figures(o));
+                    let across = ((pi(s) || lettering.get(s.font).copied().unwrap_or(false)) && s.text.trim().chars().count() <= 3 || number) && s.left <= f.right + 1.0 && s.right() >= f.left - 1.0 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0;
                     let inside = inside(s) || across;
                     let near = s.left < r && s.right() > l && s.top < b && s.bottom() > t;
                     let axis_name = solitary[li] && line.top >= f.top - 1.0 && line.top + line.size <= f.bottom + 0.5 * m && ((line.left >= f.right - 1.0 && line.left - f.right < 3.0 * m) || (line.right <= f.left + 1.0 && f.left - line.right < 3.0 * m));
