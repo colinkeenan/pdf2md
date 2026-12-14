@@ -4337,6 +4337,16 @@ pub fn parse_xml_with(xml: &str, lost: &HashMap<String, bool>) -> Result<Doc, St
                 gone[m] = true;
             }
         }
+        // The grey square that closes a box of text (Zangwill's Examples
+        // and Applications, ■ in the AMS font): the end of the box, which
+        // the box drawn around the text shows; no letter of the text. In
+        // a formula it stood as \Box behind the last row.
+        for (k, s) in spans.iter().enumerate() {
+            let grey_square = fonts.get(s.font).is_some_and(|f| f.family.contains("MSAM") && f.color != [0; 3] && f.color[0] == f.color[1] && f.color[1] == f.color[2]);
+            if grey_square && matches!(s.text.trim(), "□" | "■") {
+                gone[k] = true;
+            }
+        }
         let mut i = 0;
         spans.retain(|_| {
             i += 1;
