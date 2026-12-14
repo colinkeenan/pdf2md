@@ -133,6 +133,8 @@ For a course of MIT OpenCourseWare, `tools/ocw-download.py <address of the cours
 
 What is said in a course's videos can be part of the book: a caption file (`.webvtt`) in the page's folder, named after the video's page, is written as paragraphs, each headed by its time, which opens the video there. `tools/ocw-download.py` takes the caption files from the course's download package.
 
+A page of your own can be part of the book too, such as notes written for a lecture that has only a video. Put it into the book's folder as a Markdown file whose first line is `<!-- pdf2md:added -->`, named with the number of the file it follows and a letter (`07a-lecture-4-notes.md` after file `07-…`). pdf2md never writes that file. It lists the page in the contents under the file it follows, links the neighbouring files to it, and takes it into `book.md`.
+
 Not every PDF of a course is typeset text. Scanned handwriting is written as the pictures of its pages, with what the page reader made of each folded under it (good for searching, not to be trusted for the formulas). Pages that are pictures of print are read by the page reader (see [scanned books](#three-kinds-of-pdf)), and each page's picture is folded under the text to check it by.
 
 ### Math: GitHub or standard

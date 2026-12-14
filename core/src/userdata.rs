@@ -646,9 +646,36 @@ fn take(list: &mut Vec<String>, p: &str) -> bool {
     list.iter().position(|q| q == p).map(|i| list.swap_remove(i)).is_some()
 }
 
-/// The Markdown files of a book folder, each with its name (without .md)
-/// and what the reader added to it: the chapter files first, book.md last.
-fn files_data(dir: &Path) -> Vec<(String, std::path::PathBuf, UserData)> {
+/// The first line of a page that was added to a book's folder by hand
+/// (lecture notes written for a course that has none). pdf2md never
+/// writes such a file, and all it holds is its writer's: its alert boxes
+/// are its text, not notes to carry from one conversion to the next. A
+/// course lists the page in its contents and takes it into book.md (see
+/// `course::write_course`).
+pub const ADDED: &str = "<!-- pdf2md:added -->";
+
+/// Whether a file's text is a page added by hand (see [`ADDED`]).
+pub fn is_added(text: &str) -> bool {
+    text.trim_start().starts_with(ADDED)
+}
+
+/// What book.md has in its copy of a page added by hand (`slug`, `text`)
+/// is that page's own text: it is taken out of `data`, so that it is not
+/// put into the copy a second time. What the reader wrote into book.md's
+/// copy alone stays, and is put there again.
+pub fn forget_added(data: &mut UserData, slug: &str, text: &str) {
+    let own = collect_file(text, &|_| Some(slug.to_string()));
+    let here = |s: &Option<String>| s.as_deref() == Some(slug);
+    data.notes.retain(|n| !(here(&n.slug) && own.notes.iter().any(|o| same_text(&o.text, &n.text))));
+    data.fixes.retain(|f| !(here(&f.slug) && own.fixes.iter().any(|o| same_text(&o.span, &f.span))));
+    data.marks.retain(|m| !(here(&m.slug) && own.marks.iter().any(|o| o.mark == m.mark)));
+    data.eqs.retain(|e| !(here(&e.slug) && own.eqs.iter().any(|o| o.was == e.was)));
+}
+
+/// The Markdown files of a book folder, each with its name (without .md),
+/// what the reader added to it, and whether it is a page added by hand
+/// (see [`ADDED`]): the chapter files first, book.md last.
+fn files_data(dir: &Path) -> Vec<(String, std::path::PathBuf, UserData, bool)> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut files: Vec<_> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "md")).collect();
     files.sort_by_key(|p| p.file_name().is_some_and(|n| n == "book.md"));
@@ -666,7 +693,7 @@ fn files_data(dir: &Path) -> Vec<(String, std::path::PathBuf, UserData)> {
         } else {
             collect_file(&text, &|_| Some(name.clone()))
         };
-        out.push((name, p, data));
+        out.push((name, p, data, is_added(&text)));
     }
     out
 }
@@ -686,7 +713,7 @@ pub fn record(dir: &Path) {
 /// (`later`: seconds added to each file's date, for tests.)
 fn record_as_of(dir: &Path, later: i64) {
     let mut s = String::new();
-    for (name, path, data) in files_data(dir) {
+    for (name, path, data, _) in files_data(dir) {
         let prints = prints(&data);
         if let Some(date) = date_of(&path).filter(|_| !prints.is_empty()) {
             s.push_str(&format!("{name}\t@{}\n", date.saturating_add_signed(later)));
@@ -735,9 +762,15 @@ pub fn collect(dir: &Path) -> UserData {
     let mut all = UserData::default();
     let files = files_data(dir);
     // (what the reader took away in a chapter's file, and in book.md)
-    let mut gone: Vec<String> = files.iter().filter(|(name, ..)| name != "book").flat_map(|(name, p, data)| taken_away(dir, name, p, data)).collect();
-    let mut gone_in_book: Vec<String> = files.iter().filter(|(name, ..)| name == "book").flat_map(|(name, p, data)| taken_away(dir, name, p, data)).collect();
-    for (name, _, data) in files {
+    let mut gone: Vec<String> = files.iter().filter(|(name, ..)| name != "book").flat_map(|(name, p, data, _)| taken_away(dir, name, p, data)).collect();
+    let mut gone_in_book: Vec<String> = files.iter().filter(|(name, ..)| name == "book").flat_map(|(name, p, data, _)| taken_away(dir, name, p, data)).collect();
+    for (name, _, data, added) in files {
+        // (a page added by hand: what it holds is its text. What was taken
+        // away in it since is in `gone`, so that book.md's copy does not
+        // bring it back.)
+        if added {
+            continue;
+        }
         if name == "book" {
             // (taken away in book.md: not kept for standing in its chapter's
             // file still)
@@ -1321,6 +1354,33 @@ mod tests {
     }
 
     const READ: &str = "# One\n\nFirst paragraph.\n\n> [!NOTE]\n> **Edited by Claude.** The index was k.\n\nSecond <span class=\"fix\" data-was=\"paragraf\">paragraph</span>.\n\n> [!NOTE]\n> Mine.\n";
+
+    #[test]
+    fn a_page_added_by_hand_keeps_its_boxes_to_itself() {
+        // (the page's own alert box is its text: not a note of the reader's,
+        // neither from its file nor from book.md's copy of it)
+        let page = format!("{ADDED}\n# Notes\n\nBy hand.\n\n> [!NOTE]\n> **Note by Claude.** The board has no half.\n\nOn.\n");
+        let copy = page.replacen(&format!("{ADDED}\n"), "", 1);
+        let dir = std::env::temp_dir().join(format!("pdf2md-added-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("01-one.md"), READ).unwrap();
+        std::fs::write(dir.join("01a-notes.md"), &page).unwrap();
+        // (in book.md's copy the reader wrote a note of their own)
+        let mine = copy.replace("On.\n", "On.\n\n> [!NOTE]\n> Mine, in the copy.\n");
+        std::fs::write(dir.join("book.md"), format!("<a id=\"01-one\"></a>\n\n{READ}\n---\n\n<a id=\"01a-notes\"></a>\n\n{mine}")).unwrap();
+        record_as_of(&dir, -60);
+        let mut d = collect(&dir);
+        assert_eq!(d.notes.iter().filter(|n| n.slug.as_deref() == Some("01a-notes")).count(), 2, "{:?}", d.notes);
+        forget_added(&mut d, "01a-notes", &page);
+        let of_page: Vec<&str> = d.notes.iter().filter(|n| n.slug.as_deref() == Some("01a-notes")).map(|n| n.text.as_str()).collect();
+        assert_eq!(of_page, ["> [!NOTE]\n> Mine, in the copy."]);
+        // (the box deleted in the page is not brought back from book.md)
+        std::fs::write(dir.join("01a-notes.md"), page.replace("\n\n> [!NOTE]\n> **Note by Claude.** The board has no half.", "")).unwrap();
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let of_page: Vec<&str> = d.notes.iter().filter(|n| n.slug.as_deref() == Some("01a-notes")).map(|n| n.text.as_str()).collect();
+        assert_eq!(of_page, ["> [!NOTE]\n> Mine, in the copy."]);
+    }
 
     #[test]
     fn a_note_deleted_in_one_file_is_not_brought_back_from_the_other() {

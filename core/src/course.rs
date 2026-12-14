@@ -15,6 +15,12 @@
 //!   named as the page's links name them.
 //!
 //! Each PDF is converted as a book of its own and written as one file.
+//!
+//! A page added to the book's folder by hand (lecture notes written for a
+//! course that has only videos; its first line is `userdata::ADDED`) is
+//! not written here, but it is part of the book: it stands behind the
+//! file whose number its name opens with ("07a-lecture-4-notes.md" behind
+//! file 07), in the contents, on the way from file to file, and in book.md.
 
 use crate::emit;
 use std::collections::HashMap;
@@ -513,6 +519,63 @@ struct File {
     body: String,
 }
 
+/// A page added to the book's folder by hand (see `userdata::ADDED`).
+struct Added {
+    /// its file's name, without .md
+    slug: String,
+    title: String,
+    /// the file as it is
+    text: String,
+    /// its text without the mark and without its own way to its neighbours
+    body: String,
+    /// the file of the book it stands behind
+    behind: usize,
+}
+
+/// The pages added to a book's folder by hand, in the order of their names.
+fn added_pages(out: &Path) -> Vec<Added> {
+    let Ok(dir) = std::fs::read_dir(out) else { return Vec::new() };
+    let mut pages: Vec<Added> = dir
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "md"))
+        .filter_map(|p| {
+            let text = std::fs::read_to_string(&p).ok().filter(|t| crate::userdata::is_added(t))?;
+            let slug = p.file_stem()?.to_string_lossy().into_owned();
+            let body = added_body(&text);
+            let title = body.lines().find_map(|l| l.strip_prefix("# ")).map(|t| t.trim().to_string()).unwrap_or_else(|| title_of(&slug));
+            Some(Added { slug, title, text, body, behind: 0 })
+        })
+        .collect();
+    pages.sort_by(|a, b| natural(&a.slug, &b.slug));
+    pages
+}
+
+/// The text of a page added by hand as it goes into book.md: without the
+/// mark on its first line and without the line of links to its neighbours
+/// (set off by a rule) at its head and at its foot.
+fn added_body(text: &str) -> String {
+    let nav = |l: &str| l.contains("](") && l.split(" · ").all(|p| p.starts_with('[') && p.ends_with(')'));
+    let mut lines: Vec<&str> = text.trim().lines().collect();
+    if lines.first().is_some_and(|l| l.trim() == crate::userdata::ADDED) {
+        lines.remove(0);
+    }
+    let filled = |l: &&str| !l.trim().is_empty();
+    if let Some(a) = lines.iter().position(filled).filter(|&a| nav(lines[a].trim())) {
+        let rule = lines[a + 1..].iter().position(filled).map(|k| a + 1 + k);
+        if let Some(r) = rule.filter(|&r| lines[r].trim() == "---") {
+            lines.drain(..=r);
+        }
+    }
+    if let Some(z) = lines.iter().rposition(filled).filter(|&z| nav(lines[z].trim())) {
+        let rule = lines[..z].iter().rposition(filled);
+        if let Some(r) = rule.filter(|&r| lines[r].trim() == "---") {
+            lines.truncate(r);
+        }
+    }
+    format!("{}\n\n", lines.join("\n").trim())
+}
+
 /// "Lecture Notes" of "lecture-notes".
 fn title_of(stem: &str) -> String {
     stem.split(['-', '_', ' '])
@@ -948,6 +1011,12 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     // (the hand corrections of this book's folder, for what is read from pictures)
     crate::ocr::use_book(out);
     let mut user = crate::userdata::collect(out);
+    // the pages added to the folder by hand: what book.md has of them is
+    // their own text, not the reader's notes
+    let mut added = added_pages(out);
+    for a in &added {
+        crate::userdata::forget_added(&mut user, &a.slug, &a.text);
+    }
     emit::set_fixed(&user);
     if let Ok(mut d) = DOUBTS.lock() {
         d.clear();
@@ -1048,6 +1117,13 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     for (k, f) in files.iter_mut().enumerate().skip(1) {
         f.slug = format!("{k:0width$}-{}", slug_words(&f.title));
     }
+    // (a page added by hand stands behind the file whose number its name
+    // opens with)
+    for a in added.iter_mut() {
+        let n: String = a.slug.chars().take_while(char::is_ascii_digit).collect();
+        a.behind = n.parse::<usize>().unwrap_or(usize::MAX).min(files.len() - 1);
+    }
+    let behind = |f: Option<usize>, indent: &str| -> String { added.iter().filter(|a| Some(a.behind) == f).map(|a| format!("{indent}- [{}]({}.md)\n", emit::escape_text(&a.title), a.slug)).collect() };
 
     // where a page's link goes in the book: to the file of its PDF
     let by_name: HashMap<String, String> = sections.iter().flat_map(|s| s.items.iter()).filter_map(|(e, f)| Some((e.name.clone()?, format!("{}.md", files[(*f)?].slug)))).collect();
@@ -1109,12 +1185,15 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     if let Some(a) = pages.iter().chain(&topics_page).find_map(|p| std::fs::read_to_string(p).ok().as_deref().and_then(address)) {
         c.push_str(&online(&course_home(&a)));
     }
+    c.push_str(&behind(Some(0), ""));
     for (k, f) in files.iter().skip(1).take(plain_pages.len()).enumerate() {
         c.push_str(&format!("- [{}]({}.md)\n", f.title, f.slug));
+        c.push_str(&behind(Some(first_pdf + k), "   "));
         for s in sections.iter().filter(|s| s.page == Some(k)) {
             for (e, file) in &s.items {
                 if let Some(file) = file {
                     c.push_str(&format!("   - [{}]({}.md)\n", emit::escape_text(&e.label), files[*file].slug));
+                    c.push_str(&behind(Some(*file), "      "));
                 }
             }
         }
@@ -1196,6 +1275,7 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
                     c.push_str(&format!("\n   _{}_\n\n", sections[s].title));
                     for (e, f) in mine {
                         c.push_str(&format!("   - {}\n", entry_line(e, *f, true)));
+                        c.push_str(&behind(*f, "      "));
                     }
                     c.push('\n');
                 }
@@ -1214,6 +1294,7 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
         }
         for (e, f) in &s.items {
             c.push_str(&format!("- {}\n", entry_line(e, *f, true)));
+            c.push_str(&behind(*f, "   "));
         }
         c.push('\n');
     }
@@ -1230,18 +1311,36 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
         let head = if k == 0 { format!("# {title}\n\n") } else { format!("# {}\n\n", emit::escape_text(&f.title)) };
         texts.push(format!("{head}{}", f.body));
     }
-    let pairs: Vec<(&str, &str)> = files.iter().zip(&texts).map(|(f, t)| (f.slug.as_str(), t.as_str())).collect();
+    // the files in the order of the book, the pages added by hand among
+    // them: (added by hand, which)
+    let mut order: Vec<(bool, usize)> = Vec::new();
+    for k in 0..files.len() {
+        order.push((false, k));
+        order.extend((0..added.len()).filter(|&j| added[j].behind == k).map(|j| (true, j)));
+    }
+    let name_of = |&(hand, i): &(bool, usize)| -> (&str, &str) {
+        if hand {
+            (added[i].slug.as_str(), added[i].title.as_str())
+        } else {
+            (files[i].slug.as_str(), files[i].title.as_str())
+        }
+    };
+    let all_texts: Vec<String> = order.iter().map(|&(hand, i)| if hand { added[i].body.clone() } else { texts[i].clone() }).collect();
+    let pairs: Vec<(&str, &str)> = order.iter().zip(&all_texts).map(|(o, t)| (name_of(o).0, t.as_str())).collect();
     crate::userdata::follow_renames(&mut user, &pairs);
     for (k, f) in files.iter().enumerate() {
+        let at = order.iter().position(|o| *o == (false, k)).unwrap_or(k);
         let mut nav = Vec::new();
-        if k > 0 {
-            nav.push(format!("[← {}]({}.md)", files[k - 1].title, files[k - 1].slug));
+        if at > 0 {
+            let (slug, title) = name_of(&order[at - 1]);
+            nav.push(format!("[← {title}]({slug}.md)"));
         }
-        if k > 1 {
+        if at > 1 {
             nav.push(format!("[Contents]({}.md)", files[0].slug));
         }
-        if k + 1 < files.len() {
-            nav.push(format!("[{} →]({}.md)", files[k + 1].title, files[k + 1].slug));
+        if at + 1 < order.len() {
+            let (slug, title) = name_of(&order[at + 1]);
+            nav.push(format!("[{title} →]({slug}.md)"));
         }
         let nav = nav.join(" · ");
         let mut s = format!("{nav}\n\n---\n\n{}\n---\n\n{nav}\n", texts[k]);
@@ -1252,9 +1351,9 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
         written.push(p);
     }
     // the whole course in one file, to search all of it at once
-    let names: Vec<&str> = files.iter().map(|f| f.slug.as_str()).collect();
-    let mut all = emit::join_bodies("", &names, &texts, true);
-    let lost = crate::userdata::apply(&mut all, &emit::Joined::new(&names, &texts).user(&user), None);
+    let names: Vec<&str> = order.iter().map(|o| name_of(o).0).collect();
+    let mut all = emit::join_bodies("", &names, &all_texts, true);
+    let lost = crate::userdata::apply(&mut all, &emit::Joined::new(&names, &all_texts).user(&user), None);
     all.push_str(&emit::lost_notes(&lost));
     let p = out.join("book.md");
     // (the school, where the course's name opens with it: "MIT …")
@@ -1350,6 +1449,14 @@ mod tests {
         let vtt = "WEBVTT\n\nNOTE video https://example.org/watch?v=abc\n\n00:00:01.000 --> 00:00:03.000 align:middle\n[SQUEAKING]\n\n00:00:10.560 --> 00:00:15.600\nPROFESSOR: Yeah, so I'm Hong,\nso you can just call me Hong.\n\n00:01:05.000 --> 00:01:08.000\nAUDIENCE: A question?\n";
         let text = captions_text(vtt);
         assert_eq!(text, "[Watch the video](https://example.org/watch?v=abc)\n\n**[0:10](https://example.org/watch?v=abc&t=10s)** PROFESSOR: Yeah, so I'm Hong, so you can just call me Hong.\n\n**[1:05](https://example.org/watch?v=abc&t=65s)** AUDIENCE: A question?\n\n");
+    }
+
+    #[test]
+    fn a_page_added_by_hand_without_its_mark_and_its_links() {
+        let page = "<!-- pdf2md:added -->\n[← Lecture 4](07-lecture-4.md) · [Contents](00-contents.md) · [Lecture 5 →](08-lecture-5.md)\n\n---\n\n# Lecture 4 Notes\n\nText with [a link](41-problem-set-2.md).\n\n---\n\nMore.\n\n---\n\n[← Lecture 4](07-lecture-4.md) · [Contents](00-contents.md)\n";
+        assert_eq!(added_body(page), "# Lecture 4 Notes\n\nText with [a link](41-problem-set-2.md).\n\n---\n\nMore.\n\n");
+        // (a page without such lines is taken whole)
+        assert_eq!(added_body("<!-- pdf2md:added -->\n# Mine\n\n[One](a.md) link.\n"), "# Mine\n\n[One](a.md) link.\n\n");
     }
 
     #[test]
