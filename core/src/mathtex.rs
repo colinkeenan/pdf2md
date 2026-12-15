@@ -3679,9 +3679,21 @@ fn cases(spans: &[MSpan], depth: usize) -> Option<String> {
             .filter(|(a, b)| b > a)
             .collect();
     }
-    let (a, b) = common.into_iter().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0)))?;
+    // (rows of one column, a full line apart: "−2a < u < 2a, / v = 0,"
+    // in the solutions manual, which would be stacked as a fraction)
+    let one_column = || {
+        // (each row begins at the brace, and holds no big sign: an
+        // integral sign tall over both rows is of a row's formula; a
+        // second system beside this one has rows of its own)
+        let start = |r: &Vec<MSpan>| r.iter().map(|s| s.left).fold(f32::MAX, f32::min);
+        let aligned = rows.iter().all(|r| (start(r) - start(&rows[0])).abs() <= size);
+        let plain = rows.iter().flatten().all(|s| !s.cmex());
+        let apart = aligned && plain && rows.windows(2).all(|w| w[1][0].cy() - w[0][0].cy() >= size);
+        apart.then(|| format!("\\begin{{cases}} {} \\end{{cases}}", rows.iter().map(|r| build_at(r, depth + 1)).collect::<Vec<_>>().join(" \\\\ ")))
+    };
+    let Some((a, b)) = common.into_iter().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) else { return one_column() };
     if b - a < 0.5 * size {
-        return None;
+        return one_column();
     }
     let cut = (a + b) / 2.0;
     let body: Vec<String> = rows
