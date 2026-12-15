@@ -809,9 +809,20 @@ pub fn collect(dir: &Path) -> UserData {
             all.notes.extend(data.notes);
         }
         let book = name == "book";
+        // (a fix of book.md that a chapter's file has too is that fix, one
+        // for one, as with notes: the same fix in two paragraphs of the
+        // same words is two fixes — a stray word taken out of a line of
+        // its own, four times in one chapter of the solutions manual.
+        // Chapters' files are read before book.md.)
+        let mut matched = vec![false; all.fixes.len()];
         for f in data.fixes {
-            if !(book && take(&mut gone, &fix_print(&f))) && !all.fixes.iter().any(|g| same_text(&g.span, &f.span) && g.paragraph == f.paragraph) {
-                all.fixes.push(f);
+            if book && take(&mut gone, &fix_print(&f)) {
+                continue;
+            }
+            let twin = (0..matched.len()).find(|&i| !matched[i] && same_text(&all.fixes[i].span, &f.span) && all.fixes[i].paragraph == f.paragraph);
+            match twin {
+                Some(i) if book => matched[i] = true,
+                _ => all.fixes.push(f),
             }
         }
         for m in data.marks {
@@ -977,8 +988,10 @@ fn apply_in(text: &mut String, data: &UserData, slug: Option<&str>, book: bool) 
                     let at = pos + k;
                     text.replace_range(at..at + f.was.len(), &f.span);
                     placed = true;
+                    break;
                 }
-                break;
+                // (a paragraph of the same first words whose words are
+                // fixed already: the fix is of the next such paragraph)
             }
             pos += block.len() + 2;
         }
@@ -1417,6 +1430,19 @@ mod tests {
         let d = collect(&dir);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(d.notes.iter().map(|n| (n.slug.as_deref(), n.after.as_str())).collect::<Vec<_>>(), [(Some("02-two"), "pdf2md:eq k2")]);
+    }
+
+    #[test]
+    fn the_same_fix_in_two_paragraphs_of_the_same_words_is_two_fixes() {
+        // (a stray word under two integral signs, taken out twice)
+        let fixed = "# One\n\nSo\n\n<span class=\"fix\" data-was=\"sphere\" data-by=\"Claude\"></span>\n\nThen\n\n<span class=\"fix\" data-was=\"sphere\" data-by=\"Claude\"></span>\n\nEnd.\n";
+        let dir = written_book("twice", fixed);
+        let d = collect(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(d.fixes.len(), 2);
+        let mut fresh = "# One\n\nSo\n\nsphere\n\nThen\n\nsphere\n\nEnd.\n".to_string();
+        assert!(apply(&mut fresh, &d, Some("01-one")).is_empty());
+        assert_eq!(fresh, fixed);
     }
 
     #[test]
