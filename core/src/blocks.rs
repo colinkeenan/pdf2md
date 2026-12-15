@@ -2716,9 +2716,13 @@ fn page_notes_start(doc: &Doc, lines: &[Line], st: &Stats, note_open: bool, mid_
 fn attach_fraction_rows(doc: &Doc, lines: &[Line], bars: &[Rule]) -> Vec<Line> {
     let mut lines: Vec<Line> = lines.to_vec();
     // the bars of roots (they start at a root sign)
+    // (… or at a larger root sign of the big-symbol font: the bar of
+    // √((2ℓ+1)/4π) in a sentence is no fraction's, and the numerator under
+    // it is of the fraction below)
+    let big_radical = |s: &crate::layout::Span| doc.family(s).starts_with("CMEX") && matches!(s.text.trim(), "p" | "q" | "r" | "s");
     let root_bars: Vec<bool> = bars
         .iter()
-        .map(|b| lines.iter().any(|l| l.spans.iter().any(|s| s.text.trim() == "√" && (b.left - s.right()).abs() <= 3.0 && s.top <= b.bottom + 2.0 && s.bottom() >= b.top)))
+        .map(|b| lines.iter().any(|l| l.spans.iter().any(|s| (s.text.trim() == "√" || big_radical(s)) && (b.left - s.right()).abs() <= 3.0 && s.top <= b.bottom + 2.0 && s.bottom() >= b.top)))
         .collect();
     for b in bars {
         // a root's bar starts at its root sign: it goes with the sign's line
@@ -2730,7 +2734,7 @@ fn attach_fraction_rows(doc: &Doc, lines: &[Line], bars: &[Rule]) -> Vec<Line> {
         }
         // (a larger root sign of the big-symbol font: its bar lies above
         // the line's letters, and belongs to the sign's line all the same)
-        let big_root = lines.iter().position(|l| l.spans.iter().any(|s| doc.family(s).starts_with("CMEX") && matches!(s.text.trim(), "p" | "q" | "r" | "s") && at_sign(s)));
+        let big_root = lines.iter().position(|l| l.spans.iter().any(|s| big_radical(s) && at_sign(s)));
         let y = (b.top + b.bottom) / 2.0;
         // (the bar is of the line whose letters it stands level with: a
         // tall bracket may have given the line a top far above them)
@@ -2826,6 +2830,40 @@ fn attach_fraction_rows(doc: &Doc, lines: &[Line], bars: &[Rule]) -> Vec<Line> {
                 }
             });
         }
+        // (an index or power right behind a piece taken goes with it, the
+        // pieces of a line of words level with its words too: the −iΛ of
+        // Me^{−iΛ}, the ₀ and ² of ε₀n²|A|², set level with "Using (3),"
+        // that the formula stands beside)
+        // (not an accent: the hats of θ̂ and φ̂ stay over their letters)
+        let script_piece = |s: &crate::layout::Span| (s.text.chars().any(char::is_alphanumeric) && (doc.size_of(s) < 0.85 * size || s.script != Script::Normal)) || matches!(s.text.trim(), "−" | "-" | "+" | "′" | "∗");
+        loop {
+            let mut more = Vec::new();
+            for (k, l) in lines.iter_mut().enumerate() {
+                // (only from a line of words set before the fraction: what a
+                // row of a formula keeps goes on with that row — the "sinc"
+                // of a numerator is no phrase)
+                let words = l.spans.iter().any(|s| !doc.is_math(s) && s.right() < b.left && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 4));
+                if k == home || !words {
+                    continue;
+                }
+                l.spans.retain(|s| {
+                    let behind = moved.iter().chain(more.iter()).any(|m: &crate::layout::Span| s.left >= m.right() - 1.0 && s.left - m.right() <= 0.35 * size && s.top < m.bottom() && s.bottom() > m.top + 0.25 * m.height);
+                    if script_piece(s) && !doc.family(s).starts_with("CMEX") && behind && s.text.trim() != "." {
+                        if std::env::var_os("PDF2MD_FRACDEBUG").is_some() {
+                            eprintln!("FRAC bar {:.0}..{:.0}@{:.0} script behind {:?}@{},{}", b.left, b.right, b.top, s.text, s.left, s.top);
+                        }
+                        more.push(s.clone());
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
+            if more.is_empty() {
+                break;
+            }
+            moved.extend(more);
+        }
         if !moved.is_empty() {
             let mut spans = std::mem::take(&mut lines[home].spans);
             spans.extend(moved);
@@ -2838,6 +2876,81 @@ fn attach_fraction_rows(doc: &Doc, lines: &[Line], bars: &[Rule]) -> Vec<Line> {
             lines[home].bars.push(*b);
         }
         lines.retain(|l| !l.spans.is_empty());
+    }
+    // (a larger root sign left alone on its line, with its bar, is of the
+    // sentence its bar stands over: the fraction under it went into that
+    // line — "and using Y_ℓ0(θ, φ) = √((2ℓ+1)/4π) P_ℓ(cos θ)", whose sign
+    // had gone to the formula above)
+    let mut k = 0;
+    while k < lines.len() {
+        let l = &lines[k];
+        if l.bars.is_empty() || !l.spans.iter().all(&big_radical) {
+            k += 1;
+            continue;
+        }
+        let size = doc.body_size;
+        let under = |m: &Line| l.bars.iter().map(|b| m.spans.iter().filter(|s| {
+            let c = s.left + s.width / 2.0;
+            c >= b.left && c <= b.right && s.top >= b.bottom - 2.0 && s.top <= b.bottom + 2.5 * size
+        }).count()).sum::<usize>();
+        let sentence = |m: &Line| m.spans.iter().any(|s| !doc.is_math(s) && s.script == Script::Normal && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3));
+        let home = (0..lines.len()).filter(|&m| m != k && lines[m].col == l.col && sentence(&lines[m])).map(|m| (m, under(&lines[m]))).filter(|&(_, n)| n > 0).max_by_key(|&(_, n)| n).map(|(m, _)| m);
+        let Some(h) = home else {
+            k += 1;
+            continue;
+        };
+        let gone = lines.remove(k);
+        let h = if h > k { h - 1 } else { h };
+        let mut spans = std::mem::take(&mut lines[h].spans);
+        spans.extend(gone.spans);
+        let (col, mut lb) = (lines[h].col, std::mem::take(&mut lines[h].bars));
+        lines[h] = crate::layout::make_line(spans, &|s| doc.size_of(s));
+        lines[h].col = col;
+        lb.extend(gone.bars);
+        lines[h].bars = lb;
+    }
+    // (a line left with nothing but a sentence's index, in small type, right
+    // behind a letter or bar of that sentence and lowered into it, is of
+    // the sentence: the 10 of Y₁₀ in "Now, cos θ = √(4π/3) Y₁₀(θ, φ)", the
+    // r = 0 of "But ∂φ/∂z|_{r=0}", set in the row of a fraction's
+    // denominator that went into the sentence)
+    let mut k = 0;
+    while k < lines.len() {
+        let l = &lines[k];
+        let body = doc.body_size;
+        let mut row: Vec<&crate::layout::Span> = l.spans.iter().collect();
+        row.sort_by(|a, b| a.left.total_cmp(&b.left));
+        let small = !row.is_empty() && row.iter().all(|s| doc.size_of(s) < 0.85 * body && !doc.family(s).starts_with("CMEX") && s.text.chars().any(|c| c.is_alphanumeric() || "=−+,".contains(c)));
+        let close = row.windows(2).all(|w| w[1].left - w[0].right() <= 0.5 * body);
+        let sentence = |m: &Line| m.spans.iter().any(|s| !doc.is_math(s) && s.script == Script::Normal && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3));
+        // (… or the letter that ends the sentence's formula, level with its
+        // words, with its power and the full stop: "Therefore, M =
+        // ±eε₀ω_p²/2mω³ A².", put in the row of the fraction's denominator)
+        let level = |m: &Line| {
+            let full: Vec<&&crate::layout::Span> = row.iter().filter(|s| doc.size_of(s) >= 0.85 * body).collect();
+            !full.is_empty() && full.iter().all(|s| (s.top - m.top).abs() <= 0.2 * m.size && s.text.trim().chars().count() <= 3 && !doc.family(s).starts_with("CMEX")) && row.iter().all(|s| s.text.chars().any(|c| c.is_alphanumeric() || ".,".contains(c)))
+        };
+        let first = row.first().copied();
+        let home = first.filter(|_| close && l.bars.is_empty()).and_then(|f| {
+            (0..lines.len()).find(|&m| {
+                let behind = |p: &crate::layout::Span| p.script == Script::Normal && f.left >= p.right() - 1.0 && f.left - p.right() <= 0.35 * body;
+                let index = small && lines[m].spans.iter().any(|p| behind(p) && f.top > p.top + 0.25 * p.height && f.top < p.bottom());
+                let ends = level(&lines[m]) && lines[m].spans.iter().any(|p| f.left >= p.right() - 1.0 && f.left - p.right() <= 0.35 * body) && lines[m].spans.iter().all(|p| p.left < f.left);
+                m != k && lines[m].col == l.col && sentence(&lines[m]) && (index || ends)
+            })
+        });
+        let Some(h) = home else {
+            k += 1;
+            continue;
+        };
+        let gone = lines.remove(k);
+        let h = if h > k { h - 1 } else { h };
+        let mut spans = std::mem::take(&mut lines[h].spans);
+        spans.extend(gone.spans);
+        let (col, lb) = (lines[h].col, std::mem::take(&mut lines[h].bars));
+        lines[h] = crate::layout::make_line(spans, &|s| doc.size_of(s));
+        lines[h].col = col;
+        lines[h].bars = lb;
     }
     // (from the top down; on a page in columns, column after column)
     lines.sort_by(|a, b| a.col.cmp(&b.col).then(a.top.total_cmp(&b.top)));
