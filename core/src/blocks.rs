@@ -2278,7 +2278,32 @@ fn display_flags(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<bool> {
                 lines[j].spans.iter().any(|s| doc.family(s).starts_with("CMEX") && s.bottom() - s.top > 1.5 * st.body && s.top <= cy && s.bottom() >= cy && s.left <= l.left && l.left - s.left <= 2.0 * st.body)
             };
             let row = words == 0 && ratio > 0.0 && (i.saturating_sub(3)..(i + 4).min(lines.len())).any(|j| j != i && f[j] && after_bracket(j));
-            if row {
+            // (… or a word or two in small type right under an integral or
+            // sum sign of the line above, its limit: "sphere", "top cap",
+            // "screen" under ∫ in the solutions manual. Between two rows of
+            // an equation it is too far from either to be near.)
+            let big_sign = |s: &crate::layout::Span| doc.family(s).starts_with("CMEX") && matches!(s.text.trim(), "Z" | "R" | "I" | "H" | "X" | "P" | "Y" | "Q" | "∫" | "∮" | "∑" | "∏");
+            // (the sign's box is its top, up to four lines above the word;
+            // the sign may have been put with a row of upper limits)
+            let mids: Vec<f32> = (i.saturating_sub(5)..i)
+                .filter(|&j| f[j])
+                .flat_map(|j| lines[j].spans.iter().filter(|s| big_sign(s) && s.top < l.top && l.top - s.top <= 4.0 * st.body).map(|s| s.left + 0.5 * (s.right() - s.left)))
+                .collect();
+            let pieces: Vec<&crate::layout::Span> = l.spans.iter().filter(|w| !w.text.trim().is_empty()).collect();
+            // (each piece of the line under a sign, and a short word: a
+            // sentence set small under a formula, "Plugging in, we have",
+            // is none)
+            // (under a row of the equation, not under a sentence whose own
+            // integrals' limits these are; at the margin only figures, the
+            // "0" under an integral that begins the line, not "and")
+            let at_margin_word = l.left - st.left < 0.5 * st.body && l.spans.iter().any(|w| w.text.chars().any(char::is_alphabetic));
+            let under_signs = i > 0 && f[i - 1] && !at_margin_word && !pieces.is_empty()
+                && pieces.iter().all(|w| {
+                    let c = w.left + 0.5 * (w.right() - w.left);
+                    mids.iter().any(|&m| (c - m).abs() <= 1.2 * st.body)
+                });
+            let limit_words = l.size < 0.85 * st.body && words <= 3 && l.spans.iter().all(|w| w.right() - w.left <= 4.0 * st.body) && under_signs;
+            if row || limit_words {
                 f[i] = true;
                 changed = true;
                 continue;
