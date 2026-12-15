@@ -5242,9 +5242,13 @@ fn group_lines(
         // line's words where its limit is wide, hangs about that line's
         // middle and is of it)
         let hangs_in = |k: usize| {
+            // (… and the text-size signs, with limits set over and under
+            // them in a sentence: "Then, since ∫₀^{2π} dφ ∫₀^π dθ …")
             let depth = match s.text.trim() {
                 "X" | "Y" => 1.4,
                 "Z" | "I" => 2.22,
+                "R" | "H" => 1.11,
+                "P" | "Q" => 1.0,
                 _ => return false,
             };
             let main = &groups[k][0];
@@ -5261,9 +5265,30 @@ fn group_lines(
         // upper limit)
         let hung: Vec<usize> = candidates.iter().copied().filter(|&k| hangs_in(k)).collect();
         let mut small_only = false;
+        // (… or above the line of a sentence it is set in, where its box
+        // reaches into a line of formula — of its own small limits, or of
+        // a formula set apart above the sentence: "because Ω = ∫₀^π dθ
+        // sin θ ∫₀^α dφ = 2α", whose signs and upper limits had made a
+        // formula of their own, "Then, since ∫₀^{2π} dφ …", whose signs had
+        // gone into the formula above. Its small limits over it come with
+        // it, and those under its foot, a line of their own. Only for a
+        // sentence: a formula set apart is built the same either way.)
+        let mut limits_line = false;
+        // (of two lines it may hang in, the sentence and the row of
+        // denominators of the sentence's own fractions, the sentence:
+        // "The integral ∫_{−∞}^{∞} dz/r³ = 2/(x² + y²)")
+        // (a sentence opens with a word of the text's upright type, or a
+        // part's label "(b)"; a formula with a word or two in it, "Q = ∫ dt I
+        // = … Φ_B(final) …", opens with its letter)
+        let opens_with_word = |k: usize| {
+            groups[k].iter().filter(|n| !big_symbol(n) && !n.text.trim().is_empty()).min_by(|a, b| a.left.total_cmp(&b.left)).is_some_and(|n| !n.italic && n.text.trim_start().starts_with(|c: char| c.is_alphabetic() || c == '('))
+        };
+        let sentence = |k: usize| wordy(k) && opens_with_word(k);
+        let in_sentence: Vec<usize> = hung.iter().copied().filter(|&k| sentence(k)).collect();
+        let hung = if hung.len() > 1 && in_sentence.len() == 1 { in_sentence } else { hung };
         if let (None, [h], Some(b)) = (over, hung.as_slice(), below) {
-            if *h != b && groups[b][0].top < groups[*h][0].top && wordy(b) {
-                (over, below, small_only) = (Some(b), Some(*h), true);
+            if *h != b && groups[b][0].top < groups[*h][0].top && (wordy(b) || sentence(*h)) {
+                (over, below, small_only, limits_line) = (Some(b), Some(*h), true, !wordy(b));
             }
         }
         let limits: Vec<Span> = match (over, below) {
@@ -5271,7 +5296,14 @@ fn group_lines(
                 let main = size_of(&groups[o][0]);
                 let (mut with_sign, mut rest) = (Vec::new(), Vec::new());
                 for (j, n) in groups[o].iter().enumerate() {
-                    if j > 0 && at_head(n) && (!small_only || size_of(n) < 0.85 * main) { with_sign.push(n.clone()) } else { rest.push(n.clone()) }
+                    // (in a line of limits, every piece over the sign's
+                    // place: "2π" over ∫ begins a little before its head)
+                    let over_sign = |n: &Span| {
+                        let c = n.left + 0.5 * (n.right() - n.left);
+                        c >= s.left - 0.3 * main && c <= s.right() + 1.2 * main && n.top >= s.top - 2.0 && n.top <= s.bottom()
+                    };
+                    let head = if limits_line { !big_symbol(n) && over_sign(n) } else { j > 0 && at_head(n) && (!small_only || size_of(n) < 0.85 * main) };
+                    if head { with_sign.push(n.clone()) } else { rest.push(n.clone()) }
                 }
                 groups[o] = rest;
                 with_sign
@@ -5280,11 +5312,26 @@ fn group_lines(
         };
         match below {
             Some(k) => {
+                if limits_line {
+                    let (top, body) = (groups[k][0].top, size_of(&groups[k][0]));
+                    let foot = |n: &Span| !big_symbol(n) && size_of(n) < 0.85 * body && n.left >= s.left - body && n.left <= s.right() + 0.5 * body && n.top > top && n.top <= top + 1.6 * body;
+                    for m in 0..groups.len() {
+                        // (from whatever line it was put in: a line of small
+                        // pieces, the row of the sentence's own denominators)
+                        if m != k && !groups[m].is_empty() {
+                            let (taken, kept): (Vec<Span>, Vec<Span>) = std::mem::take(&mut groups[m]).into_iter().partition(foot);
+                            groups[m] = kept;
+                            groups[k].extend(taken);
+                        }
+                    }
+                }
                 groups[k].push(s);
                 groups[k].extend(limits);
             }
             None => groups.push(vec![s]),
         }
+        // (a line all of whose pieces went with a sign is none)
+        groups.retain(|g| !g.is_empty());
     }
     // (a small piece right over a sum sign set in the text, at the top of
     // the sign's box, is its upper limit: the "∞" that reaches up into the
