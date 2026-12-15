@@ -2303,7 +2303,20 @@ fn display_flags(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<bool> {
                     mids.iter().any(|&m| (c - m).abs() <= 1.2 * st.body)
                 });
             let limit_words = l.size < 0.85 * st.body && words <= 3 && l.spans.iter().all(|w| w.right() - w.left <= 4.0 * st.body) && under_signs;
-            if row || limit_words {
+            // (… or a line with a word or two of text at most ("final",
+            // "initial" of Φ_B(final)), mostly formula, right
+            // under a line of nothing but its big signs (with their small
+            // limits, and a "+" whose tall box reaches up there): the integral
+            // signs of a formula set apart, its box only their tops, and
+            // the formula, so wide that it starts near the margin and has
+            // letters of a text font among its signs (the bold B of
+            // "B(r) = μ₀/4π ∫ d³r′ …", the solutions manual's (11.17))
+            let only_signs = |j: usize| lines[j].spans.iter().all(|s| s.text.trim().is_empty() || big_sign(s) || doc.size_of(s) < 0.85 * st.body || matches!(s.text.trim(), "+" | "−" | "-" | "=")) && lines[j].spans.iter().any(&big_sign);
+            // (not a sentence that opens with a word, "because ∫₀¹ dx …":
+            // the signs over it are its own formula's)
+            let opens_with_word = l.spans.first().is_some_and(|s| !doc.is_math(s) && s.text.split_whitespace().next().is_some_and(|w| w.chars().count() >= 2 && w.chars().all(char::is_alphabetic)));
+            let under_its_signs = words <= 2 && ratio >= 0.5 && !opens_with_word && i > 0 && f[i - 1] && only_signs(i - 1) && l.top > lines[i - 1].top && l.top - lines[i - 1].top <= 1.25 * st.body;
+            if row || limit_words || under_its_signs {
                 f[i] = true;
                 changed = true;
                 continue;
