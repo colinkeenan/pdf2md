@@ -1192,6 +1192,7 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
             page.lines[li].spans.push(piece);
             written += 1;
         }
+        let mut split_off: Vec<(usize, Span)> = Vec::new();
         for ((li, si), mut found) in of_span {
             let s = &mut page.lines[li].spans[si];
             found.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1264,6 +1265,30 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
                 s.text = text;
                 continue;
             }
+            // (… or a piece of the big-symbol font with more glyphs than
+            // characters, each of which gets a name: a glyph whose code is
+            // a control character, the root sign at code 10 of the
+            // solutions manual's renumbered font, is left out of the text
+            // and its place is in the piece before, "[" with "√" behind
+            // it. Each glyph is a piece of its own where it is drawn — not
+            // the pieces of a tall bracket, drawn one over the other.)
+            if families[s.font].to_uppercase().starts_with("CMEX") && found.len() > s.text.chars().filter(|c| !c.is_whitespace()).count() && named.len() == found.len() && named.iter().all(|t| !t.trim().is_empty()) && found.windows(2).all(|w| w[1].0 - w[0].0 > 2.0) {
+                let right = s.right();
+                let template = s.clone();
+                for (k, f) in found.iter().enumerate() {
+                    let mut piece = template.clone();
+                    piece.text = f.1.clone().unwrap_or_default();
+                    piece.left = f.0;
+                    piece.width = (found.get(k + 1).map_or(right, |n| n.0) - f.0).max(1.0);
+                    if k == 0 {
+                        *s = piece;
+                    } else {
+                        split_off.push((li, piece));
+                    }
+                }
+                written += found.len();
+                continue;
+            }
             if s.text.chars().filter(|c| !c.is_whitespace()).count() != found.len() {
                 left += found.len();
                 if debug {
@@ -1285,6 +1310,9 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
                 written += found.len();
                 s.text = if text.trim().is_empty() { String::new() } else { text };
             }
+        }
+        for (li, piece) in split_off {
+            page.lines[li].spans.push(piece);
         }
         for (li, si) in drawn_letters {
             let s = &mut page.lines[li].spans[si];
