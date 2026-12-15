@@ -2170,7 +2170,13 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 // sign is drawn, is at or under the bar — the denominators
                 // ∫_V d³r |E|² of the solutions manual)
                 let op_under = op_depth(s).is_some() && op_top(s) >= b.bottom - 0.3 * size && op_top(s) <= b.bottom + size;
-                within(s) && (s.top >= b.bottom - 2.0 || tall_under || hbar_under || op_under || (is_radical(s) && s.cy() >= b.top - 2.0) || own_bar_under) && s.cy() <= b.bottom + 3.5 * size
+                // (… and that sign's upper limit, small, right over it and
+                // reaching up past the bar, its middle under the bar's: "∞"
+                // over the ∫ of a denominator — not the lower limit of the
+                // numerator's integral right over the bar)
+                let ops_under = |o: &MSpan| op_depth(o).is_some() && within(o) && op_top(o) >= b.bottom - 0.3 * size && op_top(o) <= b.bottom + size;
+                let upper_limit = !s.cmex() && s.size < 0.85 * size && s.top < b.bottom && s.cy() >= (b.top + b.bottom) / 2.0 && spans.iter().any(|o| ops_under(o) && s.left < o.right + 0.5 * size && s.right > o.left - 0.2 * size && s.cy() <= op_top(o) + 0.3 * size);
+                within(s) && (s.top >= b.bottom - 2.0 || tall_under || hbar_under || op_under || upper_limit || (is_radical(s) && s.cy() >= b.top - 2.0) || own_bar_under) && s.cy() <= b.bottom + 3.5 * size
             })
             .collect();
         // A fraction nested inside this one has a clearly narrower bar; a
@@ -2264,7 +2270,9 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 .fold(0.0f32, f32::max)
         };
         // ... and as far as an integral or a sum that stands right at the
-        // bar reaches, with its limits
+        // bar reaches, with its limits (a lower limit set under a small
+        // integral sign, "−∞" under the ∫ of a denominator, hangs a little
+        // lower than one behind it)
         let op_reach = |up: bool| {
             above
                 .iter()
@@ -2273,7 +2281,7 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 .filter(|s| within(s))
                 .filter_map(|s| op_depth(s).map(|d| (op_top(s), d * s.size, s.size)))
                 .filter(|&(top, depth, em)| if up { top < b.top && b.top - (top + depth) <= 1.2 * em } else { top >= b.bottom - 2.0 && top - b.bottom <= 0.9 * em })
-                .map(|(top, depth, em)| if up { b.top - top + 1.0 * em } else { top + depth - b.bottom + 1.0 * em })
+                .map(|(top, depth, em)| if up { b.top - top + 1.0 * em } else { top + depth - b.bottom + 1.4 * em })
                 .fold(0.0f32, f32::max)
         };
         let (reach_up, reach_down) = (reach_up.max(tall_reach(true)).max(op_reach(true)), reach_down.max(tall_reach(false)).max(op_reach(false)));
@@ -4933,6 +4941,22 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
     let mut anchors: Vec<(f32, bool)> = Vec::new(); // (centre, continuation)
     // A row right above or below a fraction bar is a numerator or
     // denominator, not a line of its own.
+    // Numerators set high over their bars, where an
+    // integral in them has its limit under it: every piece of the row
+    // over a bar up to two lines below, within its width, and an integral
+    // sign of the row over one of those bars — the solutions manual's
+    // ∫_V d³r |∇×E|² / ∫_V d³r |E|², whose numerators had come out as an
+    // equation of their own.
+    let high_numerators = |c: f32| {
+        let over = |r: &Rule| {
+            let d = (r.top + r.bottom) / 2.0 - c;
+            d > 1.3 * max && d <= 2.0 * max
+        };
+        let within = |s: &MSpan, r: &Rule| s.left >= r.left - 2.0 && s.right <= r.right + 2.0;
+        let members: Vec<&MSpan> = rest.iter().filter(|s| !s.cmex() && s.size >= 0.9 * max && (s.cy() - c).abs() <= 0.3 * max).collect();
+        let sign = rest.iter().any(|s| op_depth(s).is_some() && (op_top(s) + 0.5 * op_depth(s).unwrap_or(0.0) * s.size - c).abs() <= 0.5 * max && bars.iter().any(|r| over(r) && within(s, r)));
+        sign && !members.is_empty() && members.iter().all(|s| bars.iter().any(|r| over(r) && within(s, r)))
+    };
     // (… a denominator that opens with an integral stands lower: the row
     // of the sign, under the bar and within its width)
     let fraction_row = |c: f32| {
@@ -4943,22 +4967,7 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
                 let sign = rest.iter().any(|s| op_depth(s).is_some() && s.left >= r.left - 2.0 && s.right <= r.right + 2.0 && (op_top(s) + 0.5 * op_depth(s).unwrap_or(0.0) * s.size - c).abs() <= 0.5 * max && op_top(s) >= r.bottom - 2.0);
                 under > 1.3 * max && under <= 1.9 * max && sign && !members.is_empty() && members.iter().all(|s| s.left >= r.left - 2.0 && s.right <= r.right + 2.0)
             })
-            || {
-                // (… and numerators set high over their bars, where an
-                // integral in them has its limit under it: every piece of
-                // the row over a bar up to two lines below, within its
-                // width, and an integral sign of the row over one of those
-                // bars — the solutions manual's ∫_V d³r |∇×E|² / ∫_V d³r |E|²,
-                // whose numerators had come out as an equation of their own)
-                let over = |r: &Rule| {
-                    let d = (r.top + r.bottom) / 2.0 - c;
-                    d > 1.3 * max && d <= 2.0 * max
-                };
-                let within = |s: &MSpan, r: &Rule| s.left >= r.left - 2.0 && s.right <= r.right + 2.0;
-                let members: Vec<&MSpan> = rest.iter().filter(|s| !s.cmex() && s.size >= 0.9 * max && (s.cy() - c).abs() <= 0.3 * max).collect();
-                let sign = rest.iter().any(|s| op_depth(s).is_some() && (op_top(s) + 0.5 * op_depth(s).unwrap_or(0.0) * s.size - c).abs() <= 0.5 * max && bars.iter().any(|r| over(r) && within(s, r)));
-                sign && !members.is_empty() && members.iter().all(|s| bars.iter().any(|r| over(r) && within(s, r)))
-            }
+            || high_numerators(c)
     };
     // A row whose every piece stands over or under a fraction bar, within
     // the bar's width, is the upper or lower half of fractions set side by
@@ -5118,7 +5127,9 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
         } else if far && ((rel && !half_row(c)) || tagged || own_line) {
             related |= rel;
             anchors.push((c, false));
-        } else if far && op && !anchors.is_empty() {
+        } else if far && op && !anchors.is_empty() && !high_numerators(c) {
+            // (… not a row of numerators of the line below, set high over
+            // their bars: "−∫ dx f*(x) d²f/dx²" over its denominator)
             anchors.push((c, true));
         }
     }
