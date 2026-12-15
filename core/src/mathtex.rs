@@ -3941,12 +3941,16 @@ fn build_at(spans: &[MSpan], depth: usize) -> String {
             g.sort_by(|&a, &b| spans[a].left.total_cmp(&spans[b].left));
             // where a cut may fall: before a piece that is no index of the
             // piece before it (place in the group, middle of the gap)
+            // (… with how far it steps up or down from the piece before:
+            // the lower limit of an integral right behind a sum hangs
+            // lower than the sum's and may touch it, "k = 1" and "Q_k^{(0)}"
+            // of Zangwill's (5.80))
             let mut reach = f32::MIN;
-            let mut gaps: Vec<(usize, f32, f32)> = Vec::new();
+            let mut gaps: Vec<(usize, f32, f32, f32)> = Vec::new();
             for (k, &i) in g.iter().enumerate() {
                 let index = k > 0 && spans[i].size < 0.9 * spans[g[k - 1]].size && spans[i].left - spans[g[k - 1]].right <= 1.5;
                 if k > 0 && !index && spans[i].left >= reach - 1.0 {
-                    gaps.push((k, (spans[i].left + reach) / 2.0, spans[i].left - reach));
+                    gaps.push((k, (spans[i].left + reach) / 2.0, spans[i].left - reach, (spans[i].cy() - spans[g[k - 1]].cy()).abs()));
                 }
                 reach = reach.max(spans[i].right);
             }
@@ -3960,7 +3964,7 @@ fn build_at(spans: &[MSpan], depth: usize) -> String {
                     // one may reach over the next sign: "ω_cut−off". Beside
                     // an integral only lower limits are cut, at a real gap.)
                     let sums = signs.contains(w[0]) && signs.contains(w[1]);
-                    gaps.iter().filter(|g| sums || (under && g.2 >= 0.15 * max)).min_by(|a, b| (a.1 - x).abs().total_cmp(&(b.1 - x).abs())).map(|g| g.0)
+                    gaps.iter().filter(|g| sums || (under && (g.2 >= 0.15 * max || g.3 >= 0.4 * max))).min_by(|a, b| (a.1 - x).abs().total_cmp(&(b.1 - x).abs())).map(|g| g.0)
                 })
                 .collect();
             at.sort();
@@ -3996,7 +4000,12 @@ fn build_at(spans: &[MSpan], depth: usize) -> String {
                     // (nor what stands under the sum sign beside this one,
                     // nearer that sign's middle)
                     let (gc, sc) = ((gl + gr) / 2.0, (s.left + s.right) / 2.0);
-                    let neighbours = signs.iter().any(|q| (q.0 - s.left).abs() > 1.0 && overlaps((gl, gr), (q.0 - 0.2 * max, q.1 + 0.2 * max)) && ((q.0 + q.1) / 2.0 - gc).abs() < (sc - gc).abs());
+                    // (… and, for a sum, what stands under an integral sign
+                    // beside it, nearer that sign's middle: the lower limit
+                    // Q_k^{(0)} of ∫ right behind Σ_{k=1}^{N}, Zangwill (5.80))
+                    let is_sum = signs.iter().any(|q| (q.0 - s.left).abs() <= 1.0);
+                    let beside = if is_sum { &all_signs } else { &signs };
+                    let neighbours = beside.iter().any(|q| (q.0 - s.left).abs() > 1.0 && overlaps((gl, gr), (q.0 - 0.2 * max, q.1 + 0.2 * max)) && ((q.0 + q.1) / 2.0 - gc).abs() < (sc - gc).abs());
                     if !used[k] && overlaps((gl, gr), r) && !leads_up && !neighbours {
                         used[k] = true;
                         v.extend(g);
