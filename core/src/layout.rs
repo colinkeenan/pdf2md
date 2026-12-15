@@ -1217,6 +1217,13 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
                 written += 1;
                 continue;
             }
+            // (an empty piece of math letters taken for an ϵ holds other
+            // glyphs that get names: ℓℓ′ of δ_{ℓℓ′} in the solutions manual)
+            if s.text.trim() == "ϵ" && found.len() > 1 && found.iter().all(|f| f.1.as_deref().is_some_and(|t| !t.trim().is_empty())) {
+                s.text = found.iter().filter_map(|f| f.1.as_deref()).collect();
+                written += found.len();
+                continue;
+            }
             if s.text.chars().filter(|c| !c.is_whitespace()).count() != found.len() && !named.is_empty() && s.text.chars().filter(|c| *c == '\u{fffd}').count() == named.len() {
                 let mut names = named.iter();
                 s.text = s.text.chars().map(|c| if c == '\u{fffd}' { names.next().map_or(String::new(), |t| t.to_string()) } else { c.to_string() }).collect();
@@ -5190,7 +5197,8 @@ fn group_lines(
         // (a line of one word too: "Expanding", and the sums under it)
         // (… or "so", a short word of the text's upright type: the two
         // integral signs of the solutions manual's (5.29) went into it)
-        let upright_word = |n: &Span, w: &str| !n.italic && w.chars().count() >= 2 && w.chars().all(|c| c.is_ascii_lowercase());
+        // (… and the label of a part, "(a)", which the formula follows)
+        let upright_word = |n: &Span, w: &str| !n.italic && ((w.chars().count() >= 2 && w.chars().all(|c| c.is_ascii_lowercase())) || (w.len() == 3 && w.starts_with('(') && w.ends_with(')') && w.as_bytes()[1].is_ascii_lowercase()));
         let wordy = |k: usize| groups[k].iter().filter(|n| !big_symbol(n)).any(|n| n.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3 || upright_word(n, w)));
         let far = |k: usize, n: &Span| (n.left - s.right()).max(s.left - n.right()) > 2.0 * size_of(&groups[k][0]);
         // (so does a tall bracket of the formula, which the sign may stand in)
@@ -5212,13 +5220,27 @@ fn group_lines(
             (s.bottom() + 0.5 * depth * size_of(&s) - (main.top + 0.5 * main.height)).abs() <= 0.8 * size_of(main)
         };
         let short_line = |k: usize| display_sign && !hangs_in(k) && wordy(k) && groups[k].iter().all(|n| far(k, n) || (at_head(n) && size_of(n) < 0.85 * size_of(&groups[k][0]))) && candidates.iter().any(|&m| groups[m][0].top > groups[k][0].top);
-        let over: Option<usize> = candidates.iter().copied().find(|&k| short_line(k));
-        let below = candidates.iter().copied().filter(|&k| Some(k) != over).min_by(|&a, &b| groups[a][0].top.total_cmp(&groups[b][0].top));
+        let mut over: Option<usize> = candidates.iter().copied().find(|&k| short_line(k));
+        let mut below = candidates.iter().copied().filter(|&k| Some(k) != over).min_by(|&a, &b| groups[a][0].top.total_cmp(&groups[b][0].top));
+        // (a display's integral or sum sign is of the one line it hangs
+        // in, below the line of text its box reaches into: the last line
+        // of a paragraph that runs on over the sign's place, "… because
+        // dS = dS r̂," and the two integral signs of the formula under it;
+        // what of that line stands at the sign's head, set small, is its
+        // upper limit)
+        let hung: Vec<usize> = candidates.iter().copied().filter(|&k| hangs_in(k)).collect();
+        let mut small_only = false;
+        if let (None, [h], Some(b)) = (over, hung.as_slice(), below) {
+            if *h != b && groups[b][0].top < groups[*h][0].top && wordy(b) {
+                (over, below, small_only) = (Some(b), Some(*h), true);
+            }
+        }
         let limits: Vec<Span> = match (over, below) {
             (Some(o), Some(_)) => {
+                let main = size_of(&groups[o][0]);
                 let (mut with_sign, mut rest) = (Vec::new(), Vec::new());
                 for (j, n) in groups[o].iter().enumerate() {
-                    if j > 0 && at_head(n) { with_sign.push(n.clone()) } else { rest.push(n.clone()) }
+                    if j > 0 && at_head(n) && (!small_only || size_of(n) < 0.85 * main) { with_sign.push(n.clone()) } else { rest.push(n.clone()) }
                 }
                 groups[o] = rest;
                 with_sign
