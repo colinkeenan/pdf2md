@@ -292,6 +292,10 @@ impl FontInfo {
             // letters, "|", "{z" and "}", and a table has no character
             // for them)
             Some(slot @ 122..=125) => Some(char::from(slot).to_string()),
+            // (TeX's big slash, which such a table leaves out: an empty
+            // piece of this font would be read as a tall bracket, "1/n²"
+            // as "1 ( ) n²" in the solutions manual)
+            _ if known.trim().is_empty() && self.names.get(&code).is_some_and(|n| n.starts_with("slash")) => Some("/".to_string()),
             _ => Some(known),
         }
     }
@@ -740,6 +744,20 @@ impl Glyphs {
                 };
                 if let Some(found) = self.drawn_of(&rest, fonts).filter(|found| one_to_one(found)) {
                     return Some(found);
+                }
+                // (… and a glyph or two of the lettering of a drawing, in
+                // a font that is no font of formulas, not drawn either: a
+                // stamp line in Arial and a drawing's labels in Times and
+                // Symbol on three pages of the solutions manual)
+                let lettering: Vec<usize> = (0..rest.len()).filter(|&k| !is_math_base(&self.fonts[rest[k].0].base) && !self.fonts[rest[k].0].base.to_uppercase().starts_with("CM")).collect();
+                if rest.len() > fonts.len() && rest.len() <= fonts.len() + 2 && lettering.len() <= 40 {
+                    for &k in &lettering {
+                        let mut fewer = rest.clone();
+                        fewer.remove(k);
+                        if let Some(found) = self.drawn_of(&fewer, fonts).filter(|found| one_to_one(found)) {
+                            return Some(found);
+                        }
+                    }
                 }
             }
         }

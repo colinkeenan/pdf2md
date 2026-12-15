@@ -1293,6 +1293,19 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
                 }
             }
         }
+        // (TeX's big slash, "1/n²" under a root sign: a sign of the line
+        // like any other, in the upright type of its size and on the
+        // line, not a tall sign whose box stands a line higher)
+        for line in page.lines.iter_mut() {
+            for s in line.spans.iter_mut().filter(|s| s.text.trim() == "/" && families[s.font].to_uppercase().starts_with("CMEX")) {
+                let size = sizes[s.font];
+                let near = |k: &usize| (sizes[*k] - size).abs();
+                if let Some(k) = (0..families.len()).filter(|&k| families[k].starts_with("CMR")).min_by(|a, b| near(a).total_cmp(&near(b))) {
+                    (s.font, s.top, s.height) = (k, s.top + size, 0.93 * sizes[k]);
+                    written += 1;
+                }
+            }
+        }
         emptied.sort_unstable_by(|a, b| b.cmp(a));
         for (li, si) in emptied {
             if page.lines[li].spans[si].text.trim().is_empty() {
@@ -5175,7 +5188,10 @@ fn group_lines(
         // integral sign of the formula begins at that line's height. With
         // the sign goes its upper limit, which stands in that line too.)
         // (a line of one word too: "Expanding", and the sums under it)
-        let wordy = |k: usize| groups[k].iter().filter(|n| !big_symbol(n)).flat_map(|n| n.text.split_whitespace()).any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3);
+        // (… or "so", a short word of the text's upright type: the two
+        // integral signs of the solutions manual's (5.29) went into it)
+        let upright_word = |n: &Span, w: &str| !n.italic && w.chars().count() >= 2 && w.chars().all(|c| c.is_ascii_lowercase());
+        let wordy = |k: usize| groups[k].iter().filter(|n| !big_symbol(n)).any(|n| n.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3 || upright_word(n, w)));
         let far = |k: usize, n: &Span| (n.left - s.right()).max(s.left - n.right()) > 2.0 * size_of(&groups[k][0]);
         // (so does a tall bracket of the formula, which the sign may stand in)
         // (… and the sum or product sign of a display)
