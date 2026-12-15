@@ -1149,7 +1149,10 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
             let s = &page.lines[li].spans[si];
             let chars = s.text.chars().filter(|c| !c.is_whitespace()).count();
             let named = found.iter().filter(|f| f.1.as_deref().is_some_and(|t| !t.trim().is_empty())).count();
-            if chars > 0 && found.len() > chars && named == found.len() - chars && !s.text.contains('\u{fffd}') {
+            // (a letter that gets a name is no such mark: the ℓ left out
+            // of "k m", below)
+            let letters = found.iter().any(|f| f.1.as_deref().is_some_and(|t| t.chars().any(char::is_alphabetic)));
+            if chars > 0 && found.len() > chars && named == found.len() - chars && !s.text.contains('\u{fffd}') && !letters {
                 let (out, keep): (Vec<Rewritten>, Vec<Rewritten>) = std::mem::take(found).into_iter().partition(|f| f.1.as_deref().is_some_and(|t| !t.trim().is_empty()));
                 strays.extend(out.into_iter().filter_map(|f| Some((f.0, f.1?, s.font))));
                 *found = keep;
@@ -1218,6 +1221,40 @@ fn restore_slots(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
                 let mut names = named.iter();
                 s.text = s.text.chars().map(|c| if c == '\u{fffd}' { names.next().map_or(String::new(), |t| t.to_string()) } else { c.to_string() }).collect();
                 written += named.len();
+                continue;
+            }
+            // (… or the glyphs that get a name are left out of the piece's
+            // characters, each as a blank or without a trace: the ℓ of a
+            // font cut down to the glyphs used, "k m" for kℓm and "j " for
+            // jℓ in the solutions manual's indices. The others take the
+            // piece's characters in their order; the ϵ is left to
+            // `restore_epsilons`)
+            let unnamed = found.iter().filter(|f| f.1.is_none()).count();
+            if !named.is_empty() && !s.text.contains('\u{fffd}') && !named.iter().any(|t| t.contains('ϵ')) && s.text.chars().filter(|c| !c.is_whitespace()).count() == unnamed {
+                let mut chars = s.text.chars().peekable();
+                let mut text = String::new();
+                for f in &found {
+                    match f.1.as_deref() {
+                        Some(t) => {
+                            // (a blank where it stands is its place)
+                            if chars.peek().is_some_and(|c| c.is_whitespace()) {
+                                chars.next();
+                            }
+                            text.push_str(t);
+                        }
+                        None => {
+                            for c in chars.by_ref() {
+                                text.push(c);
+                                if !c.is_whitespace() {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                text.extend(chars);
+                written += named.len();
+                s.text = text;
                 continue;
             }
             if s.text.chars().filter(|c| !c.is_whitespace()).count() != found.len() {
