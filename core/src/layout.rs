@@ -4066,8 +4066,11 @@ fn mark_overlines(doc: &mut Doc) {
                             })
                         })
                         .collect();
+                    // (an accent may lean out past the bar's end: the hat of
+                    // a bold θ̂ over ∂φ, the solutions manual's ∂θ̂/∂φ)
+                    let accent = |a: &(f32, f32, f32, f32, String, String)| !a.4.trim().is_empty() && a.4.trim().chars().all(|c| "ˆ˜¯˙¨ˇ´`^~".contains(c));
                     let numerator = !above.is_empty()
-                        && above.iter().chain(&scripts).all(|a| a.0 >= r.left - 2.0 && a.1 <= r.right + 2.0);
+                        && above.iter().chain(&scripts).all(|a| accent(a) || (a.0 >= r.left - 2.0 && a.1 <= r.right + 2.0));
                     // (a root sign, which a bar begins at: by its character
                     // — not any piece of the symbol fonts: the ψ̄ behind an
                     // opening "⟨" or "{" has its bar begin there too)
