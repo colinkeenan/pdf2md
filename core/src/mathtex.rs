@@ -769,6 +769,8 @@ pub fn build_with(spans: &[MSpan], bars: &[Rule]) -> String {
         .collect();
     let mut spans = spans;
     arrows_over(&mut spans);
+    stacked_signs(&mut spans);
+    triple_dots(&mut spans);
     // "y <" in one piece, with the exponent of the y drawn in the blank
     // between the two: its words become pieces, and the exponent finds the
     // letter it stands behind ("y⁰ < 0" was "y < ⁰ 0").
@@ -993,6 +995,64 @@ pub fn build_with(spans: &[MSpan], bars: &[Rule]) -> String {
     let (spans, bars) = bracket_rows(spans, bars);
     let (spans, bars) = brace_rows(spans, bars);
     tidy(&build_at(&resolve_bars(spans, &bars, 0), 0))
+}
+
+/// "≳" and "≲" set as two signs, one under the other: a "∼" drawn under
+/// the ">" or "<" that ends the piece before it (MathTime has no sign of
+/// its own for them). They had come out side by side, "B > ∼ 3…".
+fn stacked_signs(spans: &mut Vec<MSpan>) {
+    let mut emptied: Vec<usize> = Vec::new();
+    for k in 0..spans.len() {
+        if spans[k].atom.is_some() || spans[k].text.trim() != "∼" {
+            continue;
+        }
+        let sim = spans[k].clone();
+        let over = (0..spans.len()).find(|&j| {
+            let s = &spans[j];
+            j != k && s.atom.is_none() && !s.cmex() && s.text.trim_end().ends_with(['>', '<']) && (s.right - sim.right).abs() <= 2.5 && sim.left >= s.right - 1.2 * s.size && sim.bottom > s.bottom && sim.top < s.bottom
+        });
+        let Some(j) = over else { continue };
+        let kept = spans[j].text.trim_end();
+        let sign = if kept.ends_with('>') { "\\gtrsim" } else { "\\lesssim" };
+        spans[j].text = kept[..kept.len() - 1].trim_end().to_string();
+        spans[j].right = sim.left - 1.0;
+        (spans[k].atom, spans[k].text) = (Some(sign.to_string()), String::new());
+        (spans[k].top, spans[k].bottom) = (spans[j].top, spans[j].bottom);
+        if spans[j].text.is_empty() {
+            emptied.push(j);
+        }
+    }
+    emptied.sort_unstable();
+    for j in emptied.into_iter().rev() {
+        spans.remove(j);
+    }
+}
+
+/// Three dots set over a letter, its third derivative by the time: the
+/// dots come as "..." in the text's font, raised over the letter's place
+/// (Zangwill's p with three dots). An ellipsis stands on the line.
+fn triple_dots(spans: &mut Vec<MSpan>) {
+    let mut k = 0;
+    while k < spans.len() {
+        let d = &spans[k];
+        let under = (d.atom.is_none() && !d.cmex() && d.text.trim() == "...")
+            .then(|| {
+                (0..spans.len()).find(|&j| {
+                    let s = &spans[j];
+                    let both = s.right.min(d.right) - s.left.max(d.left);
+                    j != k && s.atom.is_none() && !s.cmex() && s.size >= 0.9 * d.size && s.text.trim().chars().count() == 1 && s.text.trim().chars().all(char::is_alphabetic) && both >= 0.6 * (s.right - s.left).min(d.right - d.left) && s.top - d.top >= 0.25 * d.size && s.top - d.top <= d.size
+                })
+            })
+            .flatten();
+        match under {
+            Some(j) => {
+                spans[j].atom = Some(format!("\\dddot{{{}}}", tex(&spans[j])));
+                spans[j].text = String::new();
+                spans.remove(k);
+            }
+            None => k += 1,
+        }
+    }
 }
 
 /// Cases after a tall brace that has no partner, with fractions in them:
@@ -5934,6 +5994,27 @@ mod tests {
         ];
         let bars = [bar(546.5, 557.0, 603.7), bar(546.5, 553.6, 637.5)];
         assert_eq!(build_with(&v, &bars), r"V = \begin{cases} \frac{1}{R} & r \leq R, \\ \frac{1}{r} & r \geq R. \end{cases}");
+    }
+
+    #[test]
+    fn signs_stacked_and_three_dots_over_a_letter() {
+        // "B ≳ 3": the "∼" drawn under the ">" that ends the piece "B >"
+        let v = vec![
+            bx("B >", 355.0, 381.0, 676.0, 689.0, 14.0, "MTMI"),
+            bx("∼", 369.0, 380.0, 676.0, 694.0, 14.0, "MTSY"),
+            bx("3", 386.0, 393.0, 676.0, 689.0, 14.0, "Times"),
+        ];
+        assert_eq!(build(&v), r"B \gtrsim 3");
+        // the third derivative of p: "..." raised over the letter
+        let v = vec![
+            bx("=", 590.0, 601.0, 545.0, 563.0, 14.0, "MTSY"),
+            bx("...", 611.0, 622.0, 541.0, 554.0, 14.0, "Times"),
+            bx("p", 611.0, 619.0, 548.0, 561.0, 14.0, "Times-Bold"),
+        ];
+        assert_eq!(build(&v), r"= \dddot{\boldsymbol{p}}");
+        // an ellipsis on the line stays one
+        let v = vec![bx("a", 600.0, 607.0, 548.0, 561.0, 14.0, "MTMI"), bx("...", 611.0, 622.0, 548.0, 561.0, 14.0, "Times"), bx("b", 626.0, 633.0, 548.0, 561.0, 14.0, "MTMI")];
+        assert!(!build(&v).contains("dddot"));
     }
 
     #[test]

@@ -3534,9 +3534,12 @@ fn classify_outline(o: &Outline) -> Option<(char, f32, f32, f32, f32)> {
         if w < 1.2 {
             '|'
         } else if vert_left >= 1.5 * h && vert_right < 0.5 * h {
-            '['
+            // (a tall round bracket built from pieces: the long straight
+            // piece between its two curved ends is most of it, and a
+            // square bracket's; the ends of a square one have no curve)
+            if o.pieces > 1 && o.curve > 0.1 * h { '(' } else { '[' }
         } else if vert_right >= 1.5 * h && vert_left < 0.5 * h {
-            ']'
+            if o.pieces > 1 && o.curve > 0.1 * h { ')' } else { ']' }
         } else if reaches_mid(x0) && !reaches_mid(x1) {
             // (a brace drawn as one glyph with long straight stems: an
             // angle bracket has only slanted strokes)
