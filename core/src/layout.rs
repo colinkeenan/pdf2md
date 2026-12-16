@@ -623,9 +623,14 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         if tex_math {
             insert_delims(doc, all(&parts, parse_svg_delims));
         }
-        let (figures, pieces): (Vec<Vec<Figure>>, Vec<Vec<Figure>>) = all(&parts, |svg| figures_and_pieces(svg).into_iter().map(|of_page| vec![of_page]).collect())
+        let mut strokes: Vec<Vec<Figure>> = Vec::new();
+        let (figures, pieces): (Vec<Vec<Figure>>, Vec<Vec<Figure>>) = all(&parts, |svg| figures_pieces_strokes(svg).into_iter().map(|of_page| vec![of_page]).collect())
             .into_iter()
             .map(|mut of_page| of_page.pop().unwrap_or_default())
+            .map(|(figures, pieces, drawn)| {
+                strokes.push(drawn);
+                (figures, pieces)
+            })
             .unzip();
         let body = doc.body_size;
         for ((page, f), pieces) in doc.pages.iter_mut().zip(figures).zip(&pieces) {
@@ -685,6 +690,7 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         }
         // labels of drawn pictures (text pieces); an embedded image has
         // its labels in its pixels, so text around it is never one
+        captioned_figures(doc, &strokes);
         take_figure_labels(doc);
         letters_on_images(doc);
         place_images(doc);
@@ -1865,6 +1871,13 @@ pub fn parse_svg_figures(svg: &str) -> Vec<Vec<Figure>> {
 /// shape; no glyph, no thin bar) whether it came to be part of a picture
 /// or not: both in pdftohtml's pixels.
 fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
+    figures_pieces_strokes(svg).into_iter().map(|(figures, pieces, _)| (figures, pieces)).collect()
+}
+
+/// … and, third, everything drawn on the page that is no glyph: the
+/// pieces, and the thin bars and black lines besides (a drawing made of
+/// nothing else is found by its caption, see [`captioned_figures`]).
+fn figures_pieces_strokes(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>, Vec<Figure>)> {
     let attr = |tag: &str, name: &str| -> Option<f32> {
         tag.split(&format!(" {name}=\"")).nth(1)?.split('"').next()?.trim_end_matches("px").parse().ok()
     };
@@ -1929,6 +1942,7 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
             // (left, right, top, bottom, is an image)
             let mut boxes: Vec<(f32, f32, f32, f32, bool)> = Vec::new();
             let mut drawn: Vec<(f32, f32, f32, f32)> = Vec::new();
+            let mut strokes: Vec<(f32, f32, f32, f32)> = Vec::new();
             // (a long curved stroke: a drawing even where it is the only piece)
             let mut curves: Vec<(f32, f32, f32, f32)> = Vec::new();
             for tag in body.split("<path ").skip(1) {
@@ -1995,6 +2009,9 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                     v.len() == 3 && v.iter().all(|c| *c >= 80.0)
                 });
                 let band = light && !tag.contains("stroke=") && !d.contains(['C', 'Q']) && pts.len() <= 5 && b - t <= 40.0;
+                if !off_page && !band && !paper {
+                    strokes.push((l, r, t, b));
+                }
                 if !bar && !off_page && !band {
                     boxes.push((l, r, t, b, false));
                     // (a fraction bar drawn as a thin stroke is a piece of a
@@ -2018,6 +2035,7 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                 let (l, r) = (pts[0].0.min(pts[1].0), pts[0].0.max(pts[1].0));
                 let (t, b) = (pts[0].1.min(pts[1].1), pts[0].1.max(pts[1].1));
                 boxes.push((l, r, t, b, true));
+                strokes.push((l, r, t, b));
             }
             // pieces close together form one picture
             let mut groups: Vec<(f32, f32, f32, f32, usize, bool)> =
@@ -2057,7 +2075,8 @@ fn figures_and_pieces(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>)> {
                 .collect();
             figs.sort_by(|a, b| a.top.total_cmp(&b.top));
             let pieces = drawn.iter().map(|p| Figure { left: p.0 * 1.5, right: p.1 * 1.5, top: p.2 * 1.5, bottom: p.3 * 1.5 }).collect();
-            (figs, pieces)
+            let strokes = strokes.iter().map(|p| Figure { left: p.0 * 1.5, right: p.1 * 1.5, top: p.2 * 1.5, bottom: p.3 * 1.5 }).collect();
+            (figs, pieces, strokes)
         })
         .collect()
 }
@@ -2296,6 +2315,250 @@ fn lettered_figures(doc: &mut Doc, pieces: Vec<Vec<Figure>>) {
             page.figures.push(area);
         }
         page.figures.sort_by(|a, b| a.top.total_cmp(&b.top));
+    }
+}
+
+/// A figure's caption stands right under the figure. So what is drawn
+/// between the text above and the caption is the picture, and the words
+/// and letters set there are its lettering, however the drawing is made
+/// and wherever its lettering stands: a capacitor of four thin lines (no
+/// picture by its strokes alone: fraction bars are such strokes), the
+/// name of a plot's axis a little way under the plot or beside it, two
+/// diagrams side by side with "(a)" and "(b)" under them. The pictures
+/// found there become one, with the lettering from their top down to the
+/// caption; where none was found, the strokes right over the caption and
+/// the lettering among them are the picture.
+///
+/// The text above ends with the lowest sentence over the caption (a line
+/// of four words), heading, numbered equation, caption or page head, and
+/// the lines that go on from it. Where a picture reaches up beside that
+/// text, the text stands beside the picture and nothing is done. A line
+/// that only begins like a caption ("Figure 4.6 shows …" in the text's
+/// own type) is none.
+fn captioned_figures(doc: &mut Doc, strokes: &[Vec<Figure>]) {
+    if doc.gutter.is_some() {
+        return;
+    }
+    let m = doc.body_size;
+    let debug = std::env::var("PDF2MD_IMGDEBUG").is_ok();
+    let typeset = doc.fonts.iter().any(|f| {
+        let u = f.family.to_uppercase();
+        ["CMMI", "CMSY", "CMEX", "CMR", "MSAM", "MSBM"].iter().any(|p| u.starts_with(p))
+    });
+    // (what is drawn at one place on page after page is the page's own
+    // dress, the bar beside the running head: no stroke of a drawing)
+    let place = |s: &Figure| ((s.left / 3.0).round() as i32, (s.right / 3.0).round() as i32, (s.top / 3.0).round() as i32, (s.bottom / 3.0).round() as i32);
+    let mut seen: HashMap<(i32, i32, i32, i32), usize> = HashMap::new();
+    for of_page in strokes {
+        let mut here: Vec<(i32, i32, i32, i32)> = of_page.iter().map(place).collect();
+        here.sort();
+        here.dedup();
+        for at in here {
+            *seen.entry(at).or_default() += 1;
+        }
+    }
+    let dress = |s: &Figure| seen.get(&place(s)).is_some_and(|n| *n >= 5 && *n * 5 >= strokes.len());
+    for (page, strokes) in doc.pages.iter_mut().zip(strokes) {
+        let first_top = page.lines.iter().map(|l| l.top).fold(f32::MAX, f32::min);
+        // (the words of a line that run on, one after the other: the most
+        // in one run. Names set apart along a plot, "conditions", "sound
+        // waves", "damping", are no sentence of four words.)
+        let words = |l: &Line| {
+            let mut pieces: Vec<&Span> = l.spans.iter().filter(|s| !s.text.trim().is_empty()).collect();
+            pieces.sort_by(|a, b| a.left.total_cmp(&b.left));
+            let (mut most, mut run, mut end) = (0, 0, f32::MIN);
+            for s in pieces {
+                if s.left - end > 1.5 * m {
+                    run = 0;
+                }
+                run += s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count();
+                most = most.max(run);
+                end = end.max(s.right());
+            }
+            most
+        };
+        let caption = |l: &Line| {
+            let t = plain_text(l);
+            let t = t.trim_start();
+            (t.starts_with("Fig") || t.starts_with("FIG")) && crate::links::starts_like_caption(t) && (l.size < m - 0.5 || l.spans.iter().find(|s| !s.text.trim().is_empty()).is_some_and(|s| s.bold))
+        };
+        let numbered = |l: &Line| plain_text(l).split_whitespace().last().is_some_and(is_eq_number);
+        let mut order: Vec<usize> = (0..page.lines.len()).collect();
+        order.sort_by(|&a, &b| page.lines[a].top.total_cmp(&page.lines[b].top));
+        // (the lines of the text: sentences and what else ends a picture's
+        // room, and the lines that go on from them, close under them and
+        // not far in from where they begin)
+        let mut wall = vec![false; page.lines.len()];
+        let mut last: Option<usize> = None;
+        for &i in &order {
+            let l = &page.lines[i];
+            let goes_on = last.is_some_and(|w| {
+                let w = &page.lines[w];
+                l.top - (w.top + w.size) < 0.6 * m && l.top > w.top && l.left <= w.left + 3.0 * m && (l.size - w.size).abs() <= 1.0
+            });
+            if l.top <= first_top + 0.5 || words(l) >= 4 || numbered(l) || (l.size >= 1.3 * m && words(l) >= 1) || caption(l) || goes_on {
+                wall[i] = true;
+                last = Some(i);
+            }
+        }
+        let captions: Vec<usize> = order.iter().copied().filter(|&i| caption(&page.lines[i])).collect();
+        for ci in captions {
+            let top = page.lines[ci].top;
+            let over = order.iter().filter(|&&i| wall[i] && page.lines[i].top < top - 1.0).map(|&i| page.lines[i].top + page.lines[i].size).fold(0.0, f32::max);
+            if top - over < 1.5 * m {
+                continue;
+            }
+            // (text beside a picture: left as it is)
+            if page.figures.iter().any(|f| f.top < over - 2.0 && f.bottom > over + 2.0 && f.top < top) {
+                continue;
+            }
+            let between = |f: &Figure| f.top >= over - 2.0 && f.bottom <= top + 0.5 * m && f.bottom > f.top;
+            // (a picture that reaches a little way into its own caption,
+            // by a part of it that does not show, ends over the caption)
+            // (… and a picture that took the bar and the line of the
+            // page's head along begins under them, with its own strokes
+            // and the lettering in it)
+            let cut = |f: &Figure| {
+                let mut f = *f;
+                if f.top >= over - 2.0 && f.top < top - 2.0 * m && f.bottom > top + 0.5 * m && f.bottom <= top + 3.0 * m {
+                    f.bottom = top - 1.0;
+                }
+                let within = |s: &Figure| s.left >= f.left - 1.0 && s.right <= f.right + 1.0 && s.top >= f.top - 1.0 && s.bottom <= f.bottom + 1.0;
+                if f.top >= over - 2.0 && f.bottom <= top + 0.5 * m && strokes.iter().any(|s| within(s) && dress(s)) {
+                    let own = strokes.iter().filter(|s| within(s) && !dress(s)).map(|s| s.top);
+                    let lettered = page.lines.iter().flat_map(|l| l.spans.iter()).filter(|s| !s.text.trim().is_empty() && s.left >= f.left - 1.0 && s.right() <= f.right + 1.0 && s.top >= f.top - 1.0 && s.bottom() <= f.bottom + 1.0).map(|s| s.top);
+                    let begins = own.chain(lettered).fold(f32::MAX, f32::min);
+                    if begins < f.bottom && begins > f.top + 2.0 {
+                        f.top = begins;
+                    }
+                }
+                f
+            };
+            // (not the page's dress, found as a "picture" of its own)
+            let dressed = |f: &Figure| {
+                let mut of_it = strokes.iter().filter(|s| s.left >= f.left - 1.0 && s.right <= f.right + 1.0 && s.top >= f.top - 1.0 && s.bottom <= f.bottom + 1.0).peekable();
+                of_it.peek().is_some() && of_it.all(dress)
+            };
+            let mut found: Vec<Figure> = page.figures.iter().map(cut).filter(|f| between(f) && !dressed(f)).collect();
+            // (in a typeset book an image is a picture, and stands here
+            // with the lettering set around it: the numbers along the
+            // axes of a map of colours)
+            if typeset {
+                found.extend(page.images.iter().map(|im| Figure { left: im.left, right: im.right, top: im.top, bottom: im.bottom }).filter(|f| between(f) && !page.figures.iter().any(|o| o == f)));
+            }
+            // (a frame drawn there is the frame of a plot, the numbers of
+            // its axes in it and around it: no table)
+            let framed = |g: &Grid| Figure { left: g.xs[0], right: g.xs[g.xs.len() - 1], top: g.ys[0], bottom: g.ys[g.ys.len() - 1] };
+            found.extend(page.grids.iter().filter(|g| g.xs.len() == 2 && g.ys.len() == 2).map(framed).filter(|f| between(f)));
+            // (the lettering: each line between, as the box of its pieces)
+            // (… down from `edge`, the top of what is drawn. Over it, line
+            // upon line, only what is short, or the numbers along an
+            // axis, or a word or two that name it: a formula set apart
+            // right over a picture is the text's)
+            let letters = |edge: f32| -> Vec<Figure> {
+                let boxed = |l: &Line| l.spans.iter().filter(|s| !s.text.trim().is_empty()).fold(Figure { left: f32::MAX, right: f32::MIN, top: f32::MAX, bottom: f32::MIN }, |a, s| Figure { left: a.left.min(s.left), right: a.right.max(s.right()), top: a.top.min(s.top), bottom: a.bottom.max(s.bottom()) });
+                let free = |i: usize, l: &Line| !wall[i] && l.top + l.size <= top + 1.0 && l.top >= over - 1.0;
+                let mut out: Vec<Figure> = page.lines.iter().enumerate().filter(|(i, l)| free(*i, l) && l.top + l.size > edge + 2.0).map(|(_, l)| boxed(l)).filter(|b| b.right > b.left).collect();
+                let mut edge = edge;
+                let mut above: Vec<&Line> = page.lines.iter().enumerate().filter(|(i, l)| free(*i, l) && l.top + l.size <= edge + 2.0).map(|(_, l)| l).collect();
+                above.sort_by(|a, b| b.top.total_cmp(&a.top));
+                for l in above {
+                    let b = boxed(l);
+                    let text = plain_text(l);
+                    let figures = text.chars().any(|c| c.is_ascii_digit()) && text.chars().all(|c| c.is_ascii_digit() || c.is_whitespace() || ".,−-–+×◦°%".contains(c));
+                    let named = text.split_whitespace().count() <= 3 && !text.contains('=') && b.right - b.left <= 0.35 * page.width && text.chars().filter(|c| c.is_alphabetic()).count() >= 3;
+                    if b.right <= b.left || l.top + l.size < edge - 1.2 * m || !(b.right - b.left <= 6.0 * m || figures || named) {
+                        break;
+                    }
+                    edge = edge.min(b.top);
+                    out.push(b);
+                }
+                out
+            };
+            let join = |a: &Figure, b: &Figure| Figure { left: a.left.min(b.left), right: a.right.max(b.right), top: a.top.min(b.top), bottom: a.bottom.max(b.bottom) };
+            // (from the caption upwards, as far as one thing follows the
+            // other within four lines)
+            let chain = |mut parts: Vec<(Figure, bool)>| -> Option<(Figure, usize, usize)> {
+                parts.sort_by(|a, b| b.0.bottom.total_cmp(&a.0.bottom));
+                let mut area: Option<Figure> = None;
+                let (mut drawn, mut all) = (0, 0);
+                for (p, stroke) in parts {
+                    let reach = area.map_or(top, |a| a.top);
+                    if reach - p.bottom > 4.0 * m {
+                        break;
+                    }
+                    area = Some(area.map_or(p, |a| join(&a, &p)));
+                    drawn += stroke as usize;
+                    all += 1;
+                }
+                area.map(|a| (a, drawn, all))
+            };
+            if found.is_empty() {
+                // (no picture: the strokes over the caption, no line
+                // across the page among them, with the lettering)
+                let drawn: Vec<Figure> = strokes.iter().copied().filter(|s| between(s) && s.right - s.left < 0.6 * page.width && !dress(s)).collect();
+                // (the drawing reaches as high as its strokes that are no
+                // flat bars: a formula set apart over it, with the bars of
+                // its fractions, is not of it)
+                let all: Vec<(Figure, bool)> = drawn.iter().map(|s| (*s, true)).chain(letters(over).into_iter().map(|l| (l, false))).collect();
+                let Some((reach, _, _)) = chain(all) else { continue };
+                let hull = drawn.iter().filter(|s| s.bottom - s.top > 2.3 && s.top >= reach.top - 0.5).map(|s| s.top).fold(f32::MAX, f32::min);
+                if hull == f32::MAX {
+                    continue;
+                }
+                let parts: Vec<(Figure, bool)> = drawn.iter().filter(|s| s.top >= hull - 1.2 * m).map(|s| (*s, true)).chain(letters(hull).into_iter().map(|l| (l, false))).collect();
+                let Some((mut area, n, _)) = chain(parts) else { continue };
+                area.bottom = area.bottom.min(top - crate::emit::FIGURE_ROOM - 2.0).max(area.top + 1.0);
+                // (strokes: a drawing has a few, or one of some height)
+                let tall = drawn.iter().any(|s| s.bottom - s.top >= m && s.top >= area.top - 0.5 && s.bottom <= area.bottom + 0.5);
+                if n < 3 && !tall {
+                    continue;
+                }
+                if page.grids.iter().any(|g| area.left >= g.xs[0] - 4.0 && area.right <= g.xs[g.xs.len() - 1] + 4.0 && area.top >= g.ys[0] - 4.0 && area.bottom <= g.ys[g.ys.len() - 1] + 4.0) {
+                    continue;
+                }
+                if debug {
+                    eprintln!("CAPTIONED page {} new {:.0}..{:.0} x {:.0}..{:.0} strokes {n}", page.number, area.left, area.right, area.top, area.bottom);
+                }
+                page.figures.push(area);
+            } else {
+                let edge = found.iter().map(|f| f.top).fold(f32::MAX, f32::min);
+                // (images in a row with a name under each, portraits: the
+                // names are text, as the row is written with them)
+                let images = |f: &Figure| page.images.iter().any(|im| (im.left - f.left).abs() < 1.0 && (im.top - f.top).abs() < 1.0 && (im.right - f.right).abs() < 1.0 && (im.bottom - f.bottom).abs() < 1.0);
+                let foot = found.iter().map(|f| f.bottom).fold(f32::MIN, f32::max);
+                let named = page.lines.iter().enumerate().any(|(i, l)| {
+                    let text = plain_text(l);
+                    !wall[i] && l.top >= foot - 2.0 && l.top + l.size <= top + 1.0 && !text.contains('=') && text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count() >= 2
+                });
+                if named && found.iter().all(images) {
+                    continue;
+                }
+                let parts: Vec<(Figure, bool)> = found.iter().map(|f| (*f, true)).chain(letters(edge).into_iter().map(|l| (l, false))).collect();
+                let Some((mut area, n, all)) = chain(parts) else { continue };
+                // (it ends clear of its caption: a picture is cut out with
+                // room around it, and the caption's first line showed at
+                // its foot)
+                area.bottom = area.bottom.min(top - crate::emit::FIGURE_ROOM - 2.0).max(area.top + 1.0);
+                // (nothing but one picture there: it is as it was, an image
+                // without lettering an image still)
+                if n == 0 || (all == 1 && (page.figures.contains(&area) || !page.figures.iter().any(|f| between(&cut(f))))) {
+                    continue;
+                }
+                // (the pictures it took in are that one now)
+                let inside = |f: &Figure| f.left >= area.left - 0.5 && f.right <= area.right + 0.5 && f.top >= area.top - 0.5 && f.bottom <= area.bottom + crate::emit::FIGURE_ROOM + 1.0;
+                if debug && !found.contains(&area) {
+                    eprintln!("CAPTIONED page {} {:.0}..{:.0} x {:.0}..{:.0} of {} pictures", page.number, area.left, area.right, area.top, area.bottom, found.iter().filter(|f| inside(f)).count());
+                }
+                page.figures.retain(|f| !(between(&cut(f)) && inside(&cut(f))));
+                if typeset {
+                    page.images.retain(|im| !inside(&Figure { left: im.left, right: im.right, top: im.top, bottom: im.bottom }));
+                }
+                page.grids.retain(|g| !(g.xs.len() == 2 && g.ys.len() == 2 && inside(&framed(g))));
+                page.figures.push(area);
+            }
+            page.figures.sort_by(|a, b| a.top.total_cmp(&b.top));
+        }
     }
 }
 
@@ -5816,6 +6079,44 @@ mod tests {
         let r = pages[0][0];
         assert!((r.left - 219.04).abs() < 0.1 && (r.right - 230.38).abs() < 0.1);
         assert!((r.top - 831.26).abs() < 0.1);
+    }
+
+    #[test]
+    fn what_stands_over_a_caption_is_the_picture() {
+        // A drawing of thin black lines (no picture by its strokes), its
+        // lettering over it, in it and beside it, under a formula of the
+        // text; and a sentence that only begins like a caption.
+        let xml = r##"<?xml version="1.0" encoding="UTF-8"?>
+<pdf2xml producer="poppler" version="26.10.0">
+<page number="1" position="absolute" top="0" left="0" height="1080" width="831">
+	<fontspec id="0" size="14" family="AAAAAA+Times-Roman" color="#000000"/>
+	<fontspec id="1" size="13" family="AAAAAA+Times-Roman" color="#000000"/>
+<text top="58" left="166" width="574" height="12" font="0">6.5 Simple Dielectric Matter 169</text>
+<text top="90" left="166" width="574" height="14" font="0">The field of the plates is found from the charge on them, and we write</text>
+<text top="130" left="300" width="240" height="14" font="0">E = E0 + P, and so on to the end.</text>
+<text top="196" left="431" width="19" height="14" font="0">–σ</text>
+<text top="256" left="415" width="116" height="14" font="0">E = E0 d</text>
+<text top="320" left="437" width="3" height="11" font="0">f</text>
+<text top="344" left="166" width="564" height="13" font="1"><b>Figure 6.6:</b> A capacitor with fixed plate charge density. Plus and minus signs denote charge</text>
+<text top="360" left="166" width="417" height="13" font="1">at the surface of the dielectric.</text>
+<text top="420" left="166" width="574" height="14" font="0">Figure 6.6 shows that the field between the plates is weaker than the field outside them.</text>
+</page>
+</pdf2xml>"##;
+        let mut doc = parse_xml(xml).unwrap();
+        let stroke = |left: f32, right: f32, top: f32, bottom: f32| Figure { left, right, top, bottom };
+        // (the plates, two walls between them, and the bar of the formula's fraction)
+        let strokes = vec![vec![stroke(374.0, 531.0, 214.0, 215.0), stroke(374.0, 531.0, 312.0, 313.0), stroke(374.0, 375.0, 214.0, 313.0), stroke(530.0, 531.0, 214.0, 313.0), stroke(330.0, 380.0, 138.0, 139.0)]];
+        captioned_figures(&mut doc, &strokes);
+        let figures = &doc.pages[0].figures;
+        assert_eq!(figures.len(), 1);
+        let f = figures[0];
+        // (the lettering over the upper plate and under the lower one is in it, the formula is not)
+        assert!(f.top <= 196.0 && f.top > 150.0 && f.bottom >= 331.0 && f.bottom < 344.0 - crate::emit::FIGURE_ROOM, "{f:?}");
+        assert!(f.left <= 374.0 && f.right >= 531.0);
+        // (no picture over the sentence that begins "Figure 6.6 shows")
+        let mut doc = parse_xml(&xml.replace("<b>Figure 6.6:</b> A capacitor", "Figure 6.6 shows a capacitor").replace("font=\"1\"", "font=\"0\"")).unwrap();
+        captioned_figures(&mut doc, &strokes);
+        assert!(doc.pages[0].figures.is_empty());
     }
 
     #[test]
