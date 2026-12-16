@@ -135,7 +135,7 @@ What is said in a course's videos can be part of the book: a caption file (`.web
 
 A page of your own can be part of the book too, such as notes written for a lecture that has only a video. Put it into the book's folder as a Markdown file whose first line is `<!-- pdf2md:added -->`, named with the number of the file it follows and a letter (`07a-lecture-4-notes.md` after file `07-…`). pdf2md never writes that file. It lists the page in the contents under the file it follows, links the neighbouring files to it, and takes it into `book.md`.
 
-Not every PDF of a course is typeset text. Scanned handwriting is written as the pictures of its pages, with what the page reader made of each folded under it (good for searching, not to be trusted for the formulas). Pages that are pictures of print are read by the page reader (see [scanned books](#three-kinds-of-pdf)), and each page's picture is folded under the text to check it by.
+Not every PDF of a course is typeset text. Scanned handwriting is written as the pictures of its pages, with what the page reader made of each folded under it (good for searching, not to be trusted for the formulas). A transcription of your own replaces them: give it the name of the file pdf2md wrote for that PDF and the first line `<!-- pdf2md:added -->`, and pdf2md no longer reads that PDF and never writes over the file. Pages that are pictures of print are read by the page reader (see [scanned books](#three-kinds-of-pdf)), and each page's picture is folded under the text to check it by.
 
 ### Math: GitHub or standard
 

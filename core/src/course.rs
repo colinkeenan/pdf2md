@@ -21,6 +21,9 @@
 //! not written here, but it is part of the book: it stands behind the
 //! file whose number its name opens with ("07a-lecture-4-notes.md" behind
 //! file 07), in the contents, on the way from file to file, and in book.md.
+//! A page added by hand under the very name of a file of the book (a
+//! transcription of handwritten notes) takes that file's place: its PDF is
+//! not converted, the page is not written, and book.md has its text.
 
 use crate::emit;
 use std::collections::HashMap;
@@ -528,7 +531,8 @@ struct Added {
     text: String,
     /// its text without the mark and without its own way to its neighbours
     body: String,
-    /// the file of the book it stands behind
+    /// the file of the book it stands behind (`usize::MAX`: none, it
+    /// stands in a file's place)
     behind: usize,
 }
 
@@ -1119,7 +1123,14 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     }
     // (a page added by hand stands behind the file whose number its name
     // opens with)
-    for a in added.iter_mut() {
+    // (and one under a file's own name stands in its place)
+    let mut in_place: Vec<Option<usize>> = vec![None; files.len()];
+    for (j, a) in added.iter_mut().enumerate() {
+        if let Some(k) = (1..files.len()).find(|&k| files[k].slug == a.slug) {
+            in_place[k] = Some(j);
+            a.behind = usize::MAX;
+            continue;
+        }
         let n: String = a.slug.chars().take_while(char::is_ascii_digit).collect();
         a.behind = n.parse::<usize>().unwrap_or(usize::MAX).min(files.len() - 1);
     }
@@ -1150,7 +1161,11 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
             };
             continue;
         }
-        match pdf_text(pdf, &name, out) {
+        let converted = match in_place[*k] {
+            Some(j) => Ok((added[j].body.clone(), None)),
+            None => pdf_text(pdf, &name, out),
+        };
+        match converted {
             Ok((text, from)) => {
                 files[*k].body = text;
                 if source.is_none() {
@@ -1308,6 +1323,10 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     let mut written = Vec::new();
     let mut texts: Vec<String> = Vec::new();
     for (k, f) in files.iter().enumerate() {
+        if in_place[k].is_some() {
+            texts.push(f.body.clone());
+            continue;
+        }
         let head = if k == 0 { format!("# {title}\n\n") } else { format!("# {}\n\n", emit::escape_text(&f.title)) };
         texts.push(format!("{head}{}", f.body));
     }
@@ -1329,6 +1348,13 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     let pairs: Vec<(&str, &str)> = order.iter().zip(&all_texts).map(|(o, t)| (name_of(o).0, t.as_str())).collect();
     crate::userdata::follow_renames(&mut user, &pairs);
     for (k, f) in files.iter().enumerate() {
+        let p = out.join(format!("{}.md", f.slug));
+        // (a page added by hand in a file's place is the reader's: kept as it
+        // is, and on the list of what is the book's, not to be taken away)
+        if in_place[k].is_some() {
+            written.push(p);
+            continue;
+        }
         let at = order.iter().position(|o| *o == (false, k)).unwrap_or(k);
         let mut nav = Vec::new();
         if at > 0 {
@@ -1346,7 +1372,6 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
         let mut s = format!("{nav}\n\n---\n\n{}\n---\n\n{nav}\n", texts[k]);
         let lost = crate::userdata::apply(&mut s, &user, Some(&f.slug));
         s.push_str(&emit::lost_notes(&lost));
-        let p = out.join(format!("{}.md", f.slug));
         emit::write_changed(&p, s).map_err(|e| format!("{}: {e}", p.display()))?;
         written.push(p);
     }
@@ -1457,6 +1482,32 @@ mod tests {
         assert_eq!(added_body(page), "# Lecture 4 Notes\n\nText with [a link](41-problem-set-2.md).\n\n---\n\nMore.\n\n");
         // (a page without such lines is taken whole)
         assert_eq!(added_body("<!-- pdf2md:added -->\n# Mine\n\n[One](a.md) link.\n"), "# Mine\n\n[One](a.md) link.\n\n");
+    }
+
+    #[test]
+    fn a_page_added_in_a_files_place() {
+        // (a transcription of handwritten notes under the name of their
+        // file: their PDF, here no PDF at all, is not read, the page stays
+        // as it is through two conversions, and book.md has its text)
+        let root = std::env::temp_dir().join(format!("pdf2md-in-place-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (folder, out) = (root.join("Course Downloads"), root.join("Course"));
+        std::fs::create_dir_all(folder.join("Lecture Notes")).unwrap();
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(folder.join("lecture-notes.html"), "<html><body><main><ul><li><a href=\"/courses/x/notes1.pdf\">Notes 1</a></li></ul></main></body></html>").unwrap();
+        std::fs::write(folder.join("Lecture Notes/notes1.pdf"), "not a PDF").unwrap();
+        let page = "<!-- pdf2md:added -->\n[Contents](00-contents.md)\n\n---\n\n# Notes 1\n\nRead by hand: $`H|n\\rangle = E_n|n\\rangle`$.\n\n> [!NOTE]\n> **Note by Claude.** Mine.\n\n---\n\n[Contents](00-contents.md)\n";
+        std::fs::write(out.join("01-notes-1.md"), page).unwrap();
+        for _ in 0..2 {
+            write_course(&folder, &out).unwrap();
+            assert_eq!(std::fs::read_to_string(out.join("01-notes-1.md")).unwrap(), page);
+            let book = std::fs::read_to_string(out.join("book.md")).unwrap();
+            assert_eq!(book.matches("Read by hand").count(), 1);
+            assert!(!book.contains("could not be converted") && !book.contains("place was not found"));
+            let contents = std::fs::read_to_string(out.join("00-contents.md")).unwrap();
+            assert_eq!(contents.matches("(01-notes-1.md)").count(), 3, "{contents}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
