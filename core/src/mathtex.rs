@@ -973,7 +973,146 @@ pub fn build_with(spans: &[MSpan], bars: &[Rule]) -> String {
     }
     let (spans, bars) = underbraces(spans, bars);
     let (spans, bars) = bracket_rows(spans, bars);
+    let (spans, bars) = brace_rows(spans, bars);
     tidy(&build_at(&resolve_bars(spans, &bars, 0), 0))
+}
+
+/// Cases after a tall brace that has no partner, with fractions in them:
+/// "φ(r) = q/4πε₀ { 1/R, r ≤ R; 1/r, r ≥ R". As for a column between
+/// brackets ([`bracket_rows`]) the rows are found before the fraction
+/// bars are resolved, or the bars take their halves from each other's
+/// rows ("{ } (1/1R)/r", the cases as fractions of each other). A row is
+/// told by a fraction bar, or by full-size letters that stand neither
+/// over nor under a bar (the condition beside the fraction; a numerator
+/// in the size of the line is no row). What stands behind the rows at
+/// the brace's middle, where no row is, is not of them: the next formula
+/// ("… and H = {"), or what the cases are equal to.
+fn brace_rows(spans: Vec<MSpan>, bars: Vec<Rule>) -> (Vec<MSpan>, Vec<Rule>) {
+    if bars.is_empty() {
+        return (spans, bars);
+    }
+    let size = spans.iter().filter(|s| !s.cmex()).map(|s| s.size).fold(0.0f32, f32::max).max(1.0);
+    let tall = |s: &MSpan, which: &str| s.cmex() && s.atom.is_none() && s.height() > 2.0 * size && s.text.trim().chars().count() == 1 && which.contains(s.text.trim());
+    let lone: Vec<MSpan> = spans
+        .iter()
+        .filter(|o| tall(o, "{") && !spans.iter().any(|c| tall(c, "}") && c.left > o.right && (c.top - o.top).abs() <= 0.5 * size && (c.bottom - o.bottom).abs() <= 0.5 * size))
+        .cloned()
+        .collect();
+    let (mut spans, mut bars) = (spans, bars);
+    for o in &lone {
+        let middle = (o.top + o.bottom) / 2.0;
+        // (as far as the next such brace: another system's)
+        let end = lone.iter().filter(|x| x.left > o.right).map(|x| x.left).fold(f32::MAX, f32::min);
+        let within = |s: &MSpan| {
+            let x = (s.left + s.right) / 2.0;
+            x >= o.right - 1.0 && x < end && s.cy() >= o.top - 0.3 * size && s.cy() <= o.bottom + 0.3 * size
+        };
+        let bar_within = |r: &Rule| r.left >= o.right - 2.0 && r.right < end && r.top >= o.top - 0.3 * size && r.bottom <= o.bottom + 0.3 * size;
+        let root_bar = |r: &Rule| spans.iter().any(|s| is_radical(s) && (r.left - s.right).abs() <= 3.0 && s.top <= r.bottom + size && s.bottom >= r.top - 2.0);
+        let nested = |r: &Rule| bars.iter().any(|w| bar_within(w) && !root_bar(w) && r.right - r.left < 0.9 * (w.right - w.left) && r.left >= w.left - 2.0 && r.right <= w.right + 2.0 && (r.top - w.top).abs() < 1.1 * size);
+        let fractions: Vec<Rule> = bars.iter().filter(|r| bar_within(r) && !root_bar(r) && !nested(r)).copied().collect();
+        // (the bar of a root in one row lies between that row and the one
+        // above it, a fraction bar to all appearance)
+        let rooted = bars.iter().any(|r| bar_within(r) && root_bar(r));
+        if fractions.is_empty() && !rooted {
+            continue;
+        }
+        // (a full-size letter over or under a bar is of its fraction)
+        let halved = |s: &MSpan| fractions.iter().any(|r| (s.left + s.right) / 2.0 >= r.left - 1.0 && (s.left + s.right) / 2.0 <= r.right + 1.0 && (s.cy() - r.top).abs() <= 1.3 * size);
+        let letter = |s: &MSpan| within(s) && !s.cmex() && !is_radical(s) && s.size >= 0.9 * size && !s.text.trim().is_empty();
+        // (what stands on, at the brace's middle, behind everything that
+        // is over or under it there: not of the rows)
+        let level = |s: &MSpan| (s.cy() - middle).abs() <= 0.3 * size;
+        let reach = spans.iter().filter(|s| letter(s) && !level(s)).map(|s| s.right).fold(o.right, f32::max);
+        // (a row at the middle, of three: it may be the longest)
+        let row_there = spans.iter().any(|s| letter(s) && level(s) && !halved(s) && s.left < reach - 1.0);
+        let behind = |s: &MSpan| !row_there && level(s) && s.left >= reach - 1.0 && !halved(s);
+        let limit = spans.iter().filter(|s| letter(s) && behind(s)).map(|s| s.left).fold(f32::MAX, f32::min);
+        let inside = |s: &MSpan| within(s) && (s.left + s.right) / 2.0 < limit;
+        // (only where a bar has a letter of the line's size over or under
+        // it: small fractions keep to their rows by themselves, and the
+        // rows are found when the brace is, see `take_brackets`)
+        if !rooted && !spans.iter().any(|s| letter(s) && inside(s) && halved(s)) {
+            continue;
+        }
+        let mut marks: Vec<(f32, bool)> = fractions.iter().filter(|r| r.right < limit).map(|r| ((r.top + r.bottom) / 2.0, true)).collect();
+        marks.extend(spans.iter().filter(|s| letter(s) && inside(s) && !halved(s)).map(|s| (s.cy(), false)));
+        marks.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut rows: Vec<(f32, bool)> = Vec::new();
+        let mut k = 0;
+        while k < marks.len() {
+            let mut m = k + 1;
+            while m < marks.len() && marks[m].0 - marks[k].0 <= 0.45 * size {
+                m += 1;
+            }
+            let group = &marks[k..m];
+            let fraction = group.iter().any(|g| g.1);
+            let of: Vec<f32> = group.iter().filter(|g| g.1 == fraction).map(|g| g.0).collect();
+            rows.push((of.iter().sum::<f32>() / of.len() as f32, fraction));
+            k = m;
+        }
+        if std::env::var("PDF2MD_MATHDEBUG").is_ok_and(|v| v == "5") {
+            eprintln!("BRACE rows {rows:?} marks {marks:?} limit {limit} end {end}");
+        }
+        if rows.len() < 2 || rows.windows(2).any(|w| w[1].0 - w[0].0 < 1.1 * size) {
+            continue;
+        }
+        // (the line between two rows: close to a row of letters, as in
+        // `bracket_rows`)
+        let cuts: Vec<f32> = rows
+            .windows(2)
+            .map(|w| match (w[0].1, w[1].1) {
+                (false, true) => w[0].0 + 0.33 * size,
+                (true, false) => w[1].0 - 0.57 * size,
+                _ => (w[0].0 + w[1].0) / 2.0,
+            })
+            .collect();
+        let row_of = |y: f32| cuts.iter().filter(|&&c| y > c).count();
+        let mut parts: Vec<Vec<MSpan>> = vec![Vec::new(); rows.len()];
+        let mut part_bars: Vec<Vec<Rule>> = vec![Vec::new(); rows.len()];
+        let mine = |r: &Rule| bar_within(r) && r.right < limit;
+        // (a root's bar is of the row of what stands under it, and the
+        // root sign of the row of its bar)
+        let under_root = |r: &Rule| {
+            spans
+                .iter()
+                .filter(|s| within(s) && !s.cmex() && !is_radical(s) && (s.left + s.right) / 2.0 >= r.left && (s.left + s.right) / 2.0 <= r.right && s.top >= r.top - 2.0)
+                .map(|s| s.cy())
+                .fold(f32::MAX, f32::min)
+                .min(r.bottom + size)
+        };
+        let sign_bar = |s: &MSpan| {
+            bars.iter()
+                .filter(|r| is_radical(s) && mine(r) && (r.left - s.right).abs() <= 3.0 && s.top <= r.bottom + size && s.bottom >= r.top - 2.0)
+                .min_by(|a, b| (a.top - s.cy()).abs().total_cmp(&(b.top - s.cy()).abs()))
+                .copied()
+        };
+        for r in bars.iter().filter(|r| mine(r)) {
+            let y = if root_bar(r) { under_root(r) } else { (r.top + r.bottom) / 2.0 };
+            part_bars[row_of(y)].push(*r);
+        }
+        let mut rest: Vec<MSpan> = Vec::new();
+        for s in spans.iter().cloned() {
+            // (a root sign's box is not where it is drawn: it is where its bar is)
+            let rooted = sign_bar(&s);
+            if (inside(&s) || rooted.is_some()) && !(s.left == o.left && s.top == o.top) {
+                let y = rooted.map_or(s.cy(), |r| under_root(&r));
+                parts[row_of(y)].push(s);
+            } else if !(s.left == o.left && s.top == o.top) {
+                rest.push(s);
+            }
+        }
+        let built: Vec<Vec<MSpan>> = parts.into_iter().zip(&part_bars).map(|(part, pbars)| resolve_bars(part, pbars, 1)).collect();
+        let right = built.iter().flatten().map(|s| s.right).fold(o.right, f32::max);
+        let Some(tex) = cases_of(built, 1, true) else { continue };
+        let mut whole = o.clone();
+        (whole.text, whole.atom, whole.family) = (String::new(), Some(tex), String::new());
+        (whole.right, whole.top, whole.bottom, whole.size) = (right, middle - size / 2.0, middle + size / 2.0, size);
+        rest.push(whole);
+        bars.retain(|r| !mine(r));
+        spans = rest;
+    }
+    (spans, bars)
 }
 
 /// The rows of a column between tall brackets are found before its
@@ -3261,9 +3400,16 @@ fn take_brackets(spans: &[MSpan], depth: usize) -> (Vec<MSpan>, Vec<Item>) {
         // A lone opening brace before rows of cases: "Θ(x) = { +1 for x>0
         // / 0 for x<0" (everything to its right at its height).
         if d.kind == Some('{') && opens[k] {
-            let (inside, outside): (Vec<MSpan>, Vec<MSpan>) = rest.iter().cloned().partition(|s| {
-                s.left >= d.right - 1.0 && s.cy() >= d.top - 0.3 * size && s.cy() <= d.bottom + 0.3 * size
-            });
+            // (not what stands on behind the rows at the brace's middle,
+            // where no row is: "… and H = {", the next formula)
+            let middle = (d.top + d.bottom) / 2.0;
+            let beside = |s: &MSpan| s.left >= d.right - 1.0 && s.cy() >= d.top - 0.3 * size && s.cy() <= d.bottom + 0.3 * size;
+            let level = |s: &MSpan| (s.cy() - middle).abs() <= 0.3 * size;
+            let reach = rest.iter().filter(|s| beside(s) && !level(s) && !s.cmex() && s.size >= 0.9 * size).map(|s| s.right).fold(d.right, f32::max);
+            // (a row at the middle, of three: it may be the longest)
+            let row_there = rest.iter().any(|s| beside(s) && level(s) && s.left < reach - 1.0);
+            let behind = rest.iter().filter(|s| !row_there && beside(s) && level(s) && s.left >= reach - 1.0 && reach > d.right).map(|s| s.left).fold(f32::MAX, f32::min);
+            let (inside, outside): (Vec<MSpan>, Vec<MSpan>) = rest.iter().cloned().partition(|s| beside(s) && s.left < behind);
             if let Some(tex) = cases(&inside, depth) {
                 rest = outside;
                 rest.push(piece(d.left, d.right.max(inside.iter().map(|s| s.right).fold(0.0, f32::max)), (d.top + d.bottom) / 2.0, tex));
@@ -3672,9 +3818,14 @@ fn brace_group(spans: &[MSpan], depth: usize) -> Option<String> {
 }
 
 fn cases(spans: &[MSpan], depth: usize) -> Option<String> {
-    let size = spans.iter().filter(|s| !s.cmex()).map(|s| s.size).fold(0.0f32, f32::max).max(1.0);
-    let rows = text_rows(spans);
-    if rows.len() < 2 {
+    cases_of(text_rows(spans), depth, false)
+}
+
+/// … the rows given; `told`: by their fraction bars (see [`brace_rows`]),
+/// so that a big sign in a row is that row's.
+fn cases_of(rows: Vec<Vec<MSpan>>, depth: usize, told: bool) -> Option<String> {
+    let size = rows.iter().flatten().filter(|s| !s.cmex()).map(|s| s.size).fold(0.0f32, f32::max).max(1.0);
+    if rows.len() < 2 || rows.iter().any(|r| r.is_empty()) {
         return None;
     }
     // free stretches of x shared by all rows (between their words)
@@ -3700,8 +3851,8 @@ fn cases(spans: &[MSpan], depth: usize) -> Option<String> {
         // second system beside this one has rows of its own)
         let start = |r: &Vec<MSpan>| r.iter().map(|s| s.left).fold(f32::MAX, f32::min);
         let aligned = rows.iter().all(|r| (start(r) - start(&rows[0])).abs() <= size);
-        let plain = rows.iter().flatten().all(|s| !s.cmex());
-        let apart = aligned && plain && rows.windows(2).all(|w| w[1][0].cy() - w[0][0].cy() >= size);
+        let plain = told || rows.iter().flatten().all(|s| !s.cmex());
+        let apart = aligned && plain && (told || rows.windows(2).all(|w| w[1][0].cy() - w[0][0].cy() >= size));
         apart.then(|| format!("\\begin{{cases}} {} \\end{{cases}}", rows.iter().map(|r| build_at(r, depth + 1)).collect::<Vec<_>>().join(" \\\\ ")))
     };
     let Some((a, b)) = common.into_iter().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) else { return one_column() };
@@ -5738,6 +5889,31 @@ mod tests {
             build_with(&v, &bars),
             "N \\begin{pmatrix} \\frac{- p_{z} c}{- E + mc^{2}} \\\\ \\frac{- ( p_{x} + ip_{y} ) c}{- E + mc^{2}} \\\\ 1 \\\\ 0 \\end{pmatrix}"
         );
+    }
+
+    #[test]
+    fn cases_with_fractions_keep_to_their_rows() {
+        // V = { 1/R, r ≤ R,  / 1/r, r ≥ R.   (as in Zangwill p. 76): the
+        // numerators and denominators stand in the size of the line, a
+        // row less than a line from the next one's numerator.
+        let bar = |left: f32, right: f32, top: f32| Rule { left, right, top, bottom: top + 0.7 };
+        let v = vec![
+            bx("V", 448.0, 456.0, 614.0, 627.0, 14.0, "MTMI"),
+            bx("=", 482.0, 493.0, 610.0, 628.0, 14.0, "MTSY"),
+            bx("{", 533.8, 539.9, 590.0, 649.5, 14.0, "CMEX/MTEX"),
+            bx("1", 547.0, 554.0, 588.0, 601.0, 14.0, "Times"),
+            bx("R", 547.0, 556.0, 606.0, 619.0, 14.0, "MTMI"),
+            bx("r", 588.0, 594.0, 598.0, 611.0, 14.0, "MTMI"),
+            bx("≤", 598.0, 609.0, 594.0, 612.0, 14.0, "MTSY"),
+            bx("R,", 613.0, 628.0, 598.0, 611.0, 14.0, "MTMI"),
+            bx("1", 547.0, 554.0, 622.0, 635.0, 14.0, "Times"),
+            bx("r", 547.0, 553.0, 642.0, 655.0, 14.0, "MTMI"),
+            bx("r", 588.0, 594.0, 632.0, 645.0, 14.0, "MTMI"),
+            bx("≥", 598.0, 609.0, 628.0, 646.0, 14.0, "MTSY"),
+            bx("R.", 613.0, 628.0, 632.0, 645.0, 14.0, "MTMI"),
+        ];
+        let bars = [bar(546.5, 557.0, 603.7), bar(546.5, 553.6, 637.5)];
+        assert_eq!(build_with(&v, &bars), r"V = \begin{cases} \frac{1}{R} & r \leq R, \\ \frac{1}{r} & r \geq R. \end{cases}");
     }
 
     #[test]
