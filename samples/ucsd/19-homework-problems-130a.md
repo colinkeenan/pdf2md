@@ -138,7 +138,7 @@ and show that the above conditions are satisfied.
 5. Assume the potential for particle bound inside a nucleus is given by
 
 ```math
-V ( x ) = \begin{cases} - V & x<R \\ \tfrac{\hbar^{2} \ell ( \ell + 1 ) 0}{2 mx^{2}} & x>R \end{cases}
+V ( x ) = \begin{cases} - V_{0} & x<R \\ \tfrac{\hbar^{2} \ell ( \ell + 1 )}{2 mx^{2}} & x>R \end{cases}
 ```
 
 and that the particle has mass $`m`$ and energy $`e> 0`$. Estimate the lifetime of the particle inside this potential.
