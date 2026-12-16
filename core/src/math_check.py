@@ -988,6 +988,147 @@ def read(files, dst, ext: str, scale: int, state: dict):
 
 
 # ---------------------------------------------------------------------------
+# Equations of a scanned book: the page reader read each on its page, the
+# math recognizer read its picture, and where the two differ the page
+# reader's recognizer reads the picture alone, twice (enlarged two and
+# three times). Symbol by symbol the three are heard.
+
+# The rules the vote is made by, on the first line of NAME.vote (keep in
+# step with ocr.rs).
+VOTE = "vote 1"
+
+# One symbol that the page reader gives on its page and the math
+# recognizer gives otherwise, where the math recognizer is right nearly
+# every time (counted on two books, 2,500 equations compared with their
+# pages by hand: 80 of 86, 15 of 15, 12 of 12, 20 of 20, 12 of 12, 7 of
+# 7): taken without the vote. (before, as read, to take)
+PAIRS = [
+    ("_", "i", "j"),
+    ("_", "l", "I"),
+    ("", "\\approx", "\\simeq"),
+    ("\\hat", "\\rho", "p"),
+    ("\\hat", "\\jmath", "J"),
+    ("", "\\mathring", "\\dot"),
+]
+
+
+# Names the comparison writes for other names of the same sign (see
+# `canonical` and `SAME`): they are commands too, when `apart` looks for
+# the name a run of letters begins with.
+WRITTEN = {"\\to", "\\mathcal", "\\frac", "\\int", "\\Longrightarrow", "\\ge", "\\le", "\\ne", "\\epsilon", "\\phi", "\\theta", "\\vec", "\\dots", "\\B", "\\notin", "\\Rightarrow", "\\Leftarrow"}
+
+
+def apart(symbols: list, names: set) -> list:
+    """The comparison's symbols with each command by itself: it takes the
+    spaces out before it cuts, so a command and the letters behind it
+    come as one ("\\hatA", "\\tof"). `names`: the commands the readings
+    are written with."""
+    out = []
+    for tok in symbols:
+        if tok.startswith("\\") and len(tok) > 2 and tok not in names:
+            head = max((n for n in names if tok.startswith(n)), key=len, default=None)
+            if head:
+                out.append(head)
+                out.extend(tok[len(head) :])
+                continue
+        out.append(tok)
+    return out
+
+
+def symbol_places(t: str, symbol: str) -> list:
+    """Where a symbol stands in a reading as it is written: each letter,
+    figure or sign, each command by its whole name."""
+    return [f.span() for f in re.finditer(r"\\[a-zA-Z]+|\\.|\S", t) if f.group(0) == symbol]
+
+
+def voted(first: str, second: str, others: list):
+    """The first reading with the single symbols replaced that the vote
+    goes against: those the second reading and both readings of the
+    picture alone give otherwise, at the same place, and the pairs of
+    `PAIRS`. Only one symbol for one: a symbol the first reading has and
+    the others miss stays (they miss more than they see: an arrow over a
+    letter, a minus sign), and so does a run of symbols read another way.
+    None where nothing is replaced, or where a place cannot be told in
+    the reading as written."""
+    import difflib
+
+    names = set(WRITTEN)
+    for t in [first, second] + [o for o in others if o]:
+        names.update(re.findall(r"\\[a-zA-Z]+", t))
+    symbols = lambda t: apart(loose_symbols(t), names)
+    f, s = symbols(first), symbols(second)
+    if not f or not s:
+        return None
+
+    def hunks(b):
+        return {(i1, i2): tuple(b[j1:j2]) for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, f, b, autojunk=False).get_opcodes() if op != "equal"}
+
+    seen = [hunks(symbols(o)) for o in others if o]
+    edits = []
+    for (i1, i2), to in sorted(hunks(s).items()):
+        if i2 - i1 != 1 or len(to) != 1:
+            continue
+        was, to = f[i1], to[0]
+        before = f[i1 - 1] if i1 else ""
+        after = f[i2] if i2 < len(f) else ""
+        paired = any(w == was and t == to and (not b or b == before) for b, w, t in PAIRS)
+        # ("i → f", from the first state to the last: an i)
+        if paired and was == "i" and after in ("\\to", "\\rightarrow"):
+            paired = False
+        agreed = len(seen) >= 2 and all(h.get((i1, i2)) == (to,) for h in seen)
+        # (one sign, a wide and a narrow form of it: as the first reading has it)
+        same = any({was, to} == pair for pair in ({"\\widetilde", "\\tilde"}, {"\\widehat", "\\hat"}, {"\\overline", "\\bar"}, {"\\Longrightarrow", "\\Rightarrow"}, {"\\Longleftarrow", "\\Leftarrow"}))
+        if not (paired or agreed) or same:
+            continue
+        # (the place in the reading as written: the symbol's nth standing)
+        nth = f[:i1].count(was)
+        places = symbol_places(first, was)
+        if len(places) != f.count(was) or not re.fullmatch(r"\\[a-zA-Z]+|[^\\\s{}&]", to):
+            return None
+        edits.append((places[nth], to))
+    if not edits:
+        return None
+    out = first
+    for (a, b), to in reversed(edits):
+        # (a command's name ends where its letters end)
+        gap = " " if to[-1].isalpha() and to.startswith("\\") and out[b : b + 1].isalpha() else ""
+        out = out[:a] + to + gap + out[b:]
+    return out
+
+
+def vote(src: Path, dst: Path):
+    """For each picture NAME.png of an equation whose two readings differ
+    (NAME.verify says "check"): NAME.vote, with the rules on its first
+    line, "ok" or "check N" on its second (how many symbols the reading
+    now written and the second one still differ in), and under them the
+    reading to write where it is not the first."""
+    files = []
+    for f in sorted(src.glob("*.png")):
+        tex, verify, done = dst / f"{f.stem}.tex", dst / f"{f.stem}.verify", dst / f"{f.stem}.vote"
+        if not tex.exists() or tex.read_text().startswith("%") or not verify.exists() or not verify.read_text().startswith("check"):
+            continue
+        if done.exists() and done.read_text().splitlines()[:1] == [VOTE]:
+            continue
+        files.append(f)
+    if not files:
+        return
+    state = {}
+    read([f for f in files if not (dst / f"{f.stem}.surya").exists()], dst, "surya", 2, state)
+    read([f for f in files if not (dst / f"{f.stem}.surya3").exists()], dst, "surya3", 3, state)
+    changed = 0
+    for f in files:
+        first = (dst / f"{f.stem}.tex").read_text().strip()
+        s = dst / f"{f.stem}.second"
+        second = s.read_text().strip() if s.exists() else ""
+        others = [as_latex((dst / f"{f.stem}.{ext}").read_text()) if (dst / f"{f.stem}.{ext}").exists() else None for ext in ("surya", "surya3")]
+        best = voted(first, second, others) if second else None
+        n = m.difference(best or first, second) if second else 0
+        (dst / f"{f.stem}.vote").write_text(VOTE + "\n" + ("ok\n" if n == 0 else f"check {n}\n") + (best + "\n" if best else ""))
+        changed += best is not None
+    print(f"  {changed} of {len(files)} equations read differently by the two readers have symbols taken by the vote of three readings", file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------------------
 # Equations built from the letters of a PDF's page (a TeX book): a second
 # reading, by the recognizer, of the place on the page each was built from.
 
@@ -1356,6 +1497,8 @@ def places(pdf: str, jobs_file: str, dst: Path):
 def main():
     if len(sys.argv) > 4 and sys.argv[1] == "--places":
         return places(sys.argv[2], sys.argv[3], Path(sys.argv[4]))
+    if len(sys.argv) > 3 and sys.argv[1] == "--vote":
+        return vote(Path(sys.argv[2]), Path(sys.argv[3]))
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     files = sorted(src.glob("*.png"))
     math = []

@@ -39,6 +39,9 @@ const CHECK_RULES: &str = "rules 8";
 /// The rule for italic l's read as I or 1 (ELL_RULE in math_check.py), in
 /// `KEY.ell`: applied once to whatever reading was chosen.
 const ELL_RULE: &str = "ell 1";
+/// The rules of the vote on the symbols of a scanned book's equations
+/// (VOTE in math_check.py), on the first line of `KEY.vote`.
+const VOTE_RULES: &str = "vote 1";
 
 /// Stable name for an image: FNV-1a 64 of its data.
 pub fn key(png_base64: &str) -> String {
@@ -1526,29 +1529,78 @@ pub fn second_readings(equations: &[(String, String, Vec<u8>)]) {
             let _ = std::fs::write(dir.join(format!("{k}.{mark}")), "\n");
         }
         let _ = std::fs::write(dir.join(format!("{k}.lines")), "never\n");
-        for old in ["verify", "second"] {
+        for old in ["verify", "second", "vote", "surya", "surya3"] {
             let _ = std::fs::remove_file(dir.join(format!("{k}.{old}")));
         }
         if std::fs::write(pending.join(format!("{k}.png")), png).is_ok() {
             todo.push(k);
         }
     }
+    if !todo.is_empty() {
+        let script = dir.join("math_ocr.py");
+        let _ = std::fs::write(&script, SCRIPT);
+        eprintln!("Reading {} equations a second time, to list the doubtful ones…", todo.len());
+        for step in [Step::Words, Step::Formulas, Step::Again, Step::Lines, Step::Labels] {
+            crate::progress::skip(step);
+        }
+        crate::progress::report(Step::Sorting, 0, todo.len());
+        if !run_recognizer(Command::new(&py).arg(&script).arg(&pending).arg(&dir)) {
+            eprintln!("The math recognizer failed; the equations are not compared.");
+        }
+        for k in todo {
+            let _ = std::fs::remove_file(pending.join(format!("{k}.png")));
+        }
+    }
+    vote(&dir, equations);
+}
+
+/// Where the two readings of a scanned book's equation differ, the page
+/// reader's recognizer reads the equation's picture by itself, twice, and
+/// the three are heard symbol by symbol (`vote` in math_check.py, which
+/// writes `KEY.vote`): once for each equation, by the rules in force. Not
+/// for an equation the reader has corrected: that one stands as corrected.
+fn vote(dir: &std::path::Path, equations: &[(String, String, Vec<u8>)]) {
+    let Some(py) = crate::scan::python() else { return };
+    let pending = dir.join("pending-vote");
+    let mut todo = Vec::new();
+    for (k, _, png) in equations {
+        let differ = std::fs::read_to_string(dir.join(format!("{k}.verify"))).is_ok_and(|t| t.starts_with("check"));
+        let voted = std::fs::read_to_string(dir.join(format!("{k}.vote"))).is_ok_and(|t| t.lines().next() == Some(VOTE_RULES));
+        if !differ || voted || read_correction(k).is_some() {
+            continue;
+        }
+        if std::fs::create_dir_all(&pending).is_ok() && std::fs::write(pending.join(format!("{k}.png")), png).is_ok() {
+            todo.push(k);
+        }
+    }
     if todo.is_empty() {
         return;
     }
-    let script = dir.join("math_ocr.py");
-    let _ = std::fs::write(&script, SCRIPT);
-    eprintln!("Reading {} equations a second time, to list the doubtful ones…", todo.len());
-    for step in [Step::Words, Step::Formulas, Step::Again, Step::Lines, Step::Labels] {
-        crate::progress::skip(step);
-    }
-    crate::progress::report(Step::Sorting, 0, todo.len());
-    if !run_recognizer(Command::new(&py).arg(&script).arg(&pending).arg(&dir)) {
-        eprintln!("The math recognizer failed; the equations are not compared.");
+    let script = dir.join("math_check.py");
+    let _ = std::fs::write(&script, CHECK_SCRIPT);
+    let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
+    eprintln!("Reading {} equations the two readers differ in once more, each from its own picture…", todo.len());
+    crate::progress::report(Step::Check, 0, todo.len());
+    if !run_recognizer(Command::new(&py).arg(&script).arg("--vote").arg(&pending).arg(dir)) {
+        eprintln!("The page reader's recognizer failed; the equations are as the page reader read them.");
     }
     for k in todo {
         let _ = std::fs::remove_file(pending.join(format!("{k}.png")));
     }
+}
+
+/// The reading of a scanned book's equation with the symbols taken that
+/// the vote of three readings goes for (see [`vote`]), where it is not
+/// the page reader's own.
+pub fn voted_reading(k: &str) -> Option<String> {
+    let t = std::fs::read_to_string(cache_dir()?.join(format!("{k}.vote"))).ok()?;
+    let mut lines = t.lines();
+    if lines.next() != Some(VOTE_RULES) {
+        return None;
+    }
+    let reading = lines.skip(1).collect::<Vec<_>>().join("\n");
+    let reading = reading.trim();
+    (!reading.is_empty()).then(|| reading.to_string())
 }
 
 const TABLE_SCRIPT: &str = include_str!("table_ocr.py");
@@ -1803,7 +1855,10 @@ pub fn needs_check(k: &str) -> Option<usize> {
     }
     // (what two recognizers say comes before what one says twice)
     let dir = cache_dir()?;
-    let v = std::fs::read_to_string(dir.join(format!("{k}.agree"))).or_else(|_| std::fs::read_to_string(dir.join(format!("{k}.verify")))).ok()?;
+    // (… and, in a scanned book, what is left of their difference after
+    // the vote of three readings)
+    let voted = std::fs::read_to_string(dir.join(format!("{k}.vote"))).ok().filter(|t| t.lines().next() == Some(VOTE_RULES)).and_then(|t| t.lines().nth(1).map(str::to_string));
+    let v = std::fs::read_to_string(dir.join(format!("{k}.agree"))).ok().or(voted).or_else(|| std::fs::read_to_string(dir.join(format!("{k}.verify"))).ok())?;
     let n = v.lines().next()?.trim().strip_prefix("check")?.trim();
     Some(n.parse().unwrap_or(1))
 }

@@ -1124,6 +1124,18 @@ fn lay_index(page: &PageRead, lines: &[Vec<Word>]) -> Option<Laid> {
 /// that the ones the two readers read differently are listed to check.
 fn check_equations(path: &Path, scan: &mut Scan) {
     second_readings(path, scan);
+    // Where the two readers differ in a symbol and the vote of three
+    // readings goes against the page reader's, the symbol it goes for
+    // (see `ocr::vote`). An equation corrected by hand stands as corrected.
+    for b in scan.blks.iter_mut() {
+        if let Block::Equation { latex, source: Some(k), .. } = &mut b.block {
+            if crate::ocr::read_correction(k).is_none() {
+                if let Some(voted) = crate::ocr::voted_reading(k) {
+                    *latex = voted;
+                }
+            }
+        }
+    }
     // A formula marker did not finish (a matrix cut off in its third
     // row, a table of numbers without end), or wrote words into: the
     // second reading of it, if that one is whole.
