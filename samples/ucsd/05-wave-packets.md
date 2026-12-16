@@ -405,16 +405,16 @@ If $`f ( x )`$ is normalized, then $`A ( k )`$ will also be normalized with this
 
 This is just a slick derivation of the definite integral of a Gaussian from minus infinity to infinity. With other limits, the integral cannot be done analytically but is tabulated. Functions are available in computer libraries to return this important integral.
 
-The answer is $`\infty`$
+The answer is
 
 ```math
-\int_{-\infty} dxe^{- ax^{2}} = \sqrt{\frac{\pi}{a} .}
+\int_{-\infty}^{\infty} dxe^{- ax^{2}} = \sqrt{\frac{\pi}{a} .}
 ```
 
-Define $`\infty`$
+Define
 
 ```math
-I = \int_{-\infty} dxe^{- ax^{2}} .
+I = \int_{-\infty}^{\infty} dxe^{- ax^{2}} .
 ```
 
 Integrate over both $`x`$ and $`y`$ so that

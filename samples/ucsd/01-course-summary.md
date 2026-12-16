@@ -137,10 +137,10 @@ If the variable we wish to compute the expectation value of (like $`p`$) is not 
 \langle p \rangle = \int_{-\infty}^{\infty} \psi^{*} ( x ) p^{( op )} \psi ( x ) dx.
 ```
 
-We have a shorthand notation for the expectation value of a variable $`v`$ in the state $`\psi`$ which is quite useful. $`\infty`$
+We have a shorthand notation for the expectation value of a variable $`v`$ in the state $`\psi`$ which is quite useful.
 
 ```math
-\langle \psi | v | \psi \rangle \equiv \int_{-\infty} \psi^{*} ( x ) v^{( op )} \psi ( x ) dx.
+\langle \psi | v | \psi \rangle \equiv \int_{-\infty}^{\infty} \psi^{*} ( x ) v^{( op )} \psi ( x ) dx.
 ```
 
 We extend the notation from just expectation values to

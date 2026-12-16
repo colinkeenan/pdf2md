@@ -5618,6 +5618,46 @@ fn group_lines(
         let s = groups[m].remove(j);
         groups[k].push(s);
     }
+    // (… and the upper limit of an integral sign of the line under it, or
+    // of a sum or product sign there: a small piece at the sign's head
+    // (beginning where an integral sign does or just behind it, over the
+    // middle of a sum sign) that hangs under the foot of the line it was put
+    // to and follows no letter there: the "∞" of the display under
+    // "Define", which reached a point too far up into that line to wait
+    // for its own)
+    loop {
+        let found = (0..groups.len()).find_map(|k| {
+            let summing = |n: &Span| matches!(n.text.trim(), "P" | "X" | "Q" | "Y" | "∑" | "∏");
+            let signs: Vec<&Span> = groups[k].iter().filter(|n| big_symbol(n) && (summing(n) || matches!(n.text.trim(), "∫" | "∮" | "Z" | "I" | "R" | "H"))).collect();
+            if signs.is_empty() {
+                return None;
+            }
+            (0..groups.len()).filter(|&m| m != k && groups[m][0].top < groups[k][0].top).find_map(|m| {
+                let main = &groups[m][0];
+                let j = (1..groups[m].len()).find(|&j| {
+                    let s = &groups[m][j];
+                    let based = groups[m].iter().any(|n| size_of(n) >= 0.85 * size_of(main) && n.right() >= s.left - 0.5 * size_of(main) && n.right() <= s.left + 1.0 && n.bottom() > s.top && n.top < s.bottom());
+                    !based
+                        && size_of(s) < 0.85 * size_of(&groups[k][0])
+                        && size_of(s) < 0.85 * size_of(main)
+                        && !big_symbol(s)
+                        && s.text.trim().chars().count() <= 3
+                        && s.top + s.height / 2.0 > main.bottom()
+                        && signs.iter().any(|n| {
+                            let tall = size_of(n);
+                            let mid = s.left + (s.right() - s.left) / 2.0;
+                            // (over the middle of a sum or product sign; at an integral's head)
+                            let over = if summing(n) { mid > n.left - 1.0 && mid < n.right() + 1.0 } else { s.left >= n.left - 2.0 && s.left - n.right() <= 0.6 * tall };
+                            over && s.bottom() >= n.top - 0.3 * tall && s.bottom() <= n.top + 0.9 * tall
+                        })
+                })?;
+                Some((m, j, k))
+            })
+        });
+        let Some((m, j, k)) = found else { break };
+        let s = groups[m].remove(j);
+        groups[k].push(s);
+    }
     // (a small piece right under a sum sign set in the text is its lower
     // limit, whichever line it touches: the sign's line has it)
     // (with what stands beside it at its height: "n", "=", "1")
