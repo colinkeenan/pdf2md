@@ -428,9 +428,12 @@ fn big_op(s: &MSpan) -> Option<&'static str> {
 /// the PDF reports for it is only its top. (The large one of a displayed
 /// line, the small one of a line of text or a fraction's half.)
 fn op_depth(s: &MSpan) -> Option<f32> {
+    if !s.cmex() {
+        return None;
+    }
     // (not the fonts of other makers read as "CMEX/MTEX": their signs
-    // have other heights, and boxes of their own)
-    if !s.cmex() || s.family.contains('/') {
+    // have other heights, and boxes of their own; see `sign_span`)
+    if s.family.contains('/') {
         return None;
     }
     match s.text.trim() {
@@ -447,6 +450,21 @@ fn op_depth(s: &MSpan) -> Option<f32> {
 /// in one PDF than in another above the sign, the same under it.
 fn op_top(op: &MSpan) -> f32 {
     op.bottom - 0.45 * op.size
+}
+
+/// Where a big operator is drawn, from its top down: (top, depth). TeX's
+/// own by [`op_top`] and [`op_depth`]. The integral of a displayed line
+/// in MathTime's extension font (read as "CMEX/MTEX") is less tall, and
+/// its box is the sign's middle: it begins a fifth of a type size over
+/// the box and is 1.85 sizes deep (measured on Zangwill, by the limits
+/// set over it and under it). For a fraction's halves only: where its
+/// rows are and how far its bar reaches; the limits of such signs are
+/// found as before.
+fn sign_span(s: &MSpan) -> Option<(f32, f32)> {
+    if let Some(depth) = op_depth(s) {
+        return Some((op_top(s), depth * s.size));
+    }
+    (s.cmex() && s.family.contains('/') && matches!(s.text.trim(), "Z" | "I")).then_some((s.top - 0.2 * s.size, 1.85 * s.size))
 }
 
 /// Is the small piece `s` a limit of the big operator `op`: right over
@@ -2308,13 +2326,13 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 // only its top and may begin over the bar: its top, as the
                 // sign is drawn, is at or under the bar — the denominators
                 // ∫_V d³r |E|² of the solutions manual)
-                let op_under = op_depth(s).is_some() && op_top(s) >= b.bottom - 0.3 * size && op_top(s) <= b.bottom + size;
+                let op_under = sign_span(s).is_some_and(|(top, _)| top >= b.bottom - 0.3 * size && top <= b.bottom + size);
                 // (… and that sign's upper limit, small, right over it and
                 // reaching up past the bar, its middle under the bar's: "∞"
                 // over the ∫ of a denominator — not the lower limit of the
                 // numerator's integral right over the bar)
-                let ops_under = |o: &MSpan| op_depth(o).is_some() && within(o) && op_top(o) >= b.bottom - 0.3 * size && op_top(o) <= b.bottom + size;
-                let upper_limit = !s.cmex() && s.size < 0.85 * size && s.top < b.bottom && s.cy() >= (b.top + b.bottom) / 2.0 && spans.iter().any(|o| ops_under(o) && s.left < o.right + 0.5 * size && s.right > o.left - 0.2 * size && s.cy() <= op_top(o) + 0.3 * size);
+                let ops_under = |o: &MSpan| sign_span(o).is_some_and(|(top, _)| within(o) && top >= b.bottom - 0.3 * size && top <= b.bottom + size);
+                let upper_limit = !s.cmex() && s.size < 0.85 * size && s.top < b.bottom && s.cy() >= (b.top + b.bottom) / 2.0 && spans.iter().any(|o| ops_under(o) && s.left < o.right + 0.5 * size && s.right > o.left - 0.2 * size && s.cy() <= sign_span(o).map_or(f32::MIN, |(top, _)| top) + 0.3 * size);
                 within(s) && (s.top >= b.bottom - 2.0 || tall_under || hbar_under || op_under || upper_limit || (is_radical(s) && s.cy() >= b.top - 2.0) || own_bar_under) && s.cy() <= b.bottom + 3.5 * size
             })
             .collect();
@@ -2418,7 +2436,7 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 .chain(&below)
                 .map(|&i| &spans[i])
                 .filter(|s| within(s))
-                .filter_map(|s| op_depth(s).map(|d| (op_top(s), d * s.size, s.size)))
+                .filter_map(|s| sign_span(s).map(|(top, depth)| (top, depth, s.size)))
                 .filter(|&(top, depth, em)| if up { top < b.top && b.top - (top + depth) <= 1.2 * em } else { top >= b.bottom - 2.0 && top - b.bottom <= 0.9 * em })
                 .map(|(top, depth, em)| if up { b.top - top + 1.0 * em } else { top + depth - b.bottom + 1.4 * em })
                 .fold(0.0f32, f32::max)
@@ -5107,6 +5125,8 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
     // sign of the row over one of those bars — the solutions manual's
     // ∫_V d³r |∇×E|² / ∫_V d³r |E|², whose numerators had come out as an
     // equation of their own.
+    // (a big sign of the row at height `c`, by its true middle)
+    let sign_at = |s: &MSpan, c: f32| sign_span(s).is_some_and(|(top, depth)| (top + 0.5 * depth - c).abs() <= 0.5 * max);
     let high_numerators = |c: f32| {
         let over = |r: &Rule| {
             let d = (r.top + r.bottom) / 2.0 - c;
@@ -5114,7 +5134,7 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
         };
         let within = |s: &MSpan, r: &Rule| s.left >= r.left - 2.0 && s.right <= r.right + 2.0;
         let members: Vec<&MSpan> = rest.iter().filter(|s| !s.cmex() && s.size >= 0.9 * max && (s.cy() - c).abs() <= 0.3 * max).collect();
-        let sign = rest.iter().any(|s| op_depth(s).is_some() && (op_top(s) + 0.5 * op_depth(s).unwrap_or(0.0) * s.size - c).abs() <= 0.5 * max && bars.iter().any(|r| over(r) && within(s, r)));
+        let sign = rest.iter().any(|s| sign_at(s, c) && bars.iter().any(|r| over(r) && within(s, r)));
         sign && !members.is_empty() && members.iter().all(|s| bars.iter().any(|r| over(r) && within(s, r)))
     };
     // (… a denominator that opens with an integral stands lower: the row
@@ -5124,7 +5144,7 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
             || bars.iter().any(|r| {
                 let under = c - (r.top + r.bottom) / 2.0;
                 let members: Vec<&MSpan> = rest.iter().filter(|s| !s.cmex() && s.size >= 0.9 * max && (s.cy() - c).abs() <= 0.3 * max).collect();
-                let sign = rest.iter().any(|s| op_depth(s).is_some() && s.left >= r.left - 2.0 && s.right <= r.right + 2.0 && (op_top(s) + 0.5 * op_depth(s).unwrap_or(0.0) * s.size - c).abs() <= 0.5 * max && op_top(s) >= r.bottom - 2.0);
+                let sign = rest.iter().any(|s| s.left >= r.left - 2.0 && s.right <= r.right + 2.0 && sign_at(s, c) && sign_span(s).is_some_and(|(top, _)| top >= r.bottom - 2.0));
                 under > 1.3 * max && under <= 1.9 * max && sign && !members.is_empty() && members.iter().all(|s| s.left >= r.left - 2.0 && s.right <= r.right + 2.0)
             })
             || high_numerators(c)
