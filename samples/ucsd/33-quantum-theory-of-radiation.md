@@ -972,7 +972,7 @@ Here $`\vec{r}_{ni}`$ is the matrix element of the coordinate vector between fin
 For single electron atoms, we can **sum over the final states** with different $`m`$ and get a formula only requires us to do a radial integral.
 
 ```math
-\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \{ \} \frac{\ell + 1}{\ell - 1}
+\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \begin{cases} \ell + 1 \\ \ell - 1 \end{cases}
 ```
 
 The decay rate does not depend on the $`m`$ of the initial state.

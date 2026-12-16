@@ -964,7 +964,7 @@ u ( x ) = Ae^{\kappa x} + Be^{- \kappa x}
 
 with $`\kappa = \sqrt{\frac{2 m ( V - E )}{\hbar^{2}}}`$. (Both $`k`$ and $`\kappa`$ are positive real numbers.) The 1D scattering problems are often analogous to problems where light is reflected or transmitted when it at the surface of glass.
 
-First, we calculate the probability the a particle of energy $`E`$ is reflected by a potential step (See section 9.1.2) of height $`V_{0} : P_{R} = \frac{\sqrt{E} - \sqrt{E - V_{0}}}{\sqrt{E} \sqrt{+ \sqrt{E - V_{0}} \surd}} ( ) 2`$. We also use this example to understand the probability current $`j = \tfrac{\hbar}{2 im} [ u^{*} \tfrac{du}{dx} - \tfrac{du^{*}}{dx} ( ) u ]`$.
+First, we calculate the probability the a particle of energy $`E`$ is reflected by a potential step (See section 9.1.2) of height $`V_{0} : P_{R} = \frac{\sqrt{E} - \sqrt{E - V_{0}}}{\sqrt{E} + \sqrt{E - V_{0}}} ( ) 2`$. We also use this example to understand the probability current $`j = \tfrac{\hbar}{2 im} [ u^{*} \tfrac{du}{dx} - \tfrac{du^{*}}{dx} ( ) u ]`$.
 
 Second we investigate the square potential well (See section 9.1.3) square potential well $`( V ( x ) = - V_{0} \ \text{for} - a<x<a \text{ and } V ( x ) = 0 \ \text{elsewhere} )`$, for the case where the particle is not bound $`E> 0`$. Assuming a beam of particles incident from the left, we need to match solutions in the three regions at the boundaries at $`x = \pm a`$. After some difficult arithmetic, the probabilities to be transmitted or reflected are computed. It is found that the probability to be transmitted goes to 1 for some particular energies.
 
@@ -20301,7 +20301,7 @@ This is now a very nice and simple result for the total decay rate of a state, s
 We still need to sum over the final atomic states as necessary. For the case of a transition in a single electron atom $`\psi_{n\ell m} \to \psi_{n^{\prime} \ell^{\prime} m^{\prime}} + \gamma`$, summed over $`m^{\prime}`$, the properties of the Clebsch-Gordan coefficients can be used to show (See Merzbacher, second edition, page 467).
 
 ```math
-\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \{ \} \frac{\ell + 1}{\ell - 1}
+\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \begin{cases} \ell + 1 \\ \ell - 1 \end{cases}
 ```
 
 The result is independent of $`m`$ as we would expect from rotational symmetry.
@@ -22947,7 +22947,7 @@ Here $`\vec{r}_{ni}`$ is the matrix element of the coordinate vector between fin
 For single electron atoms, we can **sum over the final states** with different $`m`$ and get a formula only requires us to do a radial integral.
 
 ```math
-\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \{ \} \frac{\ell + 1}{\ell - 1}
+\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \begin{cases} \ell + 1 \\ \ell - 1 \end{cases}
 ```
 
 The decay rate does not depend on the $`m`$ of the initial state.

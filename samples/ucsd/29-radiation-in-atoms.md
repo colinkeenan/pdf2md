@@ -530,7 +530,7 @@ This is now a very nice and simple result for the total decay rate of a state, s
 We still need to sum over the final atomic states as necessary. For the case of a transition in a single electron atom $`\psi_{n\ell m} \to \psi_{n^{\prime} \ell^{\prime} m^{\prime}} + \gamma`$, summed over $`m^{\prime}`$, the properties of the Clebsch-Gordan coefficients can be used to show (See Merzbacher, second edition, page 467).
 
 ```math
-\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \{ \} \frac{\ell + 1}{\ell - 1}
+\Gamma_{tot} = \frac{4 \alpha \omega_{in}^{3}}{3 c^{2}} \begin{Bmatrix} \tfrac{\ell + 1}{2 \ell + 1} \\ \tfrac{\ell}{2 \ell + 1} \end{Bmatrix} \left| \int_{0}^{\infty} R_{n^{\prime} \ell^{\prime}}^{*} R_{n\ell} r^{3} dr \right|^{2} \quad f or \quad \ell^{\prime} = \begin{cases} \ell + 1 \\ \ell - 1 \end{cases}
 ```
 
 The result is independent of $`m`$ as we would expect from rotational symmetry.
