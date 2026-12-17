@@ -1664,6 +1664,46 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
     (rest, rest_bars)
 }
 
+/// The width of a letter of TeX's math italic (cmmi), in parts of the
+/// type's size; of other signs, the usual width of a letter.
+fn cmmi_width(c: char) -> f32 {
+    const LOWER: [f32; 26] = [0.529, 0.429, 0.433, 0.520, 0.466, 0.490, 0.477, 0.576, 0.345, 0.412, 0.521, 0.298, 0.878, 0.600, 0.485, 0.503, 0.446, 0.451, 0.469, 0.361, 0.572, 0.485, 0.716, 0.572, 0.490, 0.465];
+    const UPPER: [f32; 26] = [0.750, 0.759, 0.715, 0.828, 0.738, 0.643, 0.786, 0.831, 0.440, 0.555, 0.849, 0.681, 0.970, 0.803, 0.763, 0.642, 0.791, 0.759, 0.613, 0.584, 0.683, 0.583, 0.944, 0.828, 0.581, 0.683];
+    match c {
+        'a'..='z' => LOWER[c as usize - 'a' as usize],
+        'A'..='Z' => UPPER[c as usize - 'A' as usize],
+        '/' => 0.5,
+        ',' | '.' => 0.278,
+        '∂' => 0.531,
+        'α' => 0.640,
+        'β' => 0.566,
+        'γ' => 0.518,
+        'δ' => 0.444,
+        'ϵ' => 0.406,
+        'ε' => 0.466,
+        'ζ' => 0.438,
+        'η' => 0.497,
+        'θ' => 0.469,
+        'ι' => 0.354,
+        'κ' => 0.576,
+        'λ' => 0.583,
+        'μ' | 'µ' => 0.603,
+        'ν' => 0.494,
+        'ξ' => 0.438,
+        'π' => 0.570,
+        'ρ' => 0.517,
+        'σ' => 0.571,
+        'τ' => 0.437,
+        'υ' => 0.540,
+        'φ' => 0.596,
+        'ϕ' => 0.654,
+        'χ' => 0.626,
+        'ψ' => 0.651,
+        'ω' => 0.622,
+        _ => crate::layout::char_width(c),
+    }
+}
+
 /// Accents that the PDF draws as glyphs of their own (˜ over a, ˆ over k):
 /// the accent and its letter share a box. The letter becomes `\tilde{a}`.
 fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
@@ -1827,17 +1867,42 @@ fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
     // alone: the slash moves the type on by nothing, so the piece is as
     // wide as its other letters. It is taken out and set over the letter
     // behind it.
+    // (a slash that begins a piece right behind an opening bracket or a
+    // sign divides nothing: "(/pγ₄", the stroke of the p, whatever the
+    // piece's width says)
+    let opened: Vec<bool> = (0..spans.len())
+        .map(|k| {
+            let s = &spans[k];
+            let mut head = s.text.chars();
+            if s.atom.is_some() || !s.math || !s.family.to_uppercase().starts_with("CMMI") || head.next() != Some('/') || !head.next().is_some_and(char::is_alphabetic) || s.text.matches('/').count() != 1 {
+                return false;
+            }
+            let before = spans.iter().filter(|b| b.left < s.left + 1.0 && b.right <= s.left + 0.3 * s.size && b.right > s.left - 2.0 * s.size && b.bottom.min(s.bottom) - b.top.max(s.top) >= 0.5 * (s.bottom - s.top)).max_by(|a, b| a.right.total_cmp(&b.right));
+            before.is_some_and(|b| b.atom.is_none() && b.text.trim().chars().last().is_some_and(|c| "([{=+−".contains(c)))
+        })
+        .collect();
     spans = spans
         .into_iter()
-        .flat_map(|s| {
+        .enumerate()
+        .flat_map(|(k, s)| {
             let chars: Vec<char> = s.text.chars().collect();
             let slashes = chars.iter().filter(|&&c| c == '/').count();
             let units = |skip: bool| -> f32 { chars.iter().filter(|&&c| !(skip && c == '/')).map(|&c| crate::layout::char_width(c)).sum() };
+            // (the widths of TeX's own math letters)
+            let own: f32 = chars.iter().filter(|c| !c.is_whitespace()).map(|&c| cmmi_width(c)).sum();
             let width = s.right - s.left;
             // (nearer the width of its letters without the slash than with it)
             // (told by the widths of TeX's own letters: in another font a
             // piece with a dividing slash may be as narrow, Zee's "Y/")
-            let overlaid = s.atom.is_none() && slashes > 0 && chars.len() > slashes && s.math && s.family.to_uppercase().starts_with("CMMI") && (width - s.size * units(true)).abs() < (width - s.size * units(false)).abs();
+            let nearer = (width - s.size * units(true)).abs() < (width - s.size * units(false)).abs();
+            // (… but a piece as wide as all its letters and the slash, by
+            // their true widths, has the slash in room of its own: "T/",
+            // "τ/ϵ". A space in the piece is a gap of a tenth of the
+            // type's size at least, "x dx dy /e". A piece cut from a
+            // longer one, a space at its end, has no sure width.)
+            let gaps = 0.1 * chars.iter().filter(|c| c.is_whitespace()).count() as f32;
+            let roomy = width >= s.size * (own + gaps - 0.1) && !s.text.starts_with(' ') && !s.text.ends_with(' ');
+            let overlaid = s.atom.is_none() && slashes > 0 && chars.len() > slashes && s.math && s.family.to_uppercase().starts_with("CMMI") && (opened[k] || (nearer && !roomy));
             if !overlaid {
                 return vec![s];
             }
@@ -1879,7 +1944,11 @@ fn put_accents(mut spans: Vec<MSpan>) -> Vec<MSpan> {
         let chars: Vec<char> = s.text.chars().collect();
         let units: f32 = chars.iter().map(|&c| crate::layout::char_width(c)).sum();
         let slash = (s.right - s.left) * crate::layout::char_width('/') / units.max(0.01);
-        let struck = s.atom.is_none() && s.math && s.family.to_uppercase().starts_with("CMMI") && chars.len() >= 2 && chars.last() == Some(&'/') && spans.iter().any(|b| b.atom.is_none() && !b.cmex() && b.text.chars().next().is_some_and(|c| c.is_alphabetic() || c == '∂') && (b.size - s.size).abs() <= 0.1 * s.size && b.left >= s.right - slash - 1.0 && b.left <= s.right - 0.4 * slash && b.bottom.min(s.bottom) - b.top.max(s.top) >= 0.5 * (s.bottom - s.top));
+        // (the letter begins where the stroke does, or, a wide one with the
+        // stroke at its middle, "D", a little before it: its own width
+        // reaches the piece's end. The places are whole points of the page.)
+        let reach = |b: &MSpan| slash.max(b.text.chars().next().map_or(0.0, cmmi_width) * b.size);
+        let struck = s.atom.is_none() && s.math && s.family.to_uppercase().starts_with("CMMI") && chars.len() >= 2 && chars.last() == Some(&'/') && spans.iter().any(|b| b.atom.is_none() && !b.cmex() && b.text.chars().next().is_some_and(|c| c.is_alphabetic() || c == '∂') && (b.size - s.size).abs() <= 0.1 * s.size && b.left >= s.right - reach(b) - 2.5 && b.left <= s.right - 0.4 * slash && b.bottom.min(s.bottom) - b.top.max(s.top) >= 0.5 * (s.bottom - s.top));
         if struck {
             let mut stroke = s.clone();
             (stroke.text, stroke.left) = ("/".to_string(), s.right - slash);
@@ -5721,6 +5790,31 @@ mod tests {
             upright: false,
             atom: None,
         }
+    }
+
+    #[test]
+    fn strokes_through_letters_and_slashes_that_divide() {
+        // ψ̄ ∂̸ ψ, the stroke at the end of the piece before its ∂, which
+        // begins a point before it (MIT 8.323, recitation 8)
+        let v = vec![sp("ψ /", 721.0, 506.0, 21.0, 16.0, "CMMI10"), sp("∂ψ", 732.0, 506.0, 20.0, 16.0, "CMMI10")];
+        assert_eq!(build(&v), "\\psi {\\partial\\!\\!\\!/} \\psi");
+        // i D̸₁: the stroke at the middle of a wide letter (8.325, homework 1)
+        let v = vec![sp("i /", 444.0, 308.0, 18.0, 18.0, "CMMI12"), sp("D", 450.0, 308.0, 15.0, 18.0, "CMMI12"), sp("ψ", 474.0, 308.0, 11.0, 18.0, "CMMI12")];
+        assert_eq!(build(&v), "i {D\\!\\!\\!/} \\psi");
+        // "(p̸γ": a slash behind an opening bracket divides nothing (Dyson p. 125)
+        let v = vec![sp("(", 386.0, 583.0, 6.0, 15.0, "CMR10"), sp("/pγ", 392.5, 583.0, 19.5, 15.0, "CMMI10")];
+        assert_eq!(build(&v), "( {p\\!\\!\\!/} \\gamma");
+        // "T/2" and "τ/ϵ": pieces with room for the slash (8.323 problem set
+        // 6; Zangwill's solutions p. 52)
+        let v = vec![sp(", T /", 236.0, 570.0, 27.0, 16.0, "CMMI10"), sp("2", 263.0, 570.0, 8.0, 16.0, "CMR10")];
+        assert_eq!(build(&v), ",T/ 2");
+        let v = vec![sp("τ /ϵ", 432.0, 872.0, 22.0, 15.0, "CMMI10")];
+        assert_eq!(build(&v), "\\tau /\\epsilon");
+        // … and pieces without: "x dx dy e̸", "ū e̸" (Dyson pp. 120, 114)
+        let v = vec![sp("x dx dy /e", 266.0, 765.0, 55.0, 15.0, "CMMI10")];
+        assert_eq!(build(&v), "xdxdy {e\\!\\!\\!/}");
+        let v = vec![sp("u /e", 449.0, 211.0, 20.0, 15.0, "CMMI10")];
+        assert_eq!(build(&v), "u {e\\!\\!\\!/}");
     }
 
     #[test]
