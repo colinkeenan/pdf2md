@@ -9,17 +9,26 @@ that reading). Each picture is read by PaddleOCR-VL in its formula mode: a
 small vision-language model, made by other people from other data than the
 recognizers that read the equation before, so that it errs in other places.
 Where it shows the same formula as the reading written, that reading is
-confirmed and need not be checked by a person. Nothing is ever changed by
-it: where it shows something else, the equation stays on the list.
+confirmed and need not be checked by a person.
+
+Where it shows another formula, and one of the readings made before (the
+page reader's recognizer on the equation's own picture, at two sizes; the
+math recognizer) shows that same formula, two readers of different
+families agree against the reading written: that earlier reading is taken
+in its place (the reader's own LaTeX is never written). Not where the
+reading taken would lose an equation number that the reading written
+holds. Where nothing bears it out, the equation stays on the list.
 
     CACHE/NAME.paddle   what it read, as it gave it (kept: read once)
-    CACHE/NAME.confirm  line 1: the rule (CONFIRM), line 2: "ok" or
-                        "differs", line 3: the stamp of the reading compared
+    CACHE/NAME.confirm  line 1: the rule (CONFIRM), line 2: "ok", "take"
+                        or "differs", line 3: the stamp of the reading
+                        compared, from line 4: the reading to take
 
 On the 3,022 equations of two scanned books judged by hand, its agreement
 with the reading written was not the hand's verdict in 1.6 % of the cases;
 the agreement of the page reader with itself, from a larger picture, in
-4.6 %. It runs in an environment of its own (it needs a newer
+4.6 %. Of the 461 the hand had changed, the reading taken is the hand's
+in 101 (and 46 readings it had left as they were are changed). It runs in an environment of its own (it needs a newer
 `transformers` than the page reader bears): see the README.
 """
 
@@ -32,7 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Which reader and comparison a confirmation was made by, on the first line
 # of NAME.confirm (keep in step with ocr.rs).
-CONFIRM = "paddle 1"
+CONFIRM = "paddle 2"
 MODEL = "PaddlePaddle/PaddleOCR-VL-1.8"
 
 
@@ -48,6 +57,54 @@ def as_formula(raw: str) -> str:
 
 def without_number(t: str) -> str:
     return re.sub(r"\s*\\qquad\s*\\text\{\([^)]*\)\}\s*$", "", t.strip())
+
+
+NUMBER = re.compile(r"\(\s*(?:[A-Z]\s*\.\s*\d+|\d+(?:\s*\.\s*\d+)+)\s*[a-z]?\s*\)")
+
+
+def numbers(t: str) -> list:
+    """The equation numbers that stand in a reading: "(2.331)", "(B.16)"."""
+    return sorted(re.sub(r"\s+", "", n) for n in NUMBER.findall(t))
+
+
+def balanced(t: str) -> bool:
+    depth = 0
+    for c in re.sub(r"\\[{}]", "", t):
+        depth += (c == "{") - (c == "}")
+        if depth < 0:
+            return False
+    return depth == 0
+
+
+def earlier_readings(cache: Path, name: str, mc) -> list:
+    """What the other recognizers read of this picture, as LaTeX."""
+    out = []
+    for ext in ("surya", "surya3"):
+        p = cache / f"{name}.{ext}"
+        if p.exists():
+            try:
+                t = mc.as_latex(p.read_text())
+            except Exception:
+                t = None
+            if isinstance(t, str) and t.strip():
+                out.append(t.strip())
+    for ext in ("second", "tex"):
+        p = cache / f"{name}.{ext}"
+        if p.exists():
+            t = p.read_text().strip()
+            if t and not t.startswith("%"):
+                out.append(t)
+    return out
+
+
+def verdict(written: str, read: str, earlier: list, mc):
+    """("ok" | "take" | "differs", the reading to take)."""
+    if mc.same_formula(written, read):
+        return "ok", ""
+    for r in earlier:
+        if mc.same_formula(read, r) and not mc.same_formula(written, r) and balanced(r) and numbers(r) == numbers(written):
+            return "take", r
+    return "differs", ""
 
 
 def main():
@@ -89,8 +146,9 @@ def main():
         stamp = pending / f"{f.stem}.stamp"
         if not (read.exists() and written.exists() and stamp.exists()):
             continue
-        same = mc.same_formula(without_number(written.read_text()), as_formula(read.read_text()))
-        (cache / f"{f.stem}.confirm").write_text(f"{CONFIRM}\n{'ok' if same else 'differs'}\n{stamp.read_text().strip()}\n")
+        w = without_number(written.read_text())
+        how, taken = verdict(w, as_formula(read.read_text()), [without_number(r) for r in earlier_readings(cache, f.stem, mc)], mc)
+        (cache / f"{f.stem}.confirm").write_text(f"{CONFIRM}\n{how}\n{stamp.read_text().strip()}\n{taken}\n")
 
 
 if __name__ == "__main__":

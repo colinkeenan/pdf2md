@@ -1133,6 +1133,12 @@ fn check_equations(path: &Path, scan: &mut Scan) {
                 if let Some(voted) = crate::ocr::voted_reading(k) {
                     *latex = voted;
                 }
+                // (… and where a third reader, of another family, and an
+                // earlier reading of the equation's picture show one
+                // formula against the one written, that reading)
+                if let Some(taken) = crate::ocr::taken_reading(k, latex) {
+                    *latex = taken;
+                }
             }
         }
     }

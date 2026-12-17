@@ -54,7 +54,7 @@ const VOTE_RULES: &str = "vote 1";
 const CONFIRM_SCRIPT: &str = include_str!("math_confirm.py");
 /// The reader and comparison a confirmation was made by (CONFIRM in
 /// math_confirm.py), on the first line of `KEY.confirm`.
-const CONFIRM_RULES: &str = "paddle 1";
+const CONFIRM_RULES: &str = "paddle 2";
 
 /// Stable name for an image: FNV-1a 64 of its data.
 pub fn key(png_base64: &str) -> String {
@@ -896,6 +896,34 @@ fn confirm_python() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
+/// The mark of a reading, by which a confirmation is known to be of it.
+fn confirm_stamp(written: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in written.trim().bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+/// The reading to write in place of `written`, where the third reader
+/// shows another formula than it and an earlier reading of the equation's
+/// picture shows that same formula (see `math_confirm.py`): that earlier
+/// reading. Not for an equation the reader has corrected or marked.
+pub fn taken_reading(k: &str, written: &str) -> Option<String> {
+    if read_correction(k).is_some() || read_mark(k).is_some() {
+        return None;
+    }
+    let t = std::fs::read_to_string(cache_dir()?.join(format!("{k}.confirm"))).ok()?;
+    let mut lines = t.lines();
+    if lines.next() != Some(CONFIRM_RULES) || lines.next() != Some("take") || lines.next() != Some(confirm_stamp(written).as_str()) {
+        return None;
+    }
+    let reading = lines.collect::<Vec<_>>().join("\n");
+    let reading = tidy_reading(reading.trim());
+    (!reading.trim().is_empty()).then_some(reading)
+}
+
 /// The doubtful equations are shown to a third reader, of another family
 /// than the two that read them (`math_confirm.py`): where it shows the
 /// formula that is written, the equation is confirmed and leaves the list
@@ -905,14 +933,7 @@ fn confirm_python() -> Option<PathBuf> {
 /// equation's picture. A confirmation is of one reading: of another
 /// reading of the equation, or by older rules, it is dropped.
 fn confirm(dir: &std::path::Path, items: &[(String, String)], picture: &dyn Fn(&str) -> Option<Vec<u8>>) {
-    let stamp_of = |written: &str| {
-        let mut h: u64 = 0xcbf29ce484222325;
-        for b in written.trim().bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        format!("{h:016x}")
-    };
+    let stamp_of = confirm_stamp;
     let mut todo: Vec<(&str, &str, String)> = Vec::new();
     for (k, written) in items {
         let stamp = stamp_of(written);
@@ -1431,6 +1452,11 @@ pub fn recognize(images: &[&str]) -> HashMap<String, Reading> {
         let mut items: Vec<(String, String)> = out.iter().filter_map(|(k, r)| if let Reading::Latex(t) = r { Some((k.clone(), t.clone())) } else { None }).collect();
         items.sort();
         confirm(&dir, &items, &|k| by_key.get(k).and_then(|img| base64_decode(img)));
+        for (k, written) in &items {
+            if let Some(taken) = taken_reading(k, written) {
+                out.insert(k.clone(), Reading::Latex(taken));
+            }
+        }
     }
     out
 }
@@ -1956,7 +1982,7 @@ pub fn needs_check(k: &str) -> Option<usize> {
     // written: see [`confirm`])
     let confirmed = cache_dir().and_then(|dir| std::fs::read_to_string(dir.join(format!("{k}.confirm"))).ok()).is_some_and(|t| {
         let mut lines = t.lines();
-        lines.next() == Some(CONFIRM_RULES) && lines.next() == Some("ok")
+        lines.next() == Some(CONFIRM_RULES) && matches!(lines.next(), Some("ok" | "take"))
     });
     (!confirmed).then_some(n)
 }
