@@ -2237,6 +2237,7 @@ fn display_flags(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<bool> {
         }
     }
     // Grow each equation by the rows around it (numerators, limits...).
+    let mut names = vec![false; lines.len()];
     loop {
         let mut changed = false;
         for i in 0..lines.len() {
@@ -2316,6 +2317,42 @@ fn display_flags(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<bool> {
             // the signs over it are its own formula's)
             let opens_with_word = l.spans.first().is_some_and(|s| !doc.is_math(s) && s.text.split_whitespace().next().is_some_and(|w| w.chars().count() >= 2 && w.chars().all(char::is_alphabetic)));
             let under_its_signs = words <= 2 && ratio >= 0.5 && !opens_with_word && i > 0 && f[i - 1] && only_signs(i - 1) && l.top > lines[i - 1].top && l.top - lines[i - 1].top <= 1.25 * st.body;
+            // (… or the names of terms: a word or two under each arrow
+            // that points up at a term from under the equation's line,
+            // "friction" and "gravity", "ith entry"; a name of two lines,
+            // "inertial / mass", goes on under its first)
+            let names_terms = {
+                let reach = if i > 0 && names[i - 1] { 2.9 } else { 1.7 } * st.body;
+                let near_rows = || (i.saturating_sub(4)..i).filter(|&j| f[j]);
+                let arrows: Vec<f32> = near_rows()
+                    .flat_map(|j| lines[j].spans.iter().filter(|s| s.text.trim() == "↑" && doc.family(s).to_uppercase().starts_with("CMSY")))
+                    .filter(|a| a.bottom() <= l.top + 0.5 * st.body && l.top - a.bottom() <= reach)
+                    // (under the equation's line: something of it stands over the arrow)
+                    .filter(|a| near_rows().flat_map(|j| lines[j].spans.iter()).any(|n| n.text.trim() != "↑" && !n.text.trim().is_empty() && n.left <= a.right() + 0.5 * st.body && n.right() >= a.left - 0.5 * st.body && n.top <= a.top - 0.4 * st.body && n.top >= a.top - 2.5 * st.body))
+                    .map(|a| a.left + 0.5 * (a.right() - a.left))
+                    .collect();
+                // (one arrow: the line stands under it, a name of three
+                // words at most; several: a word under each, the first and
+                // the last where the line begins and ends)
+                let pieces: Vec<&crate::layout::Span> = l.spans.iter().filter(|s| !s.text.trim().is_empty()).collect();
+                let all: Vec<&str> = pieces.iter().flat_map(|s| s.text.split_whitespace()).collect();
+                let word = l.spans.iter().any(|s| !doc.is_math(s) && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2));
+                let natural = |w: &str| w.chars().map(crate::layout::char_width).sum::<f32>() * l.size;
+                let under = match (arrows.as_slice(), all.as_slice()) {
+                    ([a], [_] | [_, _] | [_, _, _]) => (0.5 * (l.left + l.right) - a).abs() <= (0.8 * st.body).max(0.25 * (l.right - l.left)),
+                    ([a, .., z], [first, .., last]) if all.len() == arrows.len() => {
+                        let (at_first, at_last) = (l.left + 0.5 * natural(first), l.right - 0.5 * natural(last));
+                        (at_first - a).abs() <= 0.8 * st.body + 0.25 * natural(first) && (at_last - z).abs() <= 0.8 * st.body + 0.25 * natural(last)
+                    }
+                    _ => false,
+                };
+                word && under
+            };
+            if names_terms {
+                (f[i], names[i]) = (true, true);
+                changed = true;
+                continue;
+            }
             if row || limit_words || under_its_signs {
                 f[i] = true;
                 changed = true;

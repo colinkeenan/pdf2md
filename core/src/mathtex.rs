@@ -1699,6 +1699,301 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
     (rest, rest_bars)
 }
 
+/// Terms named from below: an arrow that points up at a term from under
+/// the formula's line, and under the arrow a word or two that say what
+/// the term is ("friction" and "gravity" under two terms of an equation
+/// of motion, "ith entry" under the 1 of diag(0, …, 1, …, 0)). Arrow and
+/// name are set under the term, `\underset{\substack{\uparrow \\
+/// \text{friction}}}{…}`. The term is what stands over the arrow between
+/// the signs around it, or the bracket there: of these the one whose
+/// middle the arrow stands under (see the choice below).
+fn named_terms(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
+    let arrow = |s: &MSpan| {
+        let family = s.family.to_uppercase();
+        s.atom.is_none() && s.text.trim() == "↑" && (family.starts_with("CMSY") || family.starts_with("MTSY"))
+    };
+    if !spans.iter().any(arrow) {
+        return (spans, bars.to_vec());
+    }
+    let size = spans.iter().filter(|s| !s.cmex()).map(|s| s.size).fold(0.0f32, f32::max).max(1.0);
+    let cx = |s: &MSpan| 0.5 * (s.left + s.right);
+    let words = |s: &MSpan| !s.math && s.atom.is_none() && !s.cmex() && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 2);
+    // (the names of several arrows in one piece, set far apart: each word
+    // at its place)
+    let heads: Vec<(f32, f32)> = spans.iter().filter(|s| arrow(s)).map(|s| (cx(s), s.bottom)).collect();
+    let mut spans: Vec<MSpan> = spans
+        .into_iter()
+        .flat_map(|s| {
+            let under = heads.iter().filter(|&&(x, foot)| x >= s.left - size && x <= s.right + size && s.top >= foot - 0.5 * size && s.top <= foot + 2.5 * size).count();
+            // (a word under each arrow)
+            if under < 2 || !words(&s) || s.text.split_whitespace().count() != under {
+                return vec![s];
+            }
+            crate::layout::word_boxes(&s.text, s.left, s.right, s.size).into_iter().map(|(word, left, right)| MSpan { text: word, left, right, ..s.clone() }).collect()
+        })
+        .collect();
+    let mut bars = bars.to_vec();
+    let mut tried: Vec<(i32, i32)> = Vec::new();
+    while let Some(k) = (0..spans.len()).find(|&k| arrow(&spans[k]) && !tried.contains(&(spans[k].left as i32, spans[k].top as i32))) {
+        let a = spans[k].clone();
+        tried.push((a.left as i32, a.top as i32));
+        let ax = cx(&a);
+        // (an arrow of the line itself, "|↑⟩", has its neighbours beside it)
+        // (on both sides: the arrow may stand close behind the end of a
+        // fraction's denominator, under the formula's line)
+        let beside = |left: bool| spans.iter().any(|n| !arrow(n) && !n.cmex() && n.size >= 0.9 * a.size && !n.text.trim().is_empty() && (n.cy() - a.cy()).abs() <= 0.3 * a.size && (n.left - a.right).max(a.left - n.right) <= 0.6 * a.size && (cx(n) < ax) == left);
+        if beside(true) && beside(false) {
+            continue;
+        }
+        // the name: the row of words right under the arrow, and the rows
+        // of words that go on under that
+        let free = |j: usize, used: &[usize]| j != k && !used.contains(&j) && spans[j].atom.is_none() && !spans[j].cmex() && !arrow(&spans[j]) && !spans[j].text.trim().is_empty();
+        let seed = (0..spans.len())
+            .filter(|&j| free(j, &[]) && spans[j].top >= a.bottom - 0.45 * a.size && spans[j].top <= a.bottom + 0.9 * size && spans[j].left - 0.4 * size <= ax && spans[j].right + 0.4 * size >= ax)
+            .min_by(|&x, &y| (cx(&spans[x]) - ax).abs().total_cmp(&(cx(&spans[y]) - ax).abs()));
+        let Some(seed) = seed else { continue };
+        // (not a piece that reaches under two arrows: whose name is it?)
+        if heads.iter().filter(|&&(x, foot)| x >= spans[seed].left - 0.4 * size && x <= spans[seed].right + 0.4 * size && (foot - a.bottom).abs() <= 0.5 * size).count() > 1 {
+            continue;
+        }
+        let grown = |mut row: Vec<usize>, used: &[usize]| -> Vec<usize> {
+            loop {
+                let (l, r) = row.iter().fold((f32::MAX, f32::MIN), |(l, r), &j| (l.min(spans[j].left), r.max(spans[j].right)));
+                let top = spans[row[0]].top;
+                let Some(j) = (0..spans.len()).find(|&j| free(j, used) && !row.contains(&j) && (spans[j].top - top).abs() <= 0.3 * size && spans[j].left <= r + 0.45 * size && spans[j].right >= l - 0.45 * size) else { break row };
+                row.push(j);
+            }
+        };
+        let mut rows: Vec<Vec<usize>> = vec![grown(vec![seed], &[])];
+        if !rows[0].iter().any(|&j| words(&spans[j])) {
+            continue;
+        }
+        while rows.len() < 3 {
+            let used: Vec<usize> = rows.iter().flatten().copied().collect();
+            let last = &rows[rows.len() - 1];
+            let (l, r) = last.iter().fold((f32::MAX, f32::MIN), |(l, r), &j| (l.min(spans[j].left), r.max(spans[j].right)));
+            let (top, small) = (spans[last[0]].top, spans[last[0]].size);
+            let next = (0..spans.len()).filter(|&j| free(j, &used) && words(&spans[j]) && spans[j].size <= small + 0.5 && spans[j].top >= top + 0.5 * small && spans[j].top <= top + 1.6 * small && cx(&spans[j]) >= l - 0.3 * size && cx(&spans[j]) <= r + 0.3 * size).min_by(|&x, &y| (cx(&spans[x]) - ax).abs().total_cmp(&(cx(&spans[y]) - ax).abs()));
+            let Some(next) = next else { break };
+            let row = grown(vec![next], &used);
+            if !row.iter().all(|&j| words(&spans[j])) {
+                break;
+            }
+            rows.push(row);
+        }
+        let name: Vec<usize> = rows.iter().flatten().copied().collect();
+        // (a word of the name stands close to what it goes with, "ith entry")
+        let close = |row: &str| {
+            let mut out = String::new();
+            let mut rest = row;
+            while let Some(at) = rest.find("\\text{ ") {
+                let Some(end) = rest[at..].find('}') else { break };
+                out.push_str(&rest[..at]);
+                out.push_str(&format!("\\text{{{}}}", rest[at + 6..at + end].trim()));
+                rest = &rest[at + end + 1..];
+            }
+            out.push_str(rest);
+            out
+        };
+        let named: Vec<String> = rows.iter().map(|row| close(&build(&row.iter().map(|&j| spans[j].clone()).collect::<Vec<_>>()))).collect();
+        // the line over the arrow: the full-size pieces next above it
+        let full = |j: usize| j != k && !name.contains(&j) && !arrow(&spans[j]) && (spans[j].atom.is_some() || (!spans[j].cmex() && spans[j].size >= 0.9 * size && !spans[j].text.trim().is_empty()));
+        let Some(line) = (0..spans.len())
+            .filter(|&j| full(j) && spans[j].left <= ax + 0.5 * size && spans[j].right >= ax - 0.5 * size && spans[j].cy() < a.top + 0.25 * a.height() && spans[j].cy() >= a.top - 2.5 * size)
+            .map(|j| spans[j].cy())
+            .fold(None, |m: Option<f32>, c| Some(m.map_or(c, |m| m.max(c))))
+        else {
+            // (no line of this formula over it — the arrows stand under an
+            // equation in a frame, which is built by itself: the name
+            // under its arrow, where the arrow stands)
+            let under = if named.len() == 1 { named[0].clone() } else { format!("\\substack{{{}}}", named.join(" \\\\ ")) };
+            let mut gone: Vec<usize> = name.clone();
+            gone.push(k);
+            gone.sort_unstable();
+            for &n in gone.iter().rev() {
+                spans.remove(n);
+            }
+            spans.push(MSpan { text: String::new(), atom: Some(format!("\\underset{{{under}}}{{\\uparrow}}")), ..a.clone() });
+            continue;
+        };
+        // its characters, each at its place (a ready-made piece is one)
+        struct At {
+            span: usize,
+            index: usize,
+            c: char,
+            left: f32,
+            right: f32,
+            level: i32,
+        }
+        let mut row: Vec<At> = Vec::new();
+        for j in (0..spans.len()).filter(|&j| full(j) && (spans[j].cy() - line).abs() <= 0.45 * size) {
+            let s = &spans[j];
+            if s.atom.is_some() {
+                row.push(At { span: j, index: 0, c: '\u{0}', left: s.left, right: s.right, level: 0 });
+                continue;
+            }
+            let chars: Vec<char> = s.text.chars().collect();
+            let unit = (s.right - s.left) / chars.iter().map(|&c| crate::layout::char_width(c)).sum::<f32>().max(0.01);
+            let mut at = s.left;
+            for (index, &c) in chars.iter().enumerate() {
+                let right = at + crate::layout::char_width(c) * unit;
+                if !c.is_whitespace() {
+                    row.push(At { span: j, index, c, left: at, right, level: 0 });
+                }
+                at = right;
+            }
+        }
+        // (… and the tall brackets that stand in the line)
+        for (j, s) in spans.iter().enumerate().filter(|(_, s)| s.cmex() && s.atom.is_none() && s.top < line && s.bottom > line) {
+            if let Some(c) = s.text.trim().chars().next().filter(|c| "()[]{}".contains(*c) && s.text.trim().chars().count() == 1) {
+                row.push(At { span: j, index: 0, c, left: s.left, right: s.right, level: 0 });
+            }
+        }
+        row.sort_by(|x, y| x.left.total_cmp(&y.left));
+        let mut level = 0;
+        for at in row.iter_mut() {
+            if ")]}".contains(at.c) {
+                level -= 1;
+            }
+            at.level = level;
+            if "([{".contains(at.c) {
+                level += 1;
+            }
+        }
+        if row.is_empty() {
+            continue;
+        }
+        let sign = |c: char| "+−-=≡≈∼≃≅<>≤≥≪≫→←↔⇒,;".contains(c);
+        let p = (0..row.len()).min_by(|&x, &y| {
+            let d = |i: usize| if row[i].left <= ax && row[i].right >= ax { 0.0 } else { (0.5 * (row[i].left + row[i].right) - ax).abs() };
+            d(x).total_cmp(&d(y))
+        }).unwrap_or(0);
+        // what the arrow may point at, from the narrowest: at each depth
+        // of brackets the run between the signs around it, then the
+        // bracket that holds the run
+        let mut terms: Vec<(usize, usize)> = Vec::new();
+        let (mut lo, mut hi) = (p, p);
+        let mut depth = row[p].level;
+        // (under an end of a bracket: the bracket)
+        if "([{".contains(row[p].c) {
+            if let Some(close) = (p + 1..row.len()).find(|&i| row[i].level == depth && ")]}".contains(row[i].c)) {
+                hi = close;
+                terms.push((lo, hi));
+            }
+        } else if ")]}".contains(row[p].c) {
+            if let Some(open) = (0..p).rev().find(|&i| row[i].level == depth && "([{".contains(row[i].c)) {
+                lo = open;
+                terms.push((lo, hi));
+            }
+        }
+        loop {
+            // (the run at this depth; none where the arrow is under a sign of it)
+            let ends = |i: usize| (row[i].level == depth && sign(row[i].c)) || row[i].level < depth;
+            if !(lo == hi && ends(lo)) {
+                let (mut i, mut j) = (lo, hi);
+                while i > 0 && !ends(i - 1) {
+                    i -= 1;
+                }
+                while j + 1 < row.len() && !ends(j + 1) {
+                    j += 1;
+                }
+                if (i, j) != (lo, hi) || terms.is_empty() {
+                    terms.push((i, j));
+                }
+                (lo, hi) = (i, j);
+            }
+            if depth <= 0 {
+                break;
+            }
+            // (the bracket around it, with its two ends)
+            let open = (0..lo).rev().find(|&i| row[i].level < depth).filter(|&i| "([{".contains(row[i].c));
+            let close = (hi + 1..row.len()).find(|&i| row[i].level < depth).filter(|&i| ")]}".contains(row[i].c));
+            let (Some(open), Some(close)) = (open, close) else { break };
+            terms.push((open, close));
+            (lo, hi) = (open, close);
+            depth -= 1;
+        }
+        // what belongs to a term: its pieces of the line, and what stands
+        // between its ends over or under them (indices, a fraction's parts)
+        let held = |&(i, j): &(usize, usize)| -> (f32, f32, Vec<usize>) {
+            let from = if i == 0 || "([{".contains(row[i].c) { row[i].left - 1.0 } else { row[i - 1].right.min(row[i].left) };
+            let to = if j + 1 == row.len() { row[j].right + size } else { row[j + 1].left.max(row[j].right) };
+            let others: Vec<usize> = (0..spans.len())
+                .filter(|&n| n != k && !name.contains(&n) && !arrow(&spans[n]) && !row.iter().any(|at| at.span == n))
+                .filter(|&n| cx(&spans[n]) > from && cx(&spans[n]) < to && spans[n].cy() >= line - 1.4 * size && spans[n].cy() <= a.top + 0.3 * size)
+                .collect();
+            let left = others.iter().map(|&n| spans[n].left).fold(row[i].left, f32::min);
+            let right = others.iter().map(|&n| spans[n].right).fold(row[j].right, f32::max);
+            (left, right, others)
+        };
+        let off = |t: &(usize, usize)| {
+            let (l, r, _) = held(t);
+            (0.5 * (l + r) - ax).abs()
+        };
+        // (each arrow has its own term: none that reaches over the next arrow)
+        terms.retain(|t| {
+            let (l, r, _) = held(t);
+            !heads.iter().any(|&(x, foot)| (x - ax).abs() > 1.0 && (foot - a.bottom).abs() <= 0.5 * size && x >= l && x <= r)
+        });
+        if terms.is_empty() {
+            continue;
+        }
+        // (the innermost one the arrow stands right under the middle of:
+        // the 1 in the middle of diag(0, …, 0, 1, 0, …, 0); else, the arrow
+        // set by hand about there, the widest whose middle is within half
+        // a letter's height of it; else the nearest)
+        let Some(term) = terms.iter().find(|t| off(t) <= 1.5).or_else(|| terms.iter().rev().find(|t| off(t) <= 0.5 * size)).or_else(|| terms.iter().min_by(|x, y| off(x).total_cmp(&off(y)))).copied() else { continue };
+        let (left, right, others) = held(&term);
+        // the term's pieces: whole ones, and the part of a piece that
+        // reaches past an end of it (the rest stays in the formula)
+        let mut content: Vec<MSpan> = others.iter().map(|&n| spans[n].clone()).collect();
+        let mut rest: Vec<MSpan> = Vec::new();
+        let mut gone: Vec<usize> = others.clone();
+        let mut of_row: Vec<usize> = row.iter().map(|at| at.span).collect();
+        of_row.sort_unstable();
+        of_row.dedup();
+        for n in of_row {
+            let inside: Vec<&At> = row[term.0..=term.1].iter().filter(|at| at.span == n).collect();
+            if inside.is_empty() {
+                continue;
+            }
+            let all = row.iter().filter(|at| at.span == n).count();
+            gone.push(n);
+            if inside.len() == all {
+                content.push(spans[n].clone());
+                continue;
+            }
+            let s = &spans[n];
+            let chars: Vec<char> = s.text.chars().collect();
+            let (first, last) = (inside[0].index, inside[inside.len() - 1].index);
+            let (x0, x1) = (inside[0].left, inside[inside.len() - 1].right);
+            content.push(MSpan { text: chars[first..=last].iter().collect(), left: x0, right: x1, ..s.clone() });
+            let before: String = chars[..first].iter().collect();
+            let after: String = chars[last + 1..].iter().collect();
+            if !before.trim().is_empty() {
+                rest.push(MSpan { text: before.trim_end().to_string(), right: x0, ..s.clone() });
+            }
+            if !after.trim().is_empty() {
+                rest.push(MSpan { text: after.trim_start().to_string(), left: x1, ..s.clone() });
+            }
+        }
+        let (keep, taken): (Vec<Rule>, Vec<Rule>) = bars.iter().partition(|b| !(b.left >= left - 2.0 && b.right <= right + 2.0 && b.top >= line - 1.4 * size && b.bottom <= a.top + 0.3 * size));
+        let body = build_with(&content, &taken);
+        let tex = format!("\\underset{{\\substack{{\\uparrow \\\\ {}}}}}{{{body}}}", named.join(" \\\\ "));
+        gone.push(k);
+        gone.extend(name);
+        gone.sort_unstable();
+        gone.dedup();
+        for &n in gone.iter().rev() {
+            spans.remove(n);
+        }
+        spans.extend(rest);
+        spans.push(MSpan { text: String::new(), left, right, top: line - 0.5 * size, bottom: line + 0.5 * size, size, family: String::new(), math: true, over: false, bold: false, upright: false, atom: Some(tex) });
+        bars = keep;
+    }
+    (spans, bars)
+}
+
 /// The width of a letter of TeX's math italic (cmmi), in parts of the
 /// type's size; of other signs, the usual width of a letter.
 fn cmmi_width(c: char) -> f32 {
@@ -3105,6 +3400,31 @@ fn long_arrows(spans: &mut Vec<MSpan>) {
         let heads = text.chars().count() - shafts.chars().count();
         (s.atom.is_none() && !text.is_empty() && shafts.chars().all(|c| c == '−') && heads <= 1 && (family.starts_with("CMSY") || family.starts_with("MTSY"))).then_some((shafts.chars().count(), heads == 1))
     };
+    // (an arrow in one piece with what follows it, "−−−→ −∞": the piece
+    // is cut behind the arrow's head, by the widths of what follows)
+    let mut k = 0;
+    while k < spans.len() {
+        let s = &spans[k];
+        let family = s.family.to_uppercase();
+        let chars: Vec<char> = s.text.chars().collect();
+        let head = chars.iter().position(|&c| c == '→');
+        let cut = head.filter(|&h| s.atom.is_none() && (family.starts_with("CMSY") || family.starts_with("MTSY")) && h >= 2 && chars[..h].iter().all(|&c| c == '−') && chars[h + 1..].iter().any(|c| !c.is_whitespace()));
+        if let Some(h) = cut {
+            let width = |c: char| match c {
+                '−' | '+' | '=' | '±' | '∓' | '×' => 0.778,
+                c if c.is_whitespace() => 0.28,
+                _ => 1.0,
+            };
+            let tail: f32 = chars[h + 1..].iter().map(|&c| width(c)).sum::<f32>() * s.size;
+            let at = (s.right - tail).max(s.left + 0.5 * (s.right - s.left));
+            let mut rest = s.clone();
+            (rest.text, rest.left) = (chars[h + 1..].iter().collect::<String>().trim().to_string(), at);
+            let s = &mut spans[k];
+            (s.text, s.right) = (chars[..=h].iter().collect(), at);
+            spans.insert(k + 1, rest);
+        }
+        k += 1;
+    }
     let mut k = 0;
     while k < spans.len() {
         let Some((first_shafts, mut headed)) = part(&spans[k]).filter(|p| p.0 >= 1) else {
@@ -5245,7 +5565,8 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
     // (the braces laid under parts of it, with their labels, before the
     // display is divided into rows: a label is no row, and the pieces of
     // a brace under a tall term are not of two rows)
-    let (mut rest, braced) = underbraces(rest, bars);
+    let (rest, braced) = underbraces(rest, bars);
+    let (mut rest, braced) = named_terms(rest, &braced);
     let bars: &[Rule] = &braced;
     if let Some(cuts) = size_zones(&rest, bars) {
         let zone = |y: f32| cuts.iter().filter(|&&c| y > c).count();
@@ -6397,6 +6718,49 @@ mod groups_accents_underbraces {
         let bar = |l: f32, r: f32, t: f32, b: f32| Rule { left: l, right: r, top: t, bottom: b };
         let bars = vec![bar(493.7, 509.4, 551.7, 553.2), bar(522.2, 537.8, 551.7, 553.2), bar(487.4, 544.2, 570.2, 570.9)];
         assert_eq!(build_with(&v, &bars), "T \\frac{\\overbrace{r_{i} r_{j} \\cdots r_{m}}^{\\ell \\text{ terms }}}{r^{2 \\ell}}");
+    }
+
+    #[test]
+    fn terms_named_under_arrows() {
+        // δ″ + ℋδ′ = ∇²Ψ + 3(…), an arrow under each of two terms and under
+        // the arrows "friction" and "gravity", in one piece (Baumann eq. 6.87)
+        let v = vec![
+            mk("δ", 350.0, 357.0, 608.0, 621.0, 15.0, "CMMI10"),
+            mk("′′", 358.0, 365.0, 602.0, 616.0, 10.0, "CMSY7"),
+            mk("+", 371.0, 383.0, 608.0, 621.0, 15.0, "CMR10"),
+            mk("H", 386.0, 399.0, 604.0, 623.0, 15.0, "CMSY10"),
+            mk("δ", 399.0, 406.0, 608.0, 621.0, 15.0, "CMMI10"),
+            mk("m", 405.0, 416.0, 615.0, 624.0, 10.0, "CMMI7"),
+            mk("′", 407.0, 410.0, 602.0, 616.0, 10.0, "CMSY7"),
+            mk("=", 423.0, 435.0, 608.0, 621.0, 15.0, "CMR10"),
+            mk("∇", 441.0, 453.0, 604.0, 623.0, 15.0, "CMSY10"),
+            mk("2", 454.0, 460.0, 605.0, 614.0, 10.0, "CMR7"),
+            mk("Ψ + 3", 461.0, 497.0, 608.0, 621.0, 15.0, "CMR10"),
+            mk("↑", 391.0, 398.0, 622.0, 641.0, 15.0, "CMSY10"),
+            mk("↑", 458.0, 465.0, 622.0, 641.0, 15.0, "CMSY10"),
+            mk("friction gravity", 374.0, 479.0, 643.0, 656.0, 13.0, "LMRoman10"),
+        ];
+        let got: Vec<String> = display(v, &[], 700.0, 15.0).into_iter().map(|e| e.0).collect();
+        assert_eq!(got, ["\\delta^{\\prime \\prime} + \\underset{\\substack{\\uparrow \\\\ \\text{friction}}}{\\mathcal{H} \\delta_{m}^{\\prime}} = \\underset{\\substack{\\uparrow \\\\ \\text{gravity}}}{\\nabla^{2} \\Psi} + 3"]);
+        // diag(0, 1, 0), a small arrow under the 1 and "ith entry" under
+        // it: the 1, not the bracket it stands in the middle of (Barandes eq. 44)
+        let v = vec![
+            mk("diag(0", 227.0, 263.0, 747.0, 760.0, 15.0, "CMR10"),
+            mk(",", 264.0, 268.0, 747.0, 760.0, 15.0, "CMMI10"),
+            mk("1", 287.0, 294.0, 747.0, 760.0, 15.0, "CMR10"),
+            mk(",", 295.0, 299.0, 747.0, 760.0, 15.0, "CMMI10"),
+            mk("0)", 319.0, 332.0, 747.0, 760.0, 15.0, "CMR10"),
+            mk("↑", 288.0, 294.0, 759.0, 769.0, 10.0, "CMSY7"),
+            mk("i", 268.0, 272.0, 771.0, 780.0, 10.0, "CMMI7"),
+            mk("th entry", 272.0, 315.0, 771.0, 780.0, 10.0, "CMR7"),
+        ];
+        let got: Vec<String> = display(v, &[], 700.0, 15.0).into_iter().map(|e| e.0).collect();
+        assert_eq!(got.len(), 1);
+        assert!(got[0].contains("\\underset{\\substack{\\uparrow \\\\ i \\text{th entry}}}{1} ,"), "{}", got[0]);
+        // an arrow of the line itself is none: |↑⟩
+        let v = vec![mk("|", 100.0, 104.0, 100.0, 115.0, 15.0, "CMSY10"), mk("↑", 105.0, 112.0, 100.0, 115.0, 15.0, "CMSY10"), mk("⟩", 113.0, 119.0, 100.0, 115.0, 15.0, "CMSY10"), mk("and", 100.0, 120.0, 118.0, 131.0, 15.0, "CMR10")];
+        let got: Vec<String> = display(v, &[], 700.0, 15.0).into_iter().map(|e| e.0).collect();
+        assert!(!got.concat().contains("underset"), "{got:?}");
     }
 
     #[test]

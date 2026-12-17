@@ -3662,6 +3662,30 @@ pub fn parse_svg_delims(svg: &str) -> Vec<Vec<Delim>> {
         .collect()
 }
 
+/// Where the words of a piece of text stand that holds several names set
+/// far apart, "friction      gravity": (word, left, right). The first
+/// word stands at the piece's left end and the last at its right end, each
+/// as wide as its letters usually are; the others are spread between.
+pub(crate) fn word_boxes(text: &str, left: f32, right: f32, size: f32) -> Vec<(String, f32, f32)> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let natural = |w: &str| (w.chars().map(char_width).sum::<f32>() * size).min(right - left);
+    match words.as_slice() {
+        [] => Vec::new(),
+        [one] => vec![(one.to_string(), left, right)],
+        [first, between @ .., last] => {
+            let (a, b) = (left + natural(first), right - natural(last));
+            let mut out = vec![(first.to_string(), left, a)];
+            let step = (b - a) / (between.len() + 1) as f32;
+            for (k, w) in between.iter().enumerate() {
+                let c = a + step * (k + 1) as f32;
+                out.push((w.to_string(), c - 0.5 * natural(w), c + 0.5 * natural(w)));
+            }
+            out.push((last.to_string(), b, right));
+            out
+        }
+    }
+}
+
 /// One span per word, spread over the span's width by character count.
 pub(crate) fn split_span_words(s: &Span) -> Vec<Span> {
     let chars: Vec<char> = s.text.chars().collect();
