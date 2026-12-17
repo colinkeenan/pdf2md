@@ -49,6 +49,12 @@ pub(crate) const BOLD_SCRIPT: &str = include_str!("math_bold.py");
 /// The rules of the vote on the symbols of a scanned book's equations
 /// (VOTE in math_check.py), on the first line of `KEY.vote`.
 const VOTE_RULES: &str = "vote 1";
+/// A third reader, of another family, that confirms doubtful equations
+/// (see `math_confirm.py`).
+const CONFIRM_SCRIPT: &str = include_str!("math_confirm.py");
+/// The reader and comparison a confirmation was made by (CONFIRM in
+/// math_confirm.py), on the first line of `KEY.confirm`.
+const CONFIRM_RULES: &str = "paddle 1";
 
 /// Stable name for an image: FNV-1a 64 of its data.
 pub fn key(png_base64: &str) -> String {
@@ -878,6 +884,85 @@ fn python() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
+/// The Python that has the third reader installed: `PDF2MD_CONFIRM_PYTHON`
+/// (set empty: no third reader), or the environment set up as the README
+/// describes. Without it nothing is confirmed, and nothing else changes.
+fn confirm_python() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("PDF2MD_CONFIRM_PYTHON") {
+        return (!p.is_empty()).then(|| PathBuf::from(p));
+    }
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let p = home.join(".local/share/pdf2md/confirm/.venv/bin/python");
+    p.exists().then_some(p)
+}
+
+/// The doubtful equations are shown to a third reader, of another family
+/// than the two that read them (`math_confirm.py`): where it shows the
+/// formula that is written, the equation is confirmed and leaves the list
+/// of equations to check ([`needs_check`]). It changes nothing: where it
+/// shows something else the equation stays on the list. `items` are the
+/// equations as they are written, `(key, LaTeX)`; `picture` gives an
+/// equation's picture. A confirmation is of one reading: of another
+/// reading of the equation, or by older rules, it is dropped.
+fn confirm(dir: &std::path::Path, items: &[(String, String)], picture: &dyn Fn(&str) -> Option<Vec<u8>>) {
+    let stamp_of = |written: &str| {
+        let mut h: u64 = 0xcbf29ce484222325;
+        for b in written.trim().bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        format!("{h:016x}")
+    };
+    let mut todo: Vec<(&str, &str, String)> = Vec::new();
+    for (k, written) in items {
+        let stamp = stamp_of(written);
+        let file = dir.join(format!("{k}.confirm"));
+        if let Ok(t) = std::fs::read_to_string(&file) {
+            let mut lines = t.lines();
+            if lines.next() == Some(CONFIRM_RULES) && lines.nth(1) == Some(stamp.as_str()) {
+                continue;
+            }
+            let _ = std::fs::remove_file(&file);
+        }
+        if doubt(k).is_some() && !todo.iter().any(|(t, _, _)| t == k) {
+            todo.push((k, written, stamp));
+        }
+    }
+    if todo.is_empty() {
+        return;
+    }
+    let Some(py) = confirm_python() else { return };
+    let pending = dir.join("pending-confirm");
+    if std::fs::create_dir_all(&pending).is_err() {
+        return;
+    }
+    let mut sent = Vec::new();
+    for (k, written, stamp) in &todo {
+        let Some(png) = picture(k) else { continue };
+        if std::fs::write(pending.join(format!("{k}.png")), png).is_ok() && std::fs::write(pending.join(format!("{k}.tex")), written).is_ok() && std::fs::write(pending.join(format!("{k}.stamp")), stamp).is_ok() {
+            sent.push(*k);
+        }
+    }
+    if sent.is_empty() {
+        return;
+    }
+    let script = dir.join("math_confirm.py");
+    let _ = std::fs::write(&script, CONFIRM_SCRIPT);
+    let _ = std::fs::write(dir.join("math_check.py"), CHECK_SCRIPT);
+    let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
+    let _ = std::fs::write(dir.join("math_bold.py"), BOLD_SCRIPT);
+    eprintln!("Showing {} doubtful equations to a third reader…", sent.len());
+    crate::progress::report(Step::Check, 0, sent.len());
+    if !run_recognizer(Command::new(&py).arg(&script).arg(&pending).arg(dir)) {
+        eprintln!("The third reader failed; the doubtful equations stay on the list to check.");
+    }
+    for k in sent {
+        for ext in ["png", "tex", "stamp"] {
+            let _ = std::fs::remove_file(pending.join(format!("{k}.{ext}")));
+        }
+    }
+}
+
 /// A recognizer's LaTeX as it is written: without the equation's number,
 /// a table of one cell unwrapped, its rows lined up at their signs.
 pub(crate) fn tidy_reading(t: &str) -> String {
@@ -1341,6 +1426,12 @@ fn lines_looked_at(dir: &std::path::Path, k: &str) -> bool {
 pub fn recognize(images: &[&str]) -> HashMap<String, Reading> {
     let mut out = read_images(images);
     second_opinion(images, &mut out);
+    if let Some(dir) = cache_dir() {
+        let by_key: HashMap<String, &str> = images.iter().map(|img| (key(img), *img)).collect();
+        let mut items: Vec<(String, String)> = out.iter().filter_map(|(k, r)| if let Reading::Latex(t) = r { Some((k.clone(), t.clone())) } else { None }).collect();
+        items.sort();
+        confirm(&dir, &items, &|k| by_key.get(k).and_then(|img| base64_decode(img)));
+    }
     out
 }
 
@@ -1561,6 +1652,8 @@ pub fn second_readings(equations: &[(String, String, Vec<u8>)]) {
         }
     }
     vote(&dir, equations);
+    let items: Vec<(String, String)> = equations.iter().map(|(k, latex, _)| (k.clone(), voted_reading(k).unwrap_or_else(|| latex.clone()))).collect();
+    confirm(&dir, &items, &|k| equations.iter().find(|(e, _, _)| e == k).map(|(_, _, png)| png.clone()));
 }
 
 /// Where the two readings of a scanned book's equation differ, the page
@@ -1858,6 +1951,19 @@ pub(crate) fn run_recognizer(cmd: &mut Command) -> bool {
 /// against the book: how many symbols the two readings differ in. One the
 /// reader corrected, or confirmed with a mark, is not.
 pub fn needs_check(k: &str) -> Option<usize> {
+    let n = doubt(k)?;
+    // (… nor one that a third reader, of another family, reads as it is
+    // written: see [`confirm`])
+    let confirmed = cache_dir().and_then(|dir| std::fs::read_to_string(dir.join(format!("{k}.confirm"))).ok()).is_some_and(|t| {
+        let mut lines = t.lines();
+        lines.next() == Some(CONFIRM_RULES) && lines.next() == Some("ok")
+    });
+    (!confirmed).then_some(n)
+}
+
+/// How many symbols two readings of the equation differ in, where they
+/// are different formulas and the reader has not settled it.
+fn doubt(k: &str) -> Option<usize> {
     // (corrected, or marked as looked at against the book and right as it is)
     if read_correction(k).is_some() || read_mark(k).is_some() {
         return None;

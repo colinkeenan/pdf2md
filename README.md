@@ -92,6 +92,16 @@ uv pip install --python .venv/bin/python "marker-pdf==1.10.2"
 
 Read marker's licence before you use it: its model weights are free for personal use and research only, with limits for larger organizations. The texts and a summary are in [`licenses/marker`](licenses/marker).
 
+**PaddleOCR-VL**, a third reader that confirms doubtful equations (about 6 GB with PyTorch, plus 2 GB of model downloaded at its first use):
+
+```sh
+mkdir -p ~/.local/share/pdf2md/confirm && cd ~/.local/share/pdf2md/confirm
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python "transformers[torch,vision]==5.25.0" pillow accelerate
+```
+
+Where two readings of an equation picture differ, the equation is listed in `check-equations.md` for you to compare with the book. With this reader installed, each such equation is shown to it as well, and where it reads the formula that is written, the equation leaves the list. It never changes an equation. On a scanned book of 5,300 equations it took 1,821 of 2,490 doubtful equations off the list; of its confirmations, about one in fifty was of a reading that a person comparing with the book had changed. Its model is under the Apache licence. Set `PDF2MD_CONFIRM_PYTHON=` (empty) to convert without it.
+
 **Tesseract** reads program code, table cells and words that the models miss: Arch `tesseract tesseract-data-eng`. Where marker is installed, its recognizer reads the program code instead, which it does far better.
 
 ## Use

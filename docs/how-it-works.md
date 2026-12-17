@@ -529,6 +529,14 @@ What only the page can say is the page's: script letters, a stroke through a let
 
 A correction made by hand is of what the rules built (the `pdf2md:fix` mark holds that LaTeX). Where such a mark exists the rules' LaTeX is written, not the recognizer's, so the correction finds its equation.
 
+### A third reader that confirms
+
+*Worked out on: the 3,022 equations of Zettili and Carroll judged by hand, read by four readers that run on the computer (2026-12-17).*
+
+The list of equations to check is long in a scanned book because the two readings are of one family: the page reader, and its recognizer again on the equation's own picture. Where they agree they often err together, and where they differ nothing says which is right. A reader made by other people from other data errs in other places. PaddleOCR-VL (0.9 billion parameters, a formula mode for one picture, 0.7 s and 1.8 GB a formula) was the best of four tried: it read 58 % of the equations the converter had wrong as the hand had corrected them (the page reader's own second look: 42–45 %; UniMERNet and TexTeller: 42–43 %; Chandra 2, eight times slower: 50 %), and where it showed the formula that was written, that was not the hand's verdict in 1.6 % of the cases (the page reader agreeing with itself: 4.6 %).
+
+It is used as a confirmer only (`math_confirm.py`, in an environment of its own; `ocr::confirm`): each doubtful equation of a scanned book, and each doubtful equation picture of an ebook's PDF, is shown to it, and where it shows the formula that is written — by the comparison the two readings are compared by, bold aside — the equation leaves the list. It changes nothing, and what it does not confirm stays listed. A confirmation is kept with a mark of the reading it was of (`KEY.confirm`), and its reading is kept (`KEY.paddle`). All of Zettili converted anew, without any hand's marks: 2,490 doubtful equations, 1,821 confirmed, 669 left to check; 39 of the confirmed (2.1 %) were readings the hand had changed — of the 332 the hand changed among the doubtful, 293 stay on the list. In Sakurai, whose pictures are clean, it shows what the page shows in 95 % of 3,427 equations and would have taken 24 of the 56 once listed off the list, one of them wrongly. It does not see bold, and the second reading of text PDFs is not shown to it.
+
 ### What the check lists of two lecture courses showed
 
 *Worked out on: the lists of MIT's Quantum Theory I (238 entries, then 131) and Relativistic Quantum Field Theory I (400, then 122). Read for what repeats: the same difference in many entries is a fault of the rules, not of the recognizer.*
