@@ -443,8 +443,11 @@ pub(crate) fn notes(errata: &Errata, book: &Book, files: &[(&str, &str)], have: 
         let link = |m: &Mention| places.target(m, near).map(|(c, id)| format!("{}.md#{id}", files[c].0));
         let text = note_text(e, &link, true);
         let astray = note_text(e, &link, false);
-        // (in the book already, though the record does not know it)
-        if have.iter().any(|n| n.text == text || n.text == astray) {
+        // (in the book already, though the record does not know it: the sheet
+        // is read by other rules now than when the entry was put in, or the
+        // record is gone. The reader may have written on under the note.)
+        let goes_on = |note: &str, t: &str| note.strip_prefix(t).is_some_and(|rest| rest.starts_with("\n>"));
+        if have.iter().any(|n| n.text == text || n.text == astray || goes_on(&n.text, &text) || goes_on(&n.text, &astray)) {
             prints.push(p);
             continue;
         }
@@ -615,6 +618,9 @@ mod tests {
         let again = Errata { placed: prints.iter().cloned().collect(), ..errata.clone() };
         assert!(super::notes(&again, &book, &files, &[]).0.is_empty());
         let have: Vec<Note> = notes.clone();
+        assert!(super::notes(&errata, &book, &files, &have).0.is_empty());
+        // (… also where the reader has written on under the notes)
+        let have: Vec<Note> = notes.iter().map(|n| Note { text: format!("{}\n>\n> Carried out.", n.text), ..n.clone() }).collect();
         assert!(super::notes(&errata, &book, &files, &have).0.is_empty());
     }
 }
