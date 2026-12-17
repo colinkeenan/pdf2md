@@ -3714,7 +3714,7 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
         // row: no bracket takes the place of one, though the end of the
         // brace stand right under a tall bracket's foot)
         let brace_rows: Vec<f32> = page.lines.iter().flat_map(|l| &l.spans).filter(|s| is_cmex(s) && s.text.contains('z') && s.text.trim().chars().all(|c| "|{}z ".contains(c))).map(|s| s.top).collect();
-        let of_a_brace = |s: &Span| is_cmex(s) && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| "|{}z ".contains(c)) && brace_rows.iter().any(|t| (t - s.top).abs() <= 2.0);
+        let of_a_brace = |s: &Span| is_cmex(s) && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| "|{}z ".contains(c)) && brace_rows.iter().any(|t| (t - s.top).abs() <= 3.0);
         // (a bracket no taller than the book's type, where the text has an
         // empty piece of the big-symbol font, is that piece: "\\big[" in
         // small type, and the outline says which bracket. So is its
@@ -3857,12 +3857,29 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
         let middles: Vec<(usize, f32)> = page.lines.iter().enumerate().flat_map(|(k, l)| l.spans.iter().filter(|s| of_a_brace(s) && s.text.contains('z')).map(move |s| (k, s.top))).collect();
         for (k, top) in middles {
             for j in (0..page.lines.len()).filter(|j| *j != k) {
-                let (mine, rest): (Vec<Span>, Vec<Span>) = std::mem::take(&mut page.lines[j].spans).into_iter().partition(|s| of_a_brace(s) && (s.top - top).abs() <= 2.0);
+                let (mine, rest): (Vec<Span>, Vec<Span>) = std::mem::take(&mut page.lines[j].spans).into_iter().partition(|s| of_a_brace(s) && (s.top - top).abs() <= 3.0);
                 page.lines[j].spans = rest;
                 if !mine.is_empty() {
                     page.lines[k].spans.extend(mine);
                     (changed[j], changed[k]) = (true, true);
                 }
+            }
+        }
+        // (… and not in a line of the text farther down: pieces that had
+        // no name when the lines were made, and went to the sentence under
+        // the formula, are a line of their own, under their formula)
+        let mut rows: Vec<(usize, Vec<Span>)> = Vec::new();
+        for k in 0..page.lines.len() {
+            let l = &page.lines[k];
+            let Some(piece) = l.spans.iter().find(|s| of_a_brace(s)) else { continue };
+            let (top, reach) = (piece.top, piece.top + 1.2 * piece.height);
+            let words = l.spans.iter().filter(|s| !is_cmex(s)).flat_map(|s| s.text.split_whitespace()).filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count();
+            let below = l.spans.iter().filter(|s| !is_cmex(s) && !s.text.trim().is_empty()).all(|s| s.top > reach);
+            if words >= 4 && below {
+                let (mine, rest): (Vec<Span>, Vec<Span>) = std::mem::take(&mut page.lines[k].spans).into_iter().partition(|s| of_a_brace(s) && (s.top - top).abs() <= 3.0);
+                page.lines[k].spans = rest;
+                changed[k] = true;
+                rows.push((k, mine));
             }
         }
         for (k, l) in page.lines.iter_mut().enumerate() {
@@ -3873,6 +3890,12 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
                 *l = make_line_but(std::mem::take(&mut l.spans), &size_of, &|s: &Span| is_cmex(s) && matches!(s.text.trim(), "Z" | "R" | "I" | "H"));
                 l.col = col;
             }
+        }
+        for (k, mine) in rows.into_iter().rev() {
+            let col = page.lines[k].col;
+            let mut row = make_line(mine, &size_of);
+            row.col = col;
+            page.lines.insert(k, row);
         }
         page.lines.retain(|l| !l.spans.is_empty());
     }

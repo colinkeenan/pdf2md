@@ -2265,7 +2265,7 @@ fn display_flags(doc: &Doc, lines: &[Line], st: &Stats) -> Vec<bool> {
             // formula, with the labels under it: the labels stand two
             // lines below the formula, the brace right under it)
             let pieces: Vec<&crate::layout::Span> = l.spans.iter().filter(|s| doc.family(s).starts_with("CMEX") && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| "|{}z".contains(c))).collect();
-            let brace_top = (pieces.len() >= 2 && pieces.iter().any(|s| s.text.contains("{z"))).then(|| pieces.iter().map(|s| s.top).fold(f32::MAX, f32::min));
+            let brace_top = (pieces.len() >= 2 && pieces.iter().any(|s| s.text.contains('z'))).then(|| pieces.iter().map(|s| s.top).fold(f32::MAX, f32::min));
             let under_brace = |j: usize| j < i && brace_top.is_some_and(|t| t >= lines[j].top && t - lines[j].top <= 1.5 * st.body);
             let near = |j: usize| f[j] && ((l.top - lines[j].top).abs() <= 1.25 * st.body || beside_bracket(j) || under_brace(j));
             // (the bracket may stand on the middle line of five rows, the

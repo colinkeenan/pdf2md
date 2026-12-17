@@ -330,6 +330,14 @@ fn symbol(name: &str) -> Option<(&'static str, bool)> {
     if name.starts_with("hatwide") {
         return Some(("ˆ", true));
     }
+    // the pieces of a brace laid on its side, over or under a term
+    match name {
+        "bracehtipdownleft" => return Some(("z", true)),
+        "bracehtipdownright" => return Some(("{", true)),
+        "bracehtipupleft" => return Some(("|", true)),
+        "bracehtipupright" => return Some(("}", true)),
+        _ => {}
+    }
     for size in ["display", "text", "bigg", "Bigg", "big", "Big"] {
         let Some(stem) = name.strip_suffix(size) else { continue };
         let slot = match stem {

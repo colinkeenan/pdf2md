@@ -1454,7 +1454,9 @@ fn script_brackets(mut spans: Vec<MSpan>) -> Vec<MSpan> {
 /// Labelled underbraces: a row of brace pieces from the big-symbol font
 /// ("|", "{z", "}" …) joined by thick bars, with what it braces above it and
 /// a small label below. Each becomes one ready-made piece
-/// `\underbrace{…}_{\text{label}}` on the formula's main line.
+/// `\underbrace{…}_{\text{label}}` on the formula's main line. A brace
+/// laid over a term ("z", "}|", "{"), its label above it, likewise:
+/// `\overbrace{…}^{\text{label}}`.
 fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
     // (a short brace comes as one piece, "| {z }": its pieces, each at its place)
     let whole = |s: &MSpan| s.cmex() && s.atom.is_none() && s.text.trim().contains(char::is_whitespace) && s.text.contains('z') && s.text.chars().all(|c| c.is_whitespace() || "|{}z".contains(c));
@@ -1475,21 +1477,27 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
         let s = &spans[i];
         let joins = |g: &Vec<usize>| {
             let last = &spans[*g.last().unwrap()];
-            let same_row = (last.top - s.top).abs() <= 2.0;
+            let same_row = (last.top - s.top).abs() <= 3.0;
             let bridged = bars.iter().any(|r| {
                 thick(r) && r.left <= last.right + 2.0 && r.right >= s.left - 2.0 && r.top >= s.top - 2.0 && r.bottom <= s.bottom + 2.0
             });
             // (a brace ends with its "}" and the next begins with its "|",
-            // however close the two stand)
-            same_row && (s.left - last.right <= 0.5 * size || bridged) && !last.text.trim().ends_with('}') && !s.text.trim().starts_with('|')
+            // however close the two stand; one laid over a term begins
+            // with "z" and ends with "{", its point "}|" in the middle)
+            let (first, end, begin) = (spans[g[0]].text.trim().chars().next(), last.text.trim().chars().last(), s.text.trim().chars().next());
+            let closed = if first == Some('z') { end == Some('{') } else { end == Some('}') || begin == Some('|') };
+            same_row && (s.left - last.right <= 0.5 * size || bridged) && !closed
         };
         match groups.iter_mut().find(|g| joins(g)) {
             Some(g) => g.push(i),
             None => groups.push(vec![i]),
         }
     }
-    // (a brace under the formula: "|", "{z", "}" from left to right)
-    let groups: Vec<Vec<usize>> = groups.into_iter().filter(|g| g.len() >= 2 && spans[g[0]].text.trim().starts_with('|') && spans[*g.last().unwrap()].text.trim().ends_with('}')).collect();
+    // (a brace under the formula: "|", "{z", "}" from left to right; one
+    // over it: "z", "}|", "{")
+    let under = |g: &Vec<usize>| spans[g[0]].text.trim().starts_with('|') && spans[*g.last().unwrap()].text.trim().ends_with('}');
+    let over = |g: &Vec<usize>| spans[g[0]].text.trim().starts_with('z') && spans[*g.last().unwrap()].text.trim().ends_with('{') && g.iter().any(|&i| spans[i].text.contains('}'));
+    let groups: Vec<Vec<usize>> = groups.into_iter().filter(|g| g.len() >= 2 && (under(g) || over(g))).collect();
     if groups.is_empty() {
         return (spans, bars.to_vec());
     }
@@ -1497,14 +1505,14 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
     // of the thick bars between its pieces; the pieces themselves may be
     // given taller than they are drawn, reaching up into the line they
     // brace and down to the label).
-    let ends: Vec<(f32, f32, f32)> = groups
+    let ends: Vec<(f32, f32, f32, bool)> = groups
         .iter()
         .map(|g| {
             let (l, r) = (spans[g[0]].left, spans[*g.last().unwrap()].right);
             let (top, bottom) = (spans[g[0]].top, g.iter().map(|&i| spans[i].bottom).fold(0.0, f32::max));
             let drawn: Vec<f32> = bars.iter().filter(|b| thick(b) && b.left >= l - 2.0 && b.right <= r + 2.0 && b.top >= top - 2.0 && b.bottom <= bottom + 2.0).map(|b| (b.top + b.bottom) / 2.0).collect();
             let line = if drawn.is_empty() { (top + bottom) / 2.0 } else { drawn.iter().sum::<f32>() / drawn.len() as f32 };
-            (l, r, line)
+            (l, r, line, over(g))
         })
         .collect();
     // A piece of the formula that reaches over an end of a brace ("+ Γ",
@@ -1515,7 +1523,7 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
         if s.cmex() || s.atom.is_some() || s.text.trim().chars().count() < 2 {
             return None;
         }
-        let x = ends.iter().find(|&&(l, r, line)| (over(l) || over(r)) && s.cy() < line && s.cy() >= line - 4.0 * size).map(|&(l, r, _)| if over(l) { l } else { r })?;
+        let x = ends.iter().find(|&&(l, r, line, up)| (over(l) || over(r)) && if up { s.cy() > line && s.cy() <= line + 4.0 * size } else { s.cy() < line && s.cy() >= line - 4.0 * size }).map(|&(l, r, _, _)| if over(l) { l } else { r })?;
         // (by the places of its characters, spread over its width)
         let chars: Vec<char> = s.text.chars().collect();
         let step = (s.right - s.left) / chars.len() as f32;
@@ -1532,7 +1540,14 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
     let mut drop = vec![false; spans.len()];
     let mut used_bars = vec![false; bars.len()];
     let mut atoms: Vec<MSpan> = Vec::new();
-    for (g, &(l, r, line)) in groups.into_iter().zip(&ends) {
+    for (g, &(l, r, line, up)) in groups.into_iter().zip(&ends) {
+        // (a brace over its term, the label over the brace: the same as
+        // one under it, seen upside down — the pieces and bars are looked
+        // at turned over about the brace's line, and written as they are)
+        let turned: Vec<MSpan> = if up { spans.iter().map(|s| MSpan { top: 2.0 * line - s.bottom, bottom: 2.0 * line - s.top, ..s.clone() }).collect() } else { Vec::new() };
+        let turned_bars: Vec<Rule> = if up { bars.iter().map(|b| Rule { top: 2.0 * line - b.bottom, bottom: 2.0 * line - b.top, ..*b }).collect() } else { Vec::new() };
+        let (written, written_bars) = (&spans, bars);
+        let (spans, bars): (&Vec<MSpan>, &[Rule]) = if up { (&turned, &turned_bars) } else { (&spans, bars) };
         let cx = |s: &MSpan| (s.left + s.right) / 2.0;
         // (a big bracket around the whole formula is not braced)
         let inside = |s: &MSpan| cx(s) >= l && cx(s) <= r && (!s.cmex() || (s.left >= l - 1.0 && s.right <= r + 1.0));
@@ -1544,7 +1559,11 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
         // an equation of several rows, is not braced.)
         let Some(base) = (0..spans.len()).filter(|&i| free(i) && inside(&spans[i]) && !spans[i].cmex() && spans[i].size >= 0.9 * size && spans[i].cy() < line && spans[i].cy() >= line - 4.0 * size).map(|i| spans[i].cy()).fold(None, |m: Option<f32>, c| Some(m.map_or(c, |m| m.max(c)))) else { continue };
         let mut upper = base - 1.2 * size;
-        for b in bars.iter().filter(|b| !thick(b) && b.left >= l - 2.0 && b.right <= r + 2.0 && b.top < base - 0.2 * size && b.top > base - 1.4 * size) {
+        // (a fraction's bar as wide as the brace: the brace is the
+        // numerator's, or the denominator's, as wide as it; around a
+        // whole fraction it reaches a little past the bar at each end)
+        let whole = |b: &Rule| b.right - b.left >= r - l - 1.6 && b.left <= l + 2.0 && b.right >= r - 2.0;
+        for b in bars.iter().filter(|b| !thick(b) && !whole(b) && b.left >= l - 2.0 && b.right <= r + 2.0 && b.top < base - 0.2 * size && b.top > base - 1.4 * size) {
             upper = upper.min(b.top - 1.7 * size);
         }
         for s in spans.iter().filter(|s| s.cmex() && inside(s) && s.top < base && s.bottom > base && s.height() > 1.5 * size) {
@@ -1586,15 +1605,15 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
             }
             let (a, b) = label.iter().fold((f32::MAX, f32::MIN), |(a, b), &i| (a.min(spans[i].left), b.max(spans[i].right)));
             let room = 0.5 * (r - l) + 2.0 * size;
-            let others = ends.iter().any(|&(l2, r2, _)| (l2, r2) != (l, r) && label.iter().any(|&i| cx(&spans[i]) >= l2 && cx(&spans[i]) <= r2));
+            let others = ends.iter().any(|&(l2, r2, _, _)| (l2, r2) != (l, r) && label.iter().any(|&i| cx(&spans[i]) >= l2 && cx(&spans[i]) <= r2));
             if a < l - room || b > r + room || others {
                 label.clear();
             }
         }
         let ck: Vec<usize> = (0..bars.len())
-            .filter(|&k| !used_bars[k] && !thick(&bars[k]) && bars[k].left >= l - 2.0 && bars[k].right <= r + 2.0 && bars[k].bottom <= line && bars[k].top >= upper)
+            .filter(|&k| !used_bars[k] && !thick(&bars[k]) && !whole(&bars[k]) && bars[k].left >= l - 2.0 && bars[k].right <= r + 2.0 && bars[k].bottom <= line && bars[k].top >= upper)
             .collect();
-        let cbars: Vec<Rule> = ck.iter().map(|&k| bars[k]).collect();
+        let cbars: Vec<Rule> = ck.iter().map(|&k| written_bars[k]).collect();
         for k in ck {
             used_bars[k] = true;
         }
@@ -1603,9 +1622,9 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
                 used_bars[k] = true;
             }
         }
-        let c: Vec<MSpan> = content.iter().map(|&i| spans[i].clone()).collect();
+        let c: Vec<MSpan> = content.iter().map(|&i| written[i].clone()).collect();
         // (the brace's bar over a letter of its label is no bar of that letter's)
-        let mut lab: Vec<MSpan> = label.iter().map(|&i| MSpan { over: false, ..spans[i].clone() }).collect();
+        let mut lab: Vec<MSpan> = label.iter().map(|&i| MSpan { over: false, ..written[i].clone() }).collect();
         // (a word of the label cut where a piece of the brace stands over
         // it, "v", "e", "ctor": one word)
         lab.sort_by(|a, b| a.left.total_cmp(&b.left));
@@ -1621,6 +1640,21 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
                 k += 1;
             }
         }
+        // (two words of the label with a minus sign close between them,
+        // "anti−symmetric": one word, the sign set as close as printed)
+        let mut k = 0;
+        while k + 2 < lab.len() {
+            let word = |s: &MSpan| !s.math && s.atom.is_none() && s.text.chars().count() >= 2 && s.text.chars().all(char::is_alphabetic);
+            let (a, sign, b) = (&lab[k], &lab[k + 1], &lab[k + 2]);
+            if word(a) && word(b) && sign.atom.is_none() && matches!(sign.text.trim(), "−" | "-") && sign.left - a.right <= 1.0 && b.left - sign.right <= 1.0 {
+                let joined = format!("\\text{{{}}}{{-}}\\text{{{}}}", a.text, b.text);
+                let right = b.right;
+                lab.drain(k + 1..k + 3);
+                (lab[k].atom, lab[k].right) = (Some(joined), right);
+                lab[k].text.clear();
+            }
+            k += 1;
+        }
         let body = build_with(&c, &cbars);
         // (a label that names the braced term by a letter of the book's
         // text font, in brackets or not, "(A)": upright, as it is printed)
@@ -1631,17 +1665,18 @@ fn underbraces(spans: Vec<MSpan>, bars: &[Rule]) -> (Vec<MSpan>, Vec<Rule>) {
             let mark = |s: &MSpan| s.atom.is_none() && !s.text.trim().is_empty() && s.text.trim().chars().all(|c| "()[].,".contains(c));
             (l.iter().filter(|s| letter(s)).count() == 1 && l.iter().all(|s| letter(s) || mark(s))).then(|| l.iter().map(|s| s.text.trim()).collect::<String>())
         };
+        let (brace, at) = if up { ("\\overbrace", '^') } else { ("\\underbrace", '_') };
         let tex = if lab.is_empty() {
-            format!("\\underbrace{{{body}}}")
+            format!("{brace}{{{body}}}")
         } else if let Some(name) = named {
-            format!("\\underbrace{{{body}}}_{{\\text{{{name}}}}}")
+            format!("{brace}{{{body}}}{at}{{\\text{{{name}}}}}")
         } else {
-            format!("\\underbrace{{{body}}}_{{{}}}", build(&lab))
+            format!("{brace}{{{body}}}{at}{{{}}}", build(&lab))
         };
         // on the main line: the middle of the full-size symbols braced
         let mains: Vec<f32> = c.iter().filter(|s| s.size >= 0.9 * size && !s.cmex()).map(|s| s.cy()).collect();
         let top = line;
-        let mid = if mains.is_empty() { top - size } else { mains.iter().sum::<f32>() / mains.len() as f32 };
+        let mid = if mains.is_empty() { if up { top + size } else { top - size } } else { mains.iter().sum::<f32>() / mains.len() as f32 };
         for &i in content.iter().chain(&label).chain(&g) {
             drop[i] = true;
         }
@@ -6333,6 +6368,35 @@ mod groups_accents_underbraces {
             build_with(&v, &bars),
             "1 - \\underbrace{\\frac{1}{2} \\frac{\\alpha^{2}}{N^{2}}}_{\\text{ NR levels }}"
         );
+    }
+
+    #[test]
+    fn a_brace_laid_over_a_numerator() {
+        // T (r_i r_j ⋯ r_m) / r^{2ℓ+1}, the product braced from above and
+        // named "ℓ terms": the brace is as wide as the fraction's bar, so
+        // it is the numerator's (Zangwill eq. 4.123, MathTime)
+        let v = vec![
+            mk("ℓ", 501.0, 506.0, 538.0, 547.0, 10.0, "MTMI"),
+            mk("terms", 510.0, 532.0, 538.0, 547.0, 10.0, "Times"),
+            mk("z", 488.0, 497.5, 549.1, 567.1, 14.0, "CMEX/MTEX"),
+            mk("}", 507.0, 516.5, 549.1, 567.1, 14.0, "CMEX/MTEX"),
+            mk("|", 516.5, 530.8, 549.1, 567.1, 14.0, "CMEX/MTEX"),
+            mk("{", 530.8, 545.0, 549.1, 567.1, 14.0, "CMEX/MTEX"),
+            mk("T", 477.0, 485.0, 565.0, 578.0, 14.0, "MTMI"),
+            mk("r", 488.0, 494.0, 555.0, 568.0, 14.0, "MTMI"),
+            mk("i", 493.0, 496.0, 560.0, 569.0, 10.0, "MTMI"),
+            mk("r", 498.0, 504.0, 555.0, 568.0, 14.0, "MTMI"),
+            mk("j", 503.0, 507.0, 560.0, 569.0, 10.0, "MTMI"),
+            mk("· · ·", 512.0, 529.0, 551.0, 569.0, 14.0, "MTSY"),
+            mk("r", 531.0, 537.0, 555.0, 568.0, 14.0, "MTMI"),
+            mk("m", 536.0, 544.0, 560.0, 569.0, 10.0, "MTMI"),
+            mk("r", 501.0, 507.0, 575.0, 588.0, 14.0, "MTMI"),
+            mk("2", 507.0, 512.0, 574.0, 583.0, 10.0, "Times"),
+            mk("ℓ", 512.0, 517.0, 574.0, 583.0, 10.0, "MTMI"),
+        ];
+        let bar = |l: f32, r: f32, t: f32, b: f32| Rule { left: l, right: r, top: t, bottom: b };
+        let bars = vec![bar(493.7, 509.4, 551.7, 553.2), bar(522.2, 537.8, 551.7, 553.2), bar(487.4, 544.2, 570.2, 570.9)];
+        assert_eq!(build_with(&v, &bars), "T \\frac{\\overbrace{r_{i} r_{j} \\cdots r_{m}}^{\\ell \\text{ terms }}}{r^{2 \\ell}}");
     }
 
     #[test]
