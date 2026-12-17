@@ -1458,6 +1458,14 @@ pub fn recognize(images: &[&str]) -> HashMap<String, Reading> {
             }
         }
     }
+    // (set as the book sets its signs, where no hand corrected the reading)
+    for (k, r) in out.iter_mut() {
+        if let Reading::Latex(t) = r {
+            if read_correction(k).is_none() {
+                *t = house_style(t);
+            }
+        }
+    }
     out
 }
 
@@ -2111,8 +2119,190 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// A reading of an equation's picture set as books set these signs, which
+/// the readers write otherwise (found from the hand corrections of the
+/// scanned books and the picture ebook):
+/// - "Tr" and "det" before their argument are upright, as names of
+///   operations ("Tr(AB)" had come out as the italic letters T r);
+/// - a conjugate's star is the asterisk ∗ ("ψ^{\star}" shows a
+///   five-pointed star; the pages print ∗);
+/// - Î, the unit operator, is not l̂: the readers take the capital I of
+///   Palatino with its hat for a small l (an l̂ with an index or power
+///   is left);
+/// - "hv" is hν, Planck's constant and a frequency: the italic ν of the
+///   scans is read as v;
+/// - an equation set in a frame is no absolute value: where the whole
+///   reading stands between \left| and \right| and holds a relation
+///   (|a = b| means nothing), the bars are the frame's sides.
+///
+/// Not where a hand corrected the equation (its correction stands).
+pub(crate) fn house_style(t: &str) -> String {
+    let t = upright_names(t);
+    let t = asterisk_stars(&t);
+    let t = unit_operator(&t);
+    let t = planck_nu(&t);
+    unframed(&t)
+}
+
+/// Is the character before byte `i` one that makes a following word part
+/// of something else (a command's name, a longer word, a group's start)?
+fn joined_before(t: &str, i: usize) -> bool {
+    t[..i].chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '\\' || c == '{')
+}
+
+fn upright_names(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    let mut i = 0;
+    while i < t.len() {
+        let rest = &t[i..];
+        let mut done = false;
+        for (word, upright, after) in [("Tr", "\\mathrm{Tr}", &['(', '[', '\\', ' '][..]), ("det", "\\det", &['(', '['][..])] {
+            if rest.starts_with(word) && !joined_before(t, i) {
+                let next = rest[word.len()..].trim_start_matches(' ');
+                let ok = next.is_empty() && word == "Tr" || next.chars().next().is_some_and(|c| after.contains(&c)) || (rest[word.len()..].starts_with(' ') && word == "Tr");
+                if ok && !rest[word.len()..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                    out.push_str(upright);
+                    i += word.len();
+                    done = true;
+                    break;
+                }
+            }
+        }
+        if !done {
+            let c = rest.chars().next().unwrap_or(' ');
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
+}
+
+fn asterisk_stars(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    let mut rest = t;
+    while let Some(i) = rest.find('^') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        let a = after.trim_start();
+        if let Some(inner) = a.strip_prefix('{').map(str::trim_start).and_then(|x| x.strip_prefix("\\star")).map(str::trim_start).and_then(|x| x.strip_prefix('}')) {
+            out.push_str("^{*}");
+            rest = inner;
+        } else if let Some(inner) = a.strip_prefix("\\star").filter(|x| !x.starts_with(|c: char| c.is_ascii_alphabetic())) {
+            out.push_str("^{*}");
+            rest = inner;
+        } else {
+            out.push('^');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn unit_operator(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    let mut rest = t;
+    while let Some(i) = rest.find("\\hat{l}") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + "\\hat{l}".len()..];
+        if after.trim_start().starts_with(['_', '^']) {
+            out.push_str("\\hat{l}");
+        } else {
+            out.push_str("\\hat{I}");
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+fn planck_nu(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    let mut i = 0;
+    while i < t.len() {
+        let rest = &t[i..];
+        if rest.starts_with('h') && !joined_before(t, i) {
+            let gap = rest[1..].len() - rest[1..].trim_start_matches(' ').len();
+            let v = &rest[1 + gap..];
+            if v.starts_with('v') && !v[1..].starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
+                out.push_str("h\\nu");
+                i += 1 + gap + 1;
+                continue;
+            }
+        }
+        let c = rest.chars().next().unwrap_or(' ');
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
+fn unframed(t: &str) -> String {
+    let s = t.trim();
+    let Some(inner) = s.strip_prefix("\\left|") else { return t.to_string() };
+    let end = inner.trim_end_matches(['.', ',', ';', ' ']);
+    let Some(body) = end.strip_suffix("\\right|") else { return t.to_string() };
+    let tail = &inner[end.len()..];
+    // (the two bars are one pair: every \left in between is closed in between)
+    let mut depth = 0i32;
+    let mut flat = String::new();
+    let mut k = 0;
+    while k < body.len() {
+        let r = &body[k..];
+        if r.starts_with("\\left") && !r[5..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+            depth += 1;
+            k += 5;
+            continue;
+        }
+        if r.starts_with("\\right") && !r[6..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+            depth -= 1;
+            if depth < 0 {
+                return t.to_string();
+            }
+            k += 6;
+            continue;
+        }
+        let c = r.chars().next().unwrap_or(' ');
+        if depth == 0 {
+            flat.push(c);
+        }
+        k += c.len_utf8();
+    }
+    if depth != 0 {
+        return t.to_string();
+    }
+    // (a relation at the outer level, not inside a group)
+    let mut level = 0i32;
+    let mut outer = String::new();
+    for c in flat.chars() {
+        match c {
+            '{' => level += 1,
+            '}' => level -= 1,
+            _ if level == 0 => outer.push(c),
+            _ => {}
+        }
+    }
+    let relation = outer.contains('=') || outer.contains('<') || outer.contains('>') || ["\\ll", "\\gg", "\\le", "\\ge", "\\approx", "\\simeq", "\\equiv"].iter().any(|r| outer.contains(r));
+    if !relation {
+        return t.to_string();
+    }
+    format!("{}{}", body.trim(), tail)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn readings_in_the_books_style() {
+        assert_eq!(house_style("Tr(AB) = Tr (BA), \\quad det(A) = 2"), "\\mathrm{Tr}(AB) = \\mathrm{Tr} (BA), \\quad \\det(A) = 2");
+        assert_eq!(house_style("\\mathrm{Tr}(A) + \\operatorname{Tr} B + Track(x) + \\det(A) + determinant"), "\\mathrm{Tr}(A) + \\operatorname{Tr} B + Track(x) + \\det(A) + determinant");
+        assert_eq!(house_style("\\psi^{\\star}(x) + a^\\star b + c^{ \\star } + \\star"), "\\psi^{*}(x) + a^{*} b + c^{*} + \\star");
+        assert_eq!(house_style("(\\hat{l} + i\\varepsilon\\hat{G}) + \\hat{l}_z + \\hat{l}^2"), "(\\hat{I} + i\\varepsilon\\hat{G}) + \\hat{l}_z + \\hat{l}^2");
+        assert_eq!(house_style("E = hv, \\quad h v' = \\hbar v, \\quad \\phi v_x"), "E = h\\nu, \\quad h\\nu' = \\hbar v, \\quad \\phi v_x");
+        assert_eq!(house_style("\\left| \\frac{\\mu}{\\hbar^2} \\left| \\int V \\right| \\ll 1. \\right|"), "\\frac{\\mu}{\\hbar^2} \\left| \\int V \\right| \\ll 1.");
+        assert_eq!(house_style("\\left| a + b \\right|"), "\\left| a + b \\right|");
+        assert_eq!(house_style("\\left| a \\right| = \\left| b \\right|"), "\\left| a \\right| = \\left| b \\right|");
+    }
+
     #[test]
     fn three_stops_are_an_ellipsis() {
         assert_eq!(ellipses("a_i|n_1,...,n_i,...\\rangle"), "a_i|n_1,\\ldots,n_i,\\ldots\\rangle");

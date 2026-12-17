@@ -1139,6 +1139,8 @@ fn check_equations(path: &Path, scan: &mut Scan) {
                 if let Some(taken) = crate::ocr::taken_reading(k, latex) {
                     *latex = taken;
                 }
+                // (… set as the book sets its signs: see `ocr::house_style`)
+                *latex = crate::ocr::house_style(latex);
             }
         }
     }
