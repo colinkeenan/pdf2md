@@ -39,6 +39,13 @@ const CHECK_RULES: &str = "rules 8";
 /// The rule for italic l's read as I or 1 (ELL_RULE in math_check.py), in
 /// `KEY.ell`: applied once to whatever reading was chosen.
 const ELL_RULE: &str = "ell 1";
+/// The rule for bold letters by the strokes of the picture (STROKE_RULE in
+/// math_check.py, `bold_by_strokes` in math_bold.py), in `KEY.strokes`:
+/// applied once to whatever reading was chosen.
+const STROKE_RULE: &str = "strokes 1";
+/// Which letters of a reading are bold, by the picture: used by the script
+/// above, and written beside it.
+pub(crate) const BOLD_SCRIPT: &str = include_str!("math_bold.py");
 /// The rules of the vote on the symbols of a scanned book's equations
 /// (VOTE in math_check.py), on the first line of `KEY.vote`.
 const VOTE_RULES: &str = "vote 1";
@@ -1354,7 +1361,8 @@ fn second_opinion(images: &[&str], out: &mut HashMap<String, Reading>) {
         let ells = std::fs::read_to_string(dir.join(format!("{k}.ell"))).is_ok_and(|t| t.trim() == ELL_RULE);
         // (program code: read once more, by this recognizer)
         let code = matches!(out.get(&k), Some(Reading::Code(_))) && read_code_correction(&k).is_none() && !dir.join(format!("{k}.surya-code")).exists();
-        if ((math && !(chosen && ells)) || code) && !todo.iter().any(|(t, _)| *t == k) {
+        let strokes = std::fs::read_to_string(dir.join(format!("{k}.strokes"))).is_ok_and(|t| t.trim() == STROKE_RULE);
+        if ((math && !(chosen && ells && strokes)) || code) && !todo.iter().any(|(t, _)| *t == k) {
             todo.push((k, img));
         }
     }
@@ -1374,6 +1382,7 @@ fn second_opinion(images: &[&str], out: &mut HashMap<String, Reading>) {
     let script = dir.join("math_check.py");
     let _ = std::fs::write(&script, CHECK_SCRIPT);
     let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
+    let _ = std::fs::write(dir.join("math_bold.py"), BOLD_SCRIPT);
     eprintln!("Comparing {} equations with the page reader's recognizer…", todo.len());
     crate::progress::report(Step::Check, 0, todo.len());
     let ok = run_recognizer(Command::new(&py).arg(&script).arg(&pending).arg(&dir));

@@ -189,7 +189,7 @@ For a PDF that holds its math as text (a TeX book), the page reader's recognizer
 ## Limitations
 
 * **Recognized math is good, not perfect.** A misread formula does not always look broken. Check equations you rely on against the book; the page markers make that one click.
-* **Bold letters in recognized math are unsure.** The recognizer mixes up bold and ordinary letters, which matters where a bold letter is a vector. pdf2md takes the bold away where the equation's picture has no bold letter at all, and marks doubtful equations in `check-equations.md`, but it cannot tell which letters of an equation are the bold ones.
+* **Bold letters in recognized math are unsure.** The recognizer mixes up bold and ordinary letters, which matters where a bold letter is a vector. Where the page reader of scanned books is installed, pdf2md measures the strokes of each letter in the equation's picture and sets the letter bold or not as the picture has it; a letter it cannot find in the picture for sure stays as the recognizer read it, so some bold letters are still wrong, mostly in long equations with crowded indices.
 * **Articles have been tried on one paper** (two columns, made with TeX). Another journal's layout may need rules of its own.
 * **Each new book brings cases not seen before.** pdf2md has been worked through eleven books, an article and five lecture courses. The rules that tell a heading from a line of text, or a formula from prose, are tuned on those.
 * **TeX-made PDFs need known math fonts**: Computer Modern, AMS, or fonts named "Math", "Symbol" or "STIX". Other fonts must be added in the source.

@@ -17,6 +17,8 @@ errs in other places than the math recognizer does:
                  formula, and N symbols differ
     NAME.ell     the rule for italic l's has been applied to the reading
                  written (`ells_by_picture`)
+    NAME.strokes the rule for bold letters has been applied to the reading
+                 written (`bold_by_strokes` in math_bold.py)
 
 The choice: where the two recognizers read the same formula, bold letters
 and ways of writing aside, the reading whose matrices are whole (no empty
@@ -45,6 +47,9 @@ RULES = "rules 8"
 # The rule for italic l's (`ells_by_picture`), in NAME.ell: applied once to
 # the reading chosen, whatever chose it (keep in step with ocr.rs).
 ELL_RULE = "ell 1"
+# The rule for bold letters (`bold_by_strokes` in math_bold.py), in
+# NAME.strokes: applied once to the reading chosen (keep in step with ocr.rs).
+STROKE_RULE = "strokes 1"
 
 
 def chosen_by_these_rules(dst: Path, name: str) -> bool:
@@ -1588,6 +1593,23 @@ def main():
         (dst / f"{f.stem}.ell").write_text(ELL_RULE + "\n")
     if ells:
         print(f"  {ells} equations had an italic l read as I or 1: l again", file=sys.stderr, flush=True)
+    # (letters the readings set bold and the picture does not, or the other
+    # way round: the strokes of each letter's piece of the picture show it)
+    try:
+        import math_bold
+    except ImportError:  # (its libraries are not here: the readings stay)
+        return
+    bolds = 0
+    for f in math + after_choice:
+        written = dst / f"{f.stem}.best"
+        t = written.read_text().strip() if written.exists() else (dst / f"{f.stem}.tex").read_text().strip()
+        bold = math_bold.bold_by_strokes(Image.open(f), t)
+        if bold is not None:
+            written.write_text(bold + "\n")
+            bolds += 1
+        (dst / f"{f.stem}.strokes").write_text(STROKE_RULE + "\n")
+    if bolds:
+        print(f"  {bolds} equations had letters bold that the picture has not, or the other way round: as the picture has them", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
