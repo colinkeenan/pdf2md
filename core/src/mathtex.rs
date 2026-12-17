@@ -3720,9 +3720,20 @@ fn matrix(spans: &[MSpan], depth: usize, open: char, typed: bool) -> Option<Stri
     if rows.len() == 2 && cols.len() < 2 && !typed {
         return None;
     }
-    if !full(&cols) {
-        return None;
-    }
+    // A matrix written down its diagonal: as many columns as rows, each
+    // row with its entry on the diagonal and nothing farther from it than
+    // the next column, and the dots of "and so on" among the diagonal's
+    // entries (diag(a₁, …, a₁, a₂, …), the corner of a matrix that goes on).
+    let diagonal = |cols: &[(f32, f32)]| {
+        let at = |row: &[MSpan], k: usize| row.iter().any(|s| s.left < cols[k].1 && s.right > cols[k].0);
+        let slant = |row: &[MSpan], k: usize| row.iter().any(|s| s.atom.as_deref() == Some("\\ddots") && s.left < cols[k].1 && s.right > cols[k].0);
+        rows.len() >= 2
+            && open != '{'
+            && cols.len() == rows.len()
+            && rows.iter().enumerate().all(|(i, row)| at(row, i) && (0..cols.len()).all(|k| k.abs_diff(i) <= 1 || !at(row, k)))
+            && rows.iter().enumerate().any(|(i, row)| slant(row, i))
+    };
+    let cols = if full(&cols) { cols } else { [0.5, 0.8].iter().map(|t| columns(t * size)).find(|c| diagonal(c))? };
     let body: Vec<Vec<String>> = rows
         .iter()
         .map(|r| {
@@ -5006,6 +5017,54 @@ fn arrows_over(spans: &mut Vec<MSpan>) {
     }
 }
 
+/// Three dots that step down to the right: TeX's sign for "and so on,
+/// down the diagonal" of a matrix, `\ddots`. They come as three pieces,
+/// each a little lower than the one before, or as two or as one, a piece
+/// of several dots with a box taller than its type.
+fn slant_dots(spans: &mut Vec<MSpan>) {
+    let dots = |s: &MSpan| s.atom.is_none() && !s.cmex() && s.text.contains('.') && s.text.chars().all(|c| c == '.' || c.is_whitespace());
+    let count = |s: &MSpan| s.text.chars().filter(|c| *c == '.').count();
+    loop {
+        let found = (0..spans.len()).find_map(|i| {
+            let s = &spans[i];
+            if !dots(s) {
+                return None;
+            }
+            // (the pieces of dots from this one on, to its right and no higher)
+            let group: Vec<usize> = (0..spans.len()).filter(|&j| {
+                let n = &spans[j];
+                dots(n) && (n.size - s.size).abs() < 0.5 && n.left >= s.left - 0.5 && n.left <= s.left + 1.2 * s.size && n.top >= s.top - 0.5 && n.top <= s.top + 1.2 * s.size
+            }).collect();
+            // (all three in one piece, as wide as the sign and as tall)
+            if group.len() == 1 && count(s) == 3 && s.right - s.left >= 0.8 * s.size && s.bottom - s.top >= 1.25 * s.size {
+                return Some(group);
+            }
+            if group.len() < 2 || group.iter().map(|&j| count(&spans[j])).sum::<usize>() != 3 {
+                return None;
+            }
+            let lefts = group.iter().map(|&j| spans[j].left).fold(f32::MIN, f32::max) - s.left;
+            let tops = group.iter().map(|&j| spans[j].top).fold(f32::MIN, f32::max) - s.top;
+            let tall = group.iter().any(|&j| spans[j].bottom - spans[j].top >= 1.25 * s.size);
+            // (one beside the other, not one over the other; and stepping
+            // down, by their places or by a box that holds two heights)
+            (lefts >= 0.3 * s.size && (tops >= 0.25 * s.size || tall)).then_some(group)
+        });
+        let Some(group) = found else { break };
+        let mut sign = spans[group[0]].clone();
+        for &j in &group {
+            let n = &spans[j];
+            (sign.left, sign.right, sign.bottom) = (sign.left.min(n.left), sign.right.max(n.right), sign.bottom.max(n.bottom));
+        }
+        // (it stands on its row where its lowest dot does)
+        sign.top = sign.bottom - 0.9 * sign.size;
+        (sign.text, sign.atom) = ("⋱".to_string(), Some("\\ddots".to_string()));
+        for &j in group.iter().rev() {
+            spans.remove(j);
+        }
+        spans.push(sign);
+    }
+}
+
 /// Three dots set one over the other: TeX's sign for "and so on,
 /// downwards" in a column (z₁, ⋮, zₙ). pdftohtml gives two of them as one
 /// piece, "..", as narrow as one dot and taller than its type, and the
@@ -5190,6 +5249,7 @@ fn built_displays(spans: Vec<MSpan>, bars: &[Rule], right_margin: f32, body: f32
         }
     }
     stack_dots(&mut rest);
+    slant_dots(&mut rest);
     arrows_over(&mut rest);
     level_punctuation(&mut rest);
     level_sizes(&mut rest);
@@ -5930,6 +5990,33 @@ mod tests {
         let mut s = sp(text, l, t, r - l, size, family);
         s.bottom = b;
         s
+    }
+
+    #[test]
+    fn a_matrix_written_down_its_diagonal() {
+        // ≡ (p₁(0) 0; 0 ⋱; p_N(0)), the dots stepping down in two pieces
+        // (Barandes eq. 34)
+        let v = vec![
+            bx("≡", 282.0, 294.0, 1245.0, 1259.0, 15.0, "CMSY10"),
+            bx("(", 302.5, 310.7, 1220.7, 1283.5, 15.0, "CMEX10"),
+            bx("p", 311.0, 319.0, 1222.0, 1235.0, 15.0, "CMMI10"),
+            bx("1", 319.0, 325.0, 1228.0, 1237.0, 10.0, "CMR7"),
+            bx("(0)", 325.0, 344.0, 1222.0, 1235.0, 15.0, "CMR10"),
+            bx("0", 358.0, 365.0, 1222.0, 1235.0, 15.0, "CMR10"),
+            bx("0", 324.0, 331.0, 1250.0, 1263.0, 15.0, "CMR10"),
+            bx(". .", 354.0, 364.0, 1240.0, 1258.0, 15.0, "CMR10"),
+            bx(".", 366.0, 370.0, 1249.0, 1262.0, 15.0, "CMR10"),
+            bx(")", 418.3, 426.6, 1220.7, 1283.5, 15.0, "CMEX10"),
+            bx("p", 380.0, 388.0, 1268.0, 1281.0, 15.0, "CMMI10"),
+            bx("N", 387.0, 396.0, 1274.0, 1283.0, 10.0, "CMMI7"),
+            bx("(0)", 399.0, 418.0, 1268.0, 1281.0, 15.0, "CMR10"),
+        ];
+        let got: Vec<String> = display(v, &[], 600.0, 15.0).into_iter().map(|e| e.0).collect();
+        assert_eq!(got, ["\\equiv \\begin{pmatrix} p_{1} ( 0 ) & 0 & \\\\ 0 & \\ddots & \\\\ & & p_{N} ( 0 ) \\end{pmatrix}"]);
+        // three dots on one line are "and so on" still
+        let v = vec![bx("a", 100.0, 108.0, 100.0, 113.0, 15.0, "CMMI10"), bx(". .", 112.0, 122.0, 100.0, 113.0, 15.0, "CMR10"), bx(".", 126.0, 130.0, 100.0, 113.0, 15.0, "CMR10")];
+        let got: Vec<String> = display(v, &[], 600.0, 15.0).into_iter().map(|e| e.0).collect();
+        assert_eq!(got, ["a . . ."]);
     }
 
     #[test]
