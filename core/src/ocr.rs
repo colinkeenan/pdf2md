@@ -54,7 +54,7 @@ const VOTE_RULES: &str = "vote 1";
 const CONFIRM_SCRIPT: &str = include_str!("math_confirm.py");
 /// The reader and comparison a confirmation was made by (CONFIRM in
 /// math_confirm.py), on the first line of `KEY.confirm`.
-const CONFIRM_RULES: &str = "paddle 2";
+const CONFIRM_RULES: &str = "paddle 3";
 
 /// Stable name for an image: FNV-1a 64 of its data.
 pub fn key(png_base64: &str) -> String {

@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Which reader and comparison a confirmation was made by, on the first line
 # of NAME.confirm (keep in step with ocr.rs).
-CONFIRM = "paddle 2"
+CONFIRM = "paddle 3"
 MODEL = "PaddlePaddle/PaddleOCR-VL-1.8"
 
 
@@ -97,12 +97,26 @@ def earlier_readings(cache: Path, name: str, mc) -> list:
     return out
 
 
+def seen(t: str):
+    """What the comparison of two readings passes over, and a reader must
+    still show for its reading to confirm another: how many conjugate stars
+    ("*", \\ast, \\star) and how many strokes through a letter (\\not,
+    \\slashed, "p\\!\\!\\!/") a reading has. The comparison is built to
+    tolerate how readers differ in writing a formula, and drops both: a
+    reading that had lost the strokes of "a̸a̸" was confirmed by one that
+    had them."""
+    t = t.replace("\\operatorname*", "\\operatorname")
+    stars = len(re.findall(r"\*|\\(?:ast|star)(?![a-zA-Z])", t))
+    strokes = len(re.findall(r"\\(?:slashed|cancel)(?![a-zA-Z])|\\not(?![a-zA-Z])(?!\s*\{?\s*(?:=|\\in(?![a-zA-Z])))|\\!\\!\\!?/|đ", t))
+    return stars, strokes
+
+
 def verdict(written: str, read: str, earlier: list, mc):
     """("ok" | "take" | "differs", the reading to take)."""
-    if mc.same_formula(written, read):
+    if mc.same_formula(written, read) and seen(written) == seen(read):
         return "ok", ""
     for r in earlier:
-        if mc.same_formula(read, r) and not mc.same_formula(written, r) and balanced(r) and numbers(r) == numbers(written):
+        if mc.same_formula(read, r) and seen(read) == seen(r) and not (mc.same_formula(written, r) and seen(written) == seen(r)) and balanced(r) and numbers(r) == numbers(written):
             return "take", r
     return "differs", ""
 
