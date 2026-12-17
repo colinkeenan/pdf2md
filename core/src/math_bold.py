@@ -369,7 +369,7 @@ def layout(src, display=True):
     """The glyphs of a one-line reading with their places, or the rows of a reading set in rows (each a list of glyphs)."""
     body = src.strip()
     # (rows: of an equation set in lines, also where a recognizer writes them as an array)
-    m = re.fullmatch(r"\\begin\{(aligned|split|gathered|align\*?|array)\}(?:\{[a-z|]*\})?(.*)\\end\{\1\}", body, re.S)
+    m = re.fullmatch(r"\\begin\{(aligned|split|gathered|align\*?|array)\}(?:\{[a-z| ]*\})?(.*)\\end\{\1\}", body, re.S)
     rows_src = [(body, 0)]
     if m:
         inner, off = m.group(2), m.start(2)
@@ -454,7 +454,6 @@ def rows_of(ps, height):
 # Latin letters that lean when set italic and stand when set upright, by the measure of `features` (counted on
 # the letters of Sakurai's pictures: the others — x, v, w, y, A, V, X, c, e — look the same to it)
 SLANTED = set("BCDEFGHIJKLPRTUZabdklmnpqrtuz") | set("Sgfhjs")
-XHEIGHT = set("acemnorsuvwxz") | {"alpha", "epsilon", "varepsilon", "iota", "kappa", "nu", "omicron", "pi", "sigma", "tau", "upsilon", "omega", "varpi", "varsigma"}
 # (plain below, bold from) by kind of letter: in the size of the line, and as an index or exponent. Counted on
 # the pictures of Sakurai's book whose readings agree with their bold strokes (pixels at 96 to the inch).
 LIMITS = {"lower": ((1.28, 1.38), (1.08, 1.30)), "upper": ((1.30, 1.50), (1.08, 1.30)), "digit": ((1.40, None), (1.15, None)), "greek": ((1.15, 1.42), (1.02, 1.30)), "Greek": ((1.32, 1.55), (1.10, 1.40))}
@@ -476,20 +475,23 @@ PLAIN = {
 }
 
 
-def is_bold(name, f, h, cut=False, small=None, em=16.0):
+def is_bold(name, f, h, cut=False, small=None, em=18.2):
     """Bold (True), not (False), or not to be told (None), by how thick a piece's strokes are on the whole (an
-    ordinary letter's stems may be thick, its other strokes are thin), for a piece `h` pixels high. `cut`: the
-    piece is one of two letters that touch, cut apart, and may hold a little of the other."""
+    ordinary letter's stems may be thick, its other strokes are thin), for a piece `h` pixels high in a row
+    whose letters are `em` pixels to the em (by their heights). `cut`: the piece is one of two letters that
+    touch, cut apart, and may hold a little of the other. `small`: the reading has the letter as an index."""
     _, mid, slant = f
     kind = "digit" if name.isdigit() else ("Greek" if name[0].isupper() else "greek") if len(name) > 1 else "upper" if name.isupper() else "lower"
-    # (in the size of the line, or smaller: by the letter's height)
-    main = h >= (6.8 if name in XHEIGHT else 9.6)
-    if h < (4.6 if name in XHEIGHT else 6.5):
+    # (in the size of the line, or smaller: by the piece's height against the height the letter has in a row of
+    # this size — an index is seven tenths of that)
+    part = h / (shape(name, "letter")[0] * em)
+    main = part >= 0.8
+    if part < 0.5:
         return None
-    # (the size the reading gives the letter and the size of its piece are to agree: an index is no letter of the line)
+    # (the size the reading gives the letter and the size of its piece are to agree: an index is no letter of
+    # the line; a piece between the two sizes is neither)
     if small is not None and kind != "digit":
-        low, high = ((0.40, 0.44) if name in XHEIGHT else (0.56, 0.62))
-        if small == main or (h > low * em if small else h < high * em) and abs(em - 16.0) > 1.0:
+        if small == main or (part > 0.78 if small else part < 0.82):
             return None
     # (an index's strokes vary with its place in the picture: only letters of the line go by their own measure)
     usual = PLAIN.get(name) if main else None
@@ -498,9 +500,12 @@ def is_bold(name, f, h, cut=False, small=None, em=16.0):
         if kind == "digit":
             plain, bold = usual + 0.20, None
         elif cut:
-            plain, bold = usual, None
+            plain, bold = usual + 0.04, None
         else:
             plain, bold = usual + 0.09, usual + 0.24
+        # (a piece with strokes far thinner than the letter's own is not that letter: a bar, a sign)
+        if mid < usual - 0.2:
+            return None
     else:
         plain, bold = LIMITS[kind][0 if main else 1]
         if cut:
@@ -509,6 +514,17 @@ def is_bold(name, f, h, cut=False, small=None, em=16.0):
         # (a Latin letter set bold stands upright: a thick leaning one is not told)
         return None if kind in ("lower", "upper") and slant >= 0.2 else True
     return False if mid < plain else None
+
+
+def row_em(sizes):
+    """The size of a row's letters from what each letter's height makes it: the value most of them are near (a
+    letter that touches its hat or its index is a taller piece, one of another cut than `shape` has a lower
+    one), and of two such values the one nearer the size the measures were counted at."""
+    if not sizes:
+        return 0.0
+    usual = sum(EM_RANGE) / 2
+    best = max(sizes, key=lambda c: (sum(1 for x in sizes if abs(x - c) <= 0.05 * c), -abs(c - usual)))
+    return float(np.median([x for x in sizes if abs(x - best) <= 0.05 * best]))
 
 
 def letterlike(p):
@@ -651,7 +667,9 @@ def bold_letters(src, img, display=True):
         pairs, em, res, where = match(glyphs, group)
         # (the size of the row's letters: by their heights, which the room between them does not change)
         tall = [group[j]["h"] / glyphs[i]["h"] for i, j in pairs.items() if glyphs[i]["kind"] == "letter" and glyphs[i]["s"] >= 0.9]
-        ems.append(float(np.median(tall)) if tall else 0.0)
+        ems.append(row_em(tall))
+        # (… or, in a row without one, by the room its glyphs take)
+        size_em = ems[-1] or 1.14 * em
         # letters that touch are one piece of ink: a glyph without a piece that should stand inside the piece of
         # another shares it, and the piece is cut between them where it has the least ink
         thick = {i: features(group[j]["ink"], group[j]["dt"], group[j]["Z"]) for i, j in pairs.items()}
@@ -675,8 +693,9 @@ def bold_letters(src, img, display=True):
             owners = sorted(extra + [i for i, jj in pairs.items() if jj == j], key=lambda i: where[i][0])
             taken.add(j)
             cuts = [p["x0"]] + [cut_between(p, where[a][0], where[b][0]) for a, b in zip(owners, owners[1:])] + [p["x1"]]
-            # (a letter that touches only its own prime is cut from it and is a piece of its own)
-            alone = sum(1 for i in owners if glyphs[i]["name"] != "prime") == 1
+            # (a letter that touches only its own prime, or a bracket or bar, is cut from it and is a piece of its
+            # own: their strokes are thin, and none of them makes it look bold)
+            alone = sum(1 for i in owners if glyphs[i]["name"] != "prime" and glyphs[i]["kind"] != "tall") == 1
             if not alone:
                 cut.update(owners)
             for i, xa, xb in zip(owners, cuts, cuts[1:]):
@@ -700,11 +719,13 @@ def bold_letters(src, img, display=True):
                     crossed.update((i, k))
         # how well the row was matched: glyphs without a piece, letter-sized pieces without a glyph
         lost = sum(1 for i, g in enumerate(glyphs) if g["kind"] in ("letter", "sign", "tall", "big", "arrow") and i not in thick and g["name"] not in ("prime", "|", "vert", "mid", "infty"))
-        spare = sum(1 for j, p in enumerate(group) if letterlike(p) and p["h"] >= 6.0 and p["w"] >= 2.6 and j not in taken)
+        # (a low wide piece is no letter: the two strokes of an "=" that stand close)
+        loose = [j for j, p in enumerate(group) if letterlike(p) and p["h"] >= 6.0 and p["w"] >= 2.6 and not (p["w"] >= 1.8 * p["h"] and p["h"] < 9) and j not in taken]
+        spare = len(loose)
         fits.append((lost, spare, len(glyphs)))
         # (the same about a letter: no glyph without a piece and no piece without a glyph within two ems and a half)
         gone_at = [(g["x0"] + g["x1"]) / 2 for i, g in enumerate(glyphs) if g["kind"] in ("letter", "sign", "tall", "big", "arrow") and i not in thick and g["name"] not in ("prime", "|", "vert", "mid", "infty")]
-        spare_at = [(p["x0"] + p["x1"]) / 2 for j, p in enumerate(group) if letterlike(p) and p["h"] >= 6.0 and p["w"] >= 2.6 and j not in taken]
+        spare_at = [(group[j]["x0"] + group[j]["x1"]) / 2 for j in loose]
         for i, g in enumerate(glyphs):
             if not g["toggle"]:
                 continue
@@ -715,9 +736,9 @@ def bold_letters(src, img, display=True):
             why = None
             if t is None or i not in size:
                 why = "piece"
-            elif abs(size[i][1] - g["h"] * em) > 0.3 * g["h"] * em:
+            elif abs(size[i][1] - g["h"] * size_em) > 0.3 * g["h"] * size_em:
                 why = "height"
-            elif res.get(i, 1) > 0.4 or i not in cut and off.get(i, 1) > 0.16:
+            elif res.get(i, 1) > (0.6 if not lost and not spare else 0.4) or i not in cut and off.get(i, 1) > 0.16:
                 why = "place"
             elif i in crossed:
                 why = "crossed"
@@ -725,17 +746,16 @@ def bold_letters(src, img, display=True):
                 why = "width"
             elif g["s"] < 0.6:
                 why = "small"
-            seen = is_bold(g["name"], t, size[i][1], i in cut, g["s"] < 0.9, em) if why is None else None
+            # (what its piece says where the piece is not surely the letter's: `maybe`)
+            maybe = is_bold(g["name"], t, size[i][1], i in cut, g["s"] < 0.9, size_em) if why not in ("piece", "small") else None
+            seen = maybe if why is None else None
             if why is None and seen is None:
                 why = "cut" if i in cut else "measure"
             roman = False
             if seen is False and g["bold"] and len(g["name"]) == 1 and g["name"].isalpha() and g["name"] in SLANTED:
                 # (a letter that is not bold and stands upright is an upright one)
-                if t[2] <= 0.05:
-                    roman = True
-                elif t[2] < 0.15:
-                    seen, why = None, "slant"
-            out.append(dict(at=i, row=len(fits) - 1, tok=g["tok"], name=g["name"], bold=g["bold"], seen=seen, roman=roman, why=why, near=i in where and not any(abs(x - (g["x0"] + g["x1"]) / 2) <= 2.5 for x in gone_at) and not any(abs(x - where[i][0]) <= 2.5 * em for x in spare_at), res=res.get(i), off=off.get(i), thick=None if t is None else t[0], mid=None if t is None else t[1], slant=None if t is None else t[2], s=g["s"], hw=size.get(i)))
+                roman = t[2] <= 0.05
+            out.append(dict(at=i, row=len(fits) - 1, tok=g["tok"], name=g["name"], bold=g["bold"], seen=seen, maybe=maybe, roman=roman, why=why, near=i in where and not any(abs(x - (g["x0"] + g["x1"]) / 2) <= 2.5 for x in gone_at) and not any(abs(x - where[i][0]) <= 2.5 * em for x in spare_at), res=res.get(i), off=off.get(i), thick=None if t is None else t[0], mid=None if t is None else t[1], slant=None if t is None else t[2], s=g["s"], hw=size.get(i)))
         # a letter matched to its neighbour's piece: where a letter is found not bold, no piece with bold strokes
         # stands by it on a glyph that is not bold (or on none); where one is found bold, no bold letter by it
         # has thin strokes or no piece
@@ -885,8 +905,22 @@ def bold_by_strokes(img, tex):
         # in another row where they do so around the letter and its piece stands well in its place; and where
         # the row's letters are of the size the measures were counted at)
         row = not spare and lost <= 1 + n // 10
-        if not (row or l["near"] and (l["res"] or 1) <= 0.25) or not EM_RANGE[0] <= ems[l["row"]] <= EM_RANGE[1]:
+        if not EM_RANGE[0] <= ems[l["row"]] <= EM_RANGE[1]:
+            l["seen"] = l["maybe"] = None
+        elif not (row or l["near"] and (l["res"] or 1) <= 0.25):
             l["seen"] = None
+    # A letter that is not surely placed goes with the same letter of the same size elsewhere in the picture:
+    # where the reading is found wrong about that letter there, in the way the piece taken for this one says
+    # it is wrong here, and no such letter of the picture is told the other way. (A recognizer that takes a
+    # plain phi for a bold one does so all through a formula.)
+    told = {}
+    for l in letters:
+        if l["seen"] is not None:
+            told.setdefault((l["name"], l["s"] >= 0.9), []).append(l)
+    for l in letters:
+        like = told.get((l["name"], l["s"] >= 0.9), [])
+        if l["seen"] is None and l["maybe"] is not None and l["maybe"] != l["bold"] and any(o["seen"] != o["bold"] for o in like) and all(o["seen"] == l["maybe"] for o in like):
+            l["seen"], l["roman"] = l["maybe"], not l["maybe"] and all(o["roman"] for o in like)
     new = rewrite(tex, letters)
     return new if new != tex else None
 

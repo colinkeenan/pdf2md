@@ -18,7 +18,8 @@ errs in other places than the math recognizer does:
     NAME.ell     the rule for italic l's has been applied to the reading
                  written (`ells_by_picture`)
     NAME.strokes the rule for bold letters has been applied to the reading
-                 written (`bold_by_strokes` in math_bold.py)
+                 written (`bold_by_strokes` in math_bold.py); with the
+                 reading as it was before and as the rule left it
 
 The choice: where the two recognizers read the same formula, bold letters
 and ways of writing aside, the reading whose matrices are whole (no empty
@@ -30,6 +31,7 @@ recognizer's second reading says the same, or the other recognizer reads
 the same formula again from the picture enlarged more.
 """
 
+import json
 import os
 import re
 import sys
@@ -49,7 +51,7 @@ RULES = "rules 8"
 ELL_RULE = "ell 1"
 # The rule for bold letters (`bold_by_strokes` in math_bold.py), in
 # NAME.strokes: applied once to the reading chosen (keep in step with ocr.rs).
-STROKE_RULE = "strokes 1"
+STROKE_RULE = "strokes 2"
 
 
 def chosen_by_these_rules(dst: Path, name: str) -> bool:
@@ -1603,11 +1605,24 @@ def main():
     for f in math + after_choice:
         written = dst / f"{f.stem}.best"
         t = written.read_text().strip() if written.exists() else (dst / f"{f.stem}.tex").read_text().strip()
-        bold = math_bold.bold_by_strokes(Image.open(f), t)
-        if bold is not None:
-            written.write_text(bold + "\n")
-            bolds += 1
-        (dst / f"{f.stem}.strokes").write_text(STROKE_RULE + "\n")
+        # (the rule starts from the reading as it was before the rule: the
+        # mark keeps that reading and what the rule made of it, so a later
+        # version of the rule does not start from an earlier one's work)
+        mark = dst / f"{f.stem}.strokes"
+        before = t
+        if mark.exists():
+            try:
+                was, made = (json.loads(x) for x in mark.read_text().split("\n")[1:3])
+                if made == t:
+                    before = was
+            except ValueError:  # (a mark without the readings)
+                pass
+        bold = math_bold.bold_by_strokes(Image.open(f), before)
+        after = before if bold is None else bold
+        if after != t:
+            written.write_text(after + "\n")
+        bolds += bold is not None
+        mark.write_text(STROKE_RULE + "\n" + json.dumps(before) + "\n" + json.dumps(after) + "\n")
     if bolds:
         print(f"  {bolds} equations had letters bold that the picture has not, or the other way round: as the picture has them", file=sys.stderr, flush=True)
 
