@@ -1925,8 +1925,18 @@ fn figures_pieces_strokes(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>, Vec<Figur
                     if rest.starts_with("<g ") || rest.starts_with("<g>") {
                         let tag = &rest[..rest.find('>').unwrap_or(rest.len())];
                         let own = tag.split("clip-path=\"url(#").nth(1).and_then(|r| r.split(')').next()).and_then(|id| frames.get(id).copied());
+                        // (a frame within a frame shows only where both do:
+                        // the white square of a small emblem in Baumann's
+                        // Fig. 4.1 is cut to itself inside the emblem's own
+                        // small frame; as itself it reached off the page and
+                        // over the caption, and the picture was taken for text)
+                        let outer = open.last().copied().flatten();
+                        let both = match (own, outer) {
+                            (Some(a), Some(o)) => Some((a.0.max(o.0), a.1.min(o.1), a.2.max(o.2), a.3.min(o.3))),
+                            (a, o) => a.or(o),
+                        };
                         if !tag.ends_with('/') {
-                            open.push(own.or(open.last().copied().flatten()));
+                            open.push(both);
                         }
                     } else if rest.starts_with("</g>") {
                         open.pop();
@@ -1946,6 +1956,11 @@ fn figures_pieces_strokes(svg: &str) -> Vec<(Vec<Figure>, Vec<Figure>, Vec<Figur
             // (a long curved stroke: a drawing even where it is the only piece)
             let mut curves: Vec<(f32, f32, f32, f32)> = Vec::new();
             for tag in body.split("<path ").skip(1) {
+                // (the outline of a clipping frame is no piece: it is drawn nowhere)
+                let at = tag.as_ptr() as usize - body.as_ptr() as usize;
+                if body[..at].rfind("<clipPath").is_some_and(|open| body[..at].rfind("</clipPath>").is_none_or(|close| close < open)) {
+                    continue;
+                }
                 let frame = frame_of(tag, "<path ".len());
                 let tag = format!(" {}", tag.split("/>").next().unwrap_or(""));
                 if tag.contains(" id=\"") {
@@ -6221,6 +6236,27 @@ mod tests {
         let mut doc = parse_xml(&xml.replace("<b>Figure 6.6:</b> A capacitor", "Figure 6.6 shows a capacitor").replace("font=\"1\"", "font=\"0\"")).unwrap();
         captioned_figures(&mut doc, &strokes);
         assert!(doc.pages[0].figures.is_empty());
+    }
+
+    #[test]
+    fn a_shape_shows_only_where_all_its_clipping_frames_do() {
+        // a drawing (three strokes), and beside it a small emblem: a white
+        // square in a frame of its own size, inside the emblem's small frame
+        let svg = r#"<svg><defs></defs>
+<clipPath id="clip-1"><path clip-rule="nonzero" d="M 300 112 L 323 112 L 323 135 L 300 135 Z"/></clipPath>
+<clipPath id="clip-3"><path clip-rule="nonzero" d="M 291 263 L 450 104 L 331 -16 L 172 144 Z"/></clipPath>
+<path fill="none" stroke-width="1" stroke="rgb(0%, 0%, 0%)" d="M 170 80 L 470 80"/>
+<path fill="none" stroke-width="1" stroke="rgb(0%, 0%, 0%)" d="M 170 80 L 320 220"/>
+<path fill="none" stroke-width="1" stroke="rgb(0%, 0%, 0%)" d="M 470 80 L 320 220"/>
+<g clip-path="url(#clip-1)"><g clip-path="url(#clip-3)">
+<path fill-rule="nonzero" fill="rgb(100%, 100%, 100%)" fill-opacity="1" d="M 291 263 L 450 104 L 331 -16 L 172 144 Z"/>
+</g></g>
+</svg>"#;
+        let figures = parse_svg_figures(svg);
+        assert_eq!(figures[0].len(), 1);
+        let f = figures[0][0];
+        // (the square counts as far as the emblem's frame, not off the page)
+        assert!(f.top >= 79.0 * 1.5 - 1.0 && f.bottom <= 220.0 * 1.5 + 1.0, "{f:?}");
     }
 
     #[test]

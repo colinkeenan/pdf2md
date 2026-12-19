@@ -2647,6 +2647,35 @@ fn number_equations(latex: &str, numbers: &[String]) -> Option<String> {
     Some(format!("{}{}\n{}", open, rows.join(" \\\\\n"), close))
 }
 
+/// The rows of an equation: its text cut at each "\\\\" that is not inside
+/// a matrix or other environment within it (the one around all its rows,
+/// "aligned", is no such).
+fn own_rows(latex: &str) -> Vec<&str> {
+    let mut rows = Vec::new();
+    let (mut depth, mut from, mut k) = (0i32, 0usize, 0usize);
+    let outer = ["aligned", "array", "split", "gathered", "align", "eqnarray"].iter().any(|e| latex.trim_start().starts_with(&format!("\\begin{{{e}}}")));
+    while k < latex.len() {
+        let rest = &latex[k..];
+        if rest.starts_with("\\begin{") {
+            depth += 1;
+            k += 7;
+        } else if rest.starts_with("\\end{") {
+            depth -= 1;
+            k += 5;
+        } else if rest.starts_with("\\\\") {
+            if depth <= i32::from(outer) {
+                rows.push(&latex[from..k]);
+                from = k + 2;
+            }
+            k += 2;
+        } else {
+            k += rest.chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    rows.push(&latex[from..]);
+    rows
+}
+
 /// A row of an equation of several rows that the reader of a scan read a
 /// second time, as an equation of its own, right before or after it on the
 /// page: the same number, the same letters. It goes, the rows stay.
@@ -2667,11 +2696,13 @@ fn drop_repeated_rows(blks: &mut Vec<Blk>) {
     while k < blks.len() {
         let (a, b) = (&blks[k - 1], &blks[k]);
         let (na, nb) = (numbers(&a.block), numbers(&b.block));
+        // (a matrix's rows are no rows of the equation: "\\\\" inside one
+        // stays, (7.12) and (7.13) of Zettili hold 3 × 3 matrices)
         let repeat = |one: &Block, rows: &Block, n: &[String], all: &[String]| {
             let (Block::Equation { latex: single, .. }, Block::Equation { latex: table, .. }) = (one, rows) else { return false };
-            n.len() == 1 && all.len() >= 2 && all.contains(&n[0]) && !single.contains("\\\\") && {
+            n.len() == 1 && all.len() >= 2 && all.contains(&n[0]) && own_rows(single).len() == 1 && {
                 let mine = letters(&number_written_in(single).map_or(single.clone(), |x| x.0));
-                !mine.is_empty() && table.split("\\\\").any(|row| letters(&number_written_in(row.trim()).map_or(row.to_string(), |x| x.0).replace(&format!("({})", n[0]), "")) == mine)
+                !mine.is_empty() && own_rows(table).iter().any(|row| letters(&number_written_in(row.trim()).map_or(row.to_string(), |x| x.0).replace(&format!("\\tag{{{}}}", n[0]), "").replace(&format!("({})", n[0]), "")) == mine)
             }
         };
         if a.page == b.page && repeat(&b.block, &a.block, &nb, &na) {
@@ -6011,6 +6042,22 @@ mod tests {
         let mut pages = vec![page(21, &text), page(22, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n")), page(23, &format!("block\tText\t69.0\t300.0\t395.0\t324.0\t2\t<p>{line}</p>\n"))];
         repeated_foot_lines(&mut pages);
         assert!(pages.iter().all(|p| p.blocks.iter().all(|b| b.kind != "FootLine")));
+    }
+
+    #[test]
+    fn the_rows_of_an_equation_are_not_those_of_its_matrices() {
+        let m = "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}";
+        assert_eq!(own_rows(&format!("X = {m};")).len(), 1);
+        assert_eq!(own_rows(&format!("{m} = X")).len(), 1);
+        let both = format!("\\begin{{aligned}} X &= {m}, \\\\ Y &= {m}; \\end{{aligned}}");
+        let rows = own_rows(&both);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[1].trim_start().starts_with("Y &="));
+        // (a row of it read once more, on its own: it goes)
+        let eq = |latex: String, tag: Option<&str>| Blk { block: Block::Equation { latex, tag: tag.map(str::to_string), source: None, place: None }, page: 3, centered: false, goes_on: false, hangs: false };
+        let mut blks = vec![eq(format!("\\begin{{aligned}} X &= {m}, \\tag{{7.12}} \\\\ Y &= {m}; \\tag{{7.13}} \\end{{aligned}}"), None), eq(format!("Y = {m};"), Some("7.13"))];
+        drop_repeated_rows(&mut blks);
+        assert_eq!(blks.len(), 1);
     }
 
     #[test]
