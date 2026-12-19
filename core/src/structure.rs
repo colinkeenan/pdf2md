@@ -790,6 +790,110 @@ fn follows(a: &str, b: &str) -> bool {
     ah == bh && matches!((at.parse::<u32>(), bt.parse::<u32>()), (Ok(x), Ok(y)) if y == x + 1)
 }
 
+/// Items of a list run into one paragraph ("1. Draw a diagram … . 2. Label
+/// each line … . 3. Associate …"), where the list goes on after it with
+/// the next label at the head of a paragraph (within a few blocks: "4.
+/// Momenta …", its lines hanging): each a paragraph of its own, set as
+/// that one is. A label
+/// is taken only where a sentence has ended before it and the labels come
+/// in turn.
+fn split_run_in_items(blocks: &mut Vec<Blk>) {
+    use crate::Inline;
+    let head = |b: &Blk| match &b.block {
+        Block::Para(inl) => match inl.iter().find(|x| !matches!(x, Inline::Anchor(_))) {
+            Some(Inline::Text(t) | Inline::Strong(t)) => t.split_whitespace().next().filter(|w| crate::is_label(w)).map(str::to_string),
+            _ => None,
+        },
+        _ => None,
+    };
+    let mut k = 0;
+    while k < blocks.len() {
+        let Some(first) = head(&blocks[k]) else {
+            k += 1;
+            continue;
+        };
+        // (where the labels in turn stand in the paragraph: inline, byte)
+        let Block::Para(inl) = &blocks[k].block else { unreachable!() };
+        let mut label = first;
+        let mut cuts: Vec<(usize, usize)> = Vec::new();
+        let mut ended = false;
+        for (i, x) in inl.iter().enumerate() {
+            let Inline::Text(t) = x else {
+                ended = false;
+                continue;
+            };
+            let mut from = 0;
+            while let Some(next) = next_in_turn(&label) {
+                let found = t[from..].match_indices(next.as_str()).map(|(at, _)| from + at).find(|&at| {
+                    let before = t[..at].trim_end();
+                    // (a sentence ended before it: in this piece of text, or
+                    // at the end of the piece before)
+                    let ends = if before.is_empty() { ended } else { before.ends_with(['.', ':', ';', '?', '!', ')']) && t[..at].ends_with(' ') };
+                    ends && t[at + next.len()..].starts_with(' ') && !(i == 0 && at == 0)
+                });
+                match found {
+                    Some(at) => {
+                        cuts.push((i, at));
+                        label = next;
+                        from = at + label.len();
+                    }
+                    None => break,
+                }
+            }
+            ended = t.trim_end().ends_with(['.', ':', ';', '?', '!', ')']);
+        }
+        // (the list goes on after it: the next label heads a paragraph soon)
+        let after = next_in_turn(&label);
+        // (and hangs there, as the page shows: parts printed side by side
+        // on one line, "(b) … (c) …", stay as they are)
+        let hangs = |b: &Blk| b.indent.is_some_and(|i| matches!((i.rest, i.words), (Some(r), Some(w)) if r - i.first >= 0.6 && (r - w).abs() <= 0.5));
+        let goes_on = (k + 1..(k + 6).min(blocks.len())).find(|&j| head(&blocks[j]).is_some_and(|h| Some(h) == after) && hangs(&blocks[j]));
+        let (Some(j), false) = (goes_on, cuts.is_empty()) else {
+            k += 1;
+            continue;
+        };
+        let indent = blocks[j].indent.map(|i| crate::Indent { rest: None, ..i });
+        let Block::Para(inl) = std::mem::replace(&mut blocks[k].block, Block::Para(Vec::new())) else { unreachable!() };
+        // (cut from the last, so the earlier places stay where they are)
+        let mut pieces: Vec<Vec<Inline>> = Vec::new();
+        let mut rest = inl;
+        for &(i, at) in cuts.iter().rev() {
+            let mut tail = rest.split_off(i);
+            let Inline::Text(t) = &mut tail[0] else { unreachable!() };
+            let (a, b) = t.split_at(at);
+            let (a, b) = (a.trim_end().to_string(), b.to_string());
+            tail[0] = Inline::Text(b);
+            if !a.is_empty() {
+                rest.push(Inline::Text(a));
+            }
+            pieces.push(tail);
+        }
+        pieces.push(rest);
+        pieces.reverse();
+        let n = pieces.len();
+        let template = blocks[k].clone();
+        let made: Vec<Blk> = pieces
+            .into_iter()
+            .enumerate()
+            .map(|(m, p)| Blk { block: Block::Para(p), indent: if m == 0 { template.indent } else { indent }, ..template.clone() })
+            .collect();
+        blocks.splice(k..k + 1, made);
+        k += n;
+    }
+}
+
+/// The label after `label` in a list, in its form: "2." → "3.", "(b)" →
+/// "(c)", "b." → "c.". (Numbers and letters only.)
+fn next_in_turn(label: &str) -> Option<String> {
+    if let Some(n) = next_letter(label) {
+        return Some(n);
+    }
+    let at = label.find(|c: char| c.is_ascii_digit())?;
+    let end = at + label[at..].find(|c: char| !c.is_ascii_digit()).unwrap_or(label.len() - at);
+    let n: u32 = label[at..end].parse().ok()?;
+    (!label[end..].starts_with(|c: char| c.is_ascii_digit()) && !label[..at].contains(|c: char| c.is_ascii_digit())).then(|| format!("{}{}{}", &label[..at], n + 1, &label[end..]))
+}
+
 /// Items whose label hangs out to the left of their text, as the book sets
 /// them: a paragraph headed by a label ("5.", "1.4", "(a)", "b.", "(iv)")
 /// whose lines after the first begin where the words after the label do
@@ -809,6 +913,7 @@ pub fn hanging_items(chapters: &mut [Chapter]) {
     use crate::Inline;
     for ch in chapters.iter_mut() {
         split_first_items(&mut ch.blocks);
+        split_run_in_items(&mut ch.blocks);
     }
     let bare: Vec<HashSet<usize>> = chapters.iter_mut().map(|ch| parts_from_displays(&mut ch.blocks)).collect();
     fn label(inl: &[Inline], bare: bool) -> Option<&str> {
@@ -1064,6 +1169,30 @@ mod tests {
         assert_eq!((ind(7).opens, ind(7).closes), (1, 2));
         assert_eq!((ind(8).opens, ind(8).closes), (0, 1));
         assert_eq!((ind(9).opens, ind(10).opens), (0, 0));
+    }
+
+    #[test]
+    fn items_run_into_one_paragraph_are_their_own() {
+        use crate::{Indent, Inline};
+        let at = |first: f32, rest: Option<f32>, words: Option<f32>| Some(Indent { first, rest, words, opens: 0, hang: 0.0, right: false, closes: 0 });
+        let blk = |inl: Vec<Inline>, indent: Option<Indent>| Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false, indent };
+        let eq = Blk { block: Block::Equation { latex: "x".into(), tag: None, source: None, place: None }, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
+        let blocks = vec![
+            blk(vec![Inline::Text("1. Draw a diagram of the process (fig. 7). 2. Label each line with a momentum ".into()), Inline::Math("k".into()), Inline::Text(". 3. Associate with each vertex".into())], at(0.0, Some(1.2), Some(1.2))),
+            eq,
+            blk(vec![Inline::Text("forcing the sum to be equal.".into())], at(1.2, Some(1.2), None)),
+            blk(vec![Inline::Text("4. Momenta of internal lines are integrated over, as a long line.".into())], at(0.0, Some(1.2), Some(1.2))),
+            blk(vec![Inline::Text("Not 1. a list: 2. no.".into())], at(0.0, Some(0.0), None)),
+        ];
+        let mut chs = vec![Chapter { blocks, ..Default::default() }];
+        hanging_items(&mut chs);
+        let b = &chs[0].blocks;
+        let text = |k: usize| if let Block::Para(t) = &b[k].block { crate::plain(t) } else { String::new() };
+        assert_eq!(text(0), "1. Draw a diagram of the process (fig. 7).");
+        assert_eq!(text(1), "2. Label each line with a momentum k.");
+        assert_eq!(text(2), "3. Associate with each vertex");
+        assert_eq!([0, 1, 2, 5].map(|k| b[k].indent.unwrap().opens), [1, 1, 1, 1]);
+        assert_eq!(text(6), "Not 1. a list: 2. no.");
     }
 
     #[test]
