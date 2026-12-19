@@ -769,6 +769,7 @@ pub fn build_with(spans: &[MSpan], bars: &[Rule]) -> String {
         .collect();
     let mut spans = spans;
     arrows_over(&mut spans);
+    small_slashes(&mut spans);
     stacked_signs(&mut spans);
     triple_dots(&mut spans);
     // "y <" in one piece, with the exponent of the y drawn in the blank
@@ -2580,6 +2581,18 @@ fn sign_middle(sign: &MSpan, size: f32) -> f32 {
     }
 }
 
+/// The width of a letter, roughly, in letters of the common width: to
+/// tell where in a piece of text one of its letters ends.
+fn rough_width(c: char) -> f32 {
+    match c {
+        '(' | ')' | '[' | ']' | '|' | ',' | '.' | ';' | ':' | '!' | '\'' | '′' | 'i' | 'j' | 'l' => 0.45,
+        'f' | 't' | 'r' | 'I' | 'J' | '1' => 0.6,
+        'm' | 'w' | 'M' | 'W' => 1.45,
+        c if c.is_uppercase() => 1.25,
+        _ => 1.0,
+    }
+}
+
 /// Turn fraction bars and root bars into ready-made pieces.
 ///
 /// A bar with symbols right above *and* right below it (within its width)
@@ -2606,11 +2619,35 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
         while let Some(k) = spans.iter().position(|s| root && over(s) && s.text.trim().chars().count() >= 2) {
             let whole = spans[k].clone();
             let chars: Vec<char> = whole.text.chars().collect();
-            let w = (whole.right - whole.left) / chars.len() as f32;
-            let cut = (((b.right - whole.left) / w).round() as usize).clamp(1, chars.len() - 1);
+            // (where each letter ends, by the rough width of its kind in
+            // the piece's type size: a wide capital and a narrow bracket
+            // are not one width, "GhT )" under the bar of √Gh is cut after
+            // the h; the spaces take what the letters leave, a column's
+            // gap in "2 0" of a matrix's row)
+            let unit = 0.48 * whole.size;
+            let letters: f32 = chars.iter().filter(|&&c| c != ' ').map(|&c| rough_width(c) * unit).sum();
+            let spaces = chars.iter().filter(|&&c| c == ' ').count();
+            let room = whole.right - whole.left;
+            let (scale, gap) = if spaces == 0 || letters >= room { (room / letters.max(0.1), 0.0) } else { (1.0, (room - letters) / spaces as f32) };
+            let ends: Vec<f32> = chars.iter().scan(whole.left, |x, &c| {
+                *x += if c == ' ' { gap } else { rough_width(c) * unit * scale };
+                Some(*x)
+            }).collect();
+            let mut cut = (1..chars.len()).filter(|&a| chars[a - 1] != ' ').min_by(|&a, &b2| (ends[a - 1] - b.right).abs().total_cmp(&(ends[b2 - 1] - b.right).abs())).unwrap_or(1);
+            // (a space at the cut goes with what is under the bar, which
+            // ends at its last letter: the words behind it begin with their
+            // first letter)
+            let last = cut;
+            while cut + 1 < chars.len() && chars[cut] == ' ' {
+                cut += 1;
+            }
             let (mut first, mut second) = (whole.clone(), whole.clone());
-            (first.text, first.right) = (chars[..cut].iter().collect(), whole.left + w * cut as f32);
-            (second.text, second.left) = (chars[cut..].iter().collect(), whole.left + w * cut as f32);
+            (first.text, first.right) = (chars[..cut].iter().collect(), ends[last - 1]);
+            // (where the words behind it begin, by letters of one width:
+            // nearer than the rough widths put it after a word's space,
+            // and a column's gap stays a gap)
+            let even = whole.left + room * cut as f32 / chars.len() as f32;
+            (second.text, second.left) = (chars[cut..].iter().collect(), even.max(first.right));
             if first.text.trim().is_empty() || second.text.trim().is_empty() || first.right > b.right + 3.0 {
                 break;
             }
@@ -2656,6 +2693,10 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
             let s = &spans[i];
             is_radical(s) && (b.left - s.right).abs() <= 3.0 && s.top <= b.bottom + size && s.bottom >= b.top - 2.0
         }) {
+            // (what stands under it reaches no further than its bar: the
+            // bracket, bar or letter right behind it, ")" of (i − √3), "|"
+            // of e^{−√a|x−y|}, has its middle past the bar's end)
+            let within = |s: &MSpan| within(s) && (s.left + s.right) / 2.0 <= b.right + 0.5;
             let under: Vec<usize> = (0..spans.len())
                 // (the box of a sign, the minus of √−g, starts a little above the bar)
                 .filter(|&i| i != ri && within(&spans[i]) && (spans[i].top >= b.top - 2.0 || (spans[i].top >= b.top - 0.35 * size && spans[i].cy() >= b.bottom + 0.3 * size)) && spans[i].cy() <= b.bottom + root_depth(&spans[ri], size))
@@ -5371,6 +5412,59 @@ fn arrows_over(spans: &mut Vec<MSpan>) {
             spans.remove(j);
         }
     }
+    // (… or minus sign and head come as one piece, "−→", in a smaller
+    // type, over a letter or over the two or three of a name, "CA" for
+    // the vector from C to A: the piece lies on the letters' upper half,
+    // its box reaching down into theirs, and over them from end to end)
+    loop {
+        let found = (0..spans.len()).find_map(|h| {
+            let arrow = &spans[h];
+            let way = match arrow.text.trim() {
+                "−→" | "-→" | "−−→" => "\\overrightarrow",
+                "←−" | "←-" | "←−−" => "\\overleftarrow",
+                _ => return None,
+            };
+            if arrow.atom.is_some() || arrow.cmex() {
+                return None;
+            }
+            let under = (0..spans.len()).find(|&j| {
+                let n = &spans[j];
+                let t = n.text.trim();
+                let middle = (n.left + n.right) / 2.0;
+                j != h && n.atom.is_none() && !n.cmex() && (1..=3).contains(&t.chars().count()) && t.chars().all(|c| c.is_alphabetic() || c == '∂' || c == '∇') && n.size >= arrow.size && arrow.cy() < n.top + 0.4 * n.height() && arrow.bottom > n.top - 0.6 * n.size && arrow.left <= middle && middle <= arrow.right && arrow.left >= n.left - 0.4 * n.size && arrow.right <= n.right + 0.4 * n.size
+            })?;
+            Some((h, under, way))
+        });
+        let Some((h, under, way)) = found else { break };
+        let inner = tex(&spans[under]);
+        spans[under].atom = Some(format!("{way}{{{}}}", inner.trim()));
+        spans.remove(h);
+    }
+}
+
+/// A slash set between two small figures or letters at their height, the
+/// "/" of an exponent 3/2, that comes in the type size of the line: some
+/// PDFs give it so (Zangwill's (n₀(μ) ∝ (2mμ/h²)^{3/2}). It is of their
+/// size, or the exponent ends before it and the "/2" stands on the line.
+fn small_slashes(spans: &mut [MSpan]) {
+    let max = spans.iter().filter(|s| !s.cmex()).map(|s| s.size).fold(0.0f32, f32::max);
+    let small = |s: &MSpan| s.atom.is_none() && !s.cmex() && s.size <= 0.8 * max && !s.text.trim().is_empty() && s.text.trim().chars().all(char::is_alphanumeric);
+    for k in 0..spans.len() {
+        let sl = &spans[k];
+        if sl.atom.is_some() || sl.cmex() || sl.text.trim() != "/" || sl.size <= 0.8 * max {
+            continue;
+        }
+        let touching = |s: &MSpan, left: bool| small(s) && (s.top - sl.top).abs() <= 2.0 && (if left { (sl.left - s.right).abs() } else { (s.left - sl.right).abs() }) <= 1.5;
+        let before = spans.iter().position(|s| touching(s, true));
+        let after = spans.iter().position(|s| touching(s, false));
+        if let (Some(a), Some(b)) = (before, after) {
+            if (spans[a].size - spans[b].size).abs() < 0.5 && (spans[a].bottom - spans[b].bottom).abs() <= 1.5 {
+                let (size, bottom) = (spans[a].size, spans[a].bottom);
+                spans[k].size = size;
+                spans[k].bottom = bottom;
+            }
+        }
+    }
 }
 
 /// Three dots that step down to the right: TeX's sign for "and so on,
@@ -6644,6 +6738,69 @@ mod groups_accents_underbraces {
             mk("kµ", 373.0, 387.0, 183.0, 193.0, 10.0, "CMMI7"),
         ];
         assert_eq!(build(&v), "\\tilde{a}_{k\\mu}");
+    }
+
+    #[test]
+    fn a_root_in_an_exponent_cut_from_the_words_behind_it() {
+        // Lucid's C₁ e^{√(−2mE) x/ħ}: "mE x/" runs on past the root's bar
+        let v = vec![
+            mk("√", 349.0, 360.0, 795.0, 806.0, 12.0, "CMSY8"),
+            mk("C", 321.0, 334.0, 808.0, 824.0, 18.0, "CMMI12"),
+            mk("1", 334.0, 340.0, 815.0, 826.0, 12.0, "CMR8"),
+            mk("e", 341.0, 349.0, 808.0, 824.0, 18.0, "CMMI12"),
+            mk("−", 360.0, 370.0, 805.0, 816.0, 12.0, "CMSY8"),
+            mk("2", 370.0, 376.0, 805.0, 816.0, 12.0, "CMR8"),
+            mk("mE x/", 376.0, 414.0, 805.0, 816.0, 12.0, "CMMI8"),
+            mk("ℏ", 413.0, 419.0, 808.0, 818.0, 12.0, "MSBM10"),
+        ];
+        let bars = [Rule { left: 359.7, right: 397.1, top: 803.7, bottom: 804.3 }];
+        assert_eq!(build_with(&v, &bars), "C_{1} e^{\\sqrt{- 2 mE} x/ \\hbar}");
+    }
+
+    #[test]
+    fn a_root_in_a_matrix_row_cut_at_the_column_gap() {
+        // UCSD's L₋: "2 0" one piece over two columns, the bar over the 2
+        let v = vec![
+            mk("0", 475.0, 482.0, 1072.0, 1087.0, 15.0, "CMR10"),
+            mk("√", 504.0, 516.0, 1060.0, 1078.0, 15.0, "CMSY10"),
+            mk("2 0", 516.0, 546.0, 1072.0, 1087.0, 15.0, "CMR10"),
+        ];
+        let bars = [Rule { left: 516.0, right: 523.6, top: 1070.5, bottom: 1071.2 }];
+        let t = build_with(&v, &bars);
+        assert!(t.contains("\\sqrt{2}") && !t.contains("surd") && t.ends_with(" 0"), "{t}");
+    }
+
+    #[test]
+    fn a_slash_in_an_exponent_set_in_the_line_size() {
+        // Zangwill's (2mμ/h²)^{3/2}: the "/" comes with the size of the line
+        let v = vec![
+            mk("(", 456.4, 463.5, 342.9, 376.9, 14.0, "CMEX/MTEX"),
+            mk("x", 466.0, 494.0, 354.0, 367.0, 14.0, "MTMI"),
+            mk(")", 495.6, 502.7, 342.9, 376.9, 14.0, "CMEX/MTEX"),
+            mk("3", 505.0, 510.0, 340.0, 349.0, 10.0, "Times"),
+            mk("/", 510.0, 514.0, 339.0, 352.0, 14.0, "Times"),
+            mk("2", 514.0, 519.0, 340.0, 349.0, 10.0, "Times"),
+        ];
+        assert_eq!(build(&v), "\\left( x \\right)^{3 / 2}");
+    }
+
+    #[test]
+    fn joined_arrow_over_a_name() {
+        // the vector CA of Zangwill's solutions (12.12): "−→" one piece in
+        // a smaller type over the two letters
+        let v = vec![mk("CA", 99.0, 122.0, 275.0, 289.0, 15.0, "CMMI10"), mk("−→", 101.0, 120.0, 263.0, 277.0, 10.0, "CMSY7")];
+        assert_eq!(build(&v), "\\overrightarrow{CA}");
+        // Zee's ∇ with its arrow, which reaches far down into its box
+        let v = vec![
+            mk("∇", 536.0, 546.0, 977.0, 996.0, 15.0, "MTSYN"),
+            mk("−→", 536.0, 548.0, 972.0, 984.0, 9.0, "MTSYN"),
+            mk("·", 552.0, 556.0, 977.0, 992.0, 15.0, "ScalaLF"),
+            mk("A", 559.0, 570.0, 981.0, 994.0, 15.0, "MTMIZ"),
+        ];
+        assert_eq!(build(&v), "\\overrightarrow{\\nabla} \\cdot A");
+        // a long arrow over a wider formula is no letter's
+        let v = vec![mk("x+y", 99.0, 130.0, 275.0, 289.0, 15.0, "CMMI10"), mk("−→", 101.0, 120.0, 263.0, 277.0, 10.0, "CMSY7")];
+        assert!(!build(&v).contains("overrightarrow"));
     }
 
     #[test]
