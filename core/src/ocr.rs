@@ -896,6 +896,24 @@ pub(crate) fn confirm_python() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
+/// A reader's script, written where it is run from (a folder of the cache
+/// that every conversion shares): only if it is not there as it should be,
+/// and then under another name first and renamed, so that a script is
+/// whole whenever it is read. Written in place at each run, a script was
+/// read half written when several books were converted at once: Python
+/// ran an empty file, said nothing, and the equations of one PDF stayed
+/// unread without a word.
+pub(crate) fn put_script(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    if std::fs::read_to_string(path).is_ok_and(|t| t == text) {
+        return Ok(());
+    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}", std::process::id()));
+    let part = path.with_file_name(name);
+    std::fs::write(&part, text)?;
+    std::fs::rename(&part, path)
+}
+
 /// The mark of a reading, by which a confirmation is known to be of it.
 fn confirm_stamp(written: &str) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
@@ -968,10 +986,10 @@ fn confirm(dir: &std::path::Path, items: &[(String, String)], picture: &dyn Fn(&
         return;
     }
     let script = dir.join("math_confirm.py");
-    let _ = std::fs::write(&script, CONFIRM_SCRIPT);
-    let _ = std::fs::write(dir.join("math_check.py"), CHECK_SCRIPT);
-    let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
-    let _ = std::fs::write(dir.join("math_bold.py"), BOLD_SCRIPT);
+    let _ = put_script(&script, CONFIRM_SCRIPT);
+    let _ = put_script(&dir.join("math_check.py"), CHECK_SCRIPT);
+    let _ = put_script(&dir.join("math_ocr.py"), SCRIPT);
+    let _ = put_script(&dir.join("math_bold.py"), BOLD_SCRIPT);
     eprintln!("Showing {} doubtful equations to a third reader…", sent.len());
     crate::progress::report(Step::Check, 0, sent.len());
     if !run_recognizer(Command::new(&py).arg(&script).arg(&pending).arg(dir)) {
@@ -1505,9 +1523,9 @@ fn second_opinion(images: &[&str], out: &mut HashMap<String, Reading>) {
         }
     }
     let script = dir.join("math_check.py");
-    let _ = std::fs::write(&script, CHECK_SCRIPT);
-    let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
-    let _ = std::fs::write(dir.join("math_bold.py"), BOLD_SCRIPT);
+    let _ = put_script(&script, CHECK_SCRIPT);
+    let _ = put_script(&dir.join("math_ocr.py"), SCRIPT);
+    let _ = put_script(&dir.join("math_bold.py"), BOLD_SCRIPT);
     eprintln!("Comparing {} equations with the page reader's recognizer…", todo.len());
     crate::progress::report(Step::Check, 0, todo.len());
     let ok = run_recognizer(Command::new(&py).arg(&script).arg(&pending).arg(&dir));
@@ -1584,7 +1602,7 @@ fn read_images(images: &[&str]) -> HashMap<String, Reading> {
         }
     }
     let script = dir.join("math_ocr.py");
-    let _ = std::fs::write(&script, SCRIPT);
+    let _ = put_script(&script, SCRIPT);
     let new = todo.iter().filter(|(k, _)| !out.contains_key(k)).count();
     if new > 0 {
         eprintln!("Reading {new} equation images with the math recognizer…");
@@ -1637,7 +1655,7 @@ pub fn second_readings(equations: &[(String, String, Vec<u8>)]) {
     let stamp = dir.join("comparison");
     if std::fs::read_to_string(&stamp).ok().as_deref() != Some(COMPARISON) {
         let script = dir.join("math_ocr.py");
-        let _ = std::fs::write(&script, SCRIPT);
+        let _ = put_script(&script, SCRIPT);
         if Command::new(&py).arg(&script).arg("--reverify").arg(&dir).status().is_ok_and(|s| s.success()) {
             let _ = std::fs::write(&stamp, COMPARISON);
         }
@@ -1672,7 +1690,7 @@ pub fn second_readings(equations: &[(String, String, Vec<u8>)]) {
     }
     if !todo.is_empty() {
         let script = dir.join("math_ocr.py");
-        let _ = std::fs::write(&script, SCRIPT);
+        let _ = put_script(&script, SCRIPT);
         eprintln!("Reading {} equations a second time, to list the doubtful ones…", todo.len());
         for step in [Step::Words, Step::Formulas, Step::Again, Step::Lines, Step::Labels] {
             crate::progress::skip(step);
@@ -1713,8 +1731,8 @@ fn vote(dir: &std::path::Path, equations: &[(String, String, Vec<u8>)]) {
         return;
     }
     let script = dir.join("math_check.py");
-    let _ = std::fs::write(&script, CHECK_SCRIPT);
-    let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
+    let _ = put_script(&script, CHECK_SCRIPT);
+    let _ = put_script(&dir.join("math_ocr.py"), SCRIPT);
     eprintln!("Reading {} equations the two readers differ in once more, each from its own picture…", todo.len());
     crate::progress::report(Step::Check, 0, todo.len());
     if !run_recognizer(Command::new(&py).arg(&script).arg("--vote").arg(&pending).arg(dir)) {
@@ -1882,9 +1900,9 @@ fn read_tables(book: &mut crate::Book, pdf: &std::path::Path) {
                 .status();
         }
         // (the reader of cells uses the recognizer's own reading of one picture)
-        let _ = std::fs::write(dir.join("math_ocr.py"), SCRIPT);
+        let _ = put_script(&dir.join("math_ocr.py"), SCRIPT);
         let script = dir.join("table_ocr.py");
-        let _ = std::fs::write(&script, TABLE_SCRIPT);
+        let _ = put_script(&script, TABLE_SCRIPT);
         let mut cmd = Command::new(&py);
         cmd.arg(&script).arg(&pending).arg(&dir);
         if ruled {

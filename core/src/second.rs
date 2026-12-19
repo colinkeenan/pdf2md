@@ -139,8 +139,8 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
                 eprintln!("Reading {unread} displayed equations a second time, with the page reader's recognizer…");
             }
             let script = dir.join("math_check.py");
-            let _ = std::fs::write(&script, crate::ocr::CHECK_SCRIPT);
-            let _ = std::fs::write(dir.join("math_ocr.py"), crate::ocr::SCRIPT);
+            let _ = crate::ocr::put_script(&script, crate::ocr::CHECK_SCRIPT);
+            let _ = crate::ocr::put_script(&dir.join("math_ocr.py"), crate::ocr::SCRIPT);
             crate::progress::report(crate::progress::Step::Check, 0, todo.len());
             // (the pictures of the places left to check are laid out for
             // the third reader, in a folder of this PDF's own: several
@@ -167,7 +167,7 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
             if let (false, Some(third)) = (shown.is_empty(), &third) {
                 eprintln!("Showing {} equations the two readings differ in to a third reader…", shown.len());
                 let reader = dir.join("math_confirm.py");
-                let _ = std::fs::write(&reader, crate::ocr::CONFIRM_SCRIPT);
+                let _ = crate::ocr::put_script(&reader, crate::ocr::CONFIRM_SCRIPT);
                 if crate::ocr::run_recognizer(std::process::Command::new(third).arg(&reader).arg("--read").arg(&pending).arg(&dir)) {
                     // (… and those places are judged again, with its readings)
                     let again: String = list.lines().filter(|l| l.split('\t').next().is_some_and(|k| shown.iter().any(|s| s == k))).map(|l| format!("{l}\n")).collect();
@@ -180,6 +180,12 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
             }
             let _ = std::fs::remove_dir_all(&pending);
             let _ = std::fs::remove_file(&file);
+            // (a run that ended well and left equations without a verdict
+            // has not done its work: said, not passed over)
+            let left = todo.iter().filter(|&&i| verdict(&jobs[i].0, &jobs[i].3).is_none()).count();
+            if ok && left > 0 {
+                eprintln!("The second reading left {left} equations unread; they are as the rules built them.");
+            }
         }
     }
     for (i, (latex, place)) in eqs.iter_mut().enumerate() {

@@ -294,7 +294,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
     let dir = cache_dir(path).ok_or("no folder to keep the pages read in")?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
     let script = dir.join("scan_read.py");
-    std::fs::write(&script, SCRIPT).map_err(|e| e.to_string())?;
+    crate::ocr::put_script(&script, SCRIPT).map_err(|e| e.to_string())?;
     progress::skip(Step::Drawings);
     let file = |n: u32| dir.join(format!("p{n:04}.txt"));
     // (a page read before the reader handed on the lines of its blocks,
@@ -1371,7 +1371,7 @@ fn find_marks(path: &Path, dir: &Path, py: &Path, pages: &mut [PageRead]) {
     let todo: Vec<usize> = (0..pages.len()).filter(|i| !wanted[*i].is_empty() && std::fs::read_to_string(file(pages[*i].number)).ok().and_then(|t| t.lines().next().map(str::to_string)) != Some(head(*i))).collect();
     if !todo.is_empty() {
         let script = dir.join("scan_marks.py");
-        if std::fs::write(&script, MARKS_SCRIPT).is_err() {
+        if crate::ocr::put_script(&script, MARKS_SCRIPT).is_err() {
             return;
         }
         eprintln!("Looking for the marks of footnotes on {} pages…", todo.len());
