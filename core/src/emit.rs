@@ -1651,6 +1651,106 @@ pub const BAR_PANEL: &str = "<div class=\"panel\" style=\"border-left:3px solid 
 const PANEL_END: &str = "</div>\n\n";
 
 const HANG_OPEN: char = '\u{8}';
+/// An item whose label hangs (see `outlined`): opened, the character after
+/// it telling its depth and how far its label hangs out; closed.
+const HANG_ITEM: char = '\u{f}';
+const HANG_ITEM_END: char = '\u{10}';
+
+/// The depth of an item and how far its label hangs out, in tenths of a
+/// type size, as one character (of the private area: no word of the text).
+fn item_code(depth: u8, hang: f32, right: bool) -> char {
+    char::from_u32(0xE000 + depth.min(9) as u32 * 1000 + if right { 500 } else { 0 } + ((hang * 10.0).round() as u32).clamp(5, 60)).unwrap_or('\u{E000}')
+}
+
+/// Items set as the book sets them, their labels hanging out to the left
+/// of their text ("5.", and in it "(a)", "(b)": see
+/// `structure::hanging_items`): each a block set in by as much as its
+/// label hangs out, the label in the room to its left, in its own type;
+/// the item holds what follows it up to its end — marked, or the next
+/// item at its depth or less deep, a heading, a box, a problem of the
+/// outline rule (`hung`), a page's notes, the end of the text.
+fn outlined(text: &str) -> String {
+    if !text.contains(HANG_ITEM) {
+        return text.replace(HANG_ITEM_END, "");
+    }
+    fn close(out: &mut String) {
+        let kept = out.trim_end_matches('\n').len();
+        out.truncate(kept);
+        out.push_str(if kept == 0 { "</div>\n\n" } else { "\n\n</div>\n\n" });
+    }
+    let mut out = String::with_capacity(text.len() + 4096);
+    let mut open: Vec<u32> = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    let mut line_start = true;
+    while let Some((at, c)) = chars.next() {
+        let heading = line_start && c == '#';
+        if heading || matches!(c, HANG_OPEN | HANG_CLOSE | PANEL_OPEN | PANEL_CLOSE | BAR_OPEN) {
+            while open.pop().is_some() {
+                close(&mut out);
+            }
+        }
+        match c {
+            HANG_ITEM_END => {
+                if open.pop().is_some() {
+                    close(&mut out);
+                }
+                continue;
+            }
+            HANG_ITEM => {
+                let code = chars.next().map_or(0, |(_, c)| c as u32).saturating_sub(0xE000);
+                let (depth, right, hang) = (code / 1000, code % 1000 >= 500, (code % 500) as f32 / 10.0);
+                while open.last().is_some_and(|&d| d >= depth) {
+                    open.pop();
+                    close(&mut out);
+                }
+                open.push(depth);
+                if !out.is_empty() && !out.ends_with("\n\n") {
+                    out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
+                }
+                out.push_str(&format!("<div class=\"item\" style=\"clear:both;padding-left:{hang}em\">\n\n"));
+                // (the label, after the anchors at the paragraph's head)
+                let rest = &text[at + c.len_utf8()..];
+                let rest = &rest[rest.chars().next().map_or(0, char::len_utf8)..];
+                let mut head = 0;
+                while rest[head..].starts_with("<a id=\"") {
+                    match rest[head..].find("</a>") {
+                        Some(e) => head += e + 4,
+                        None => break,
+                    }
+                }
+                let word_end = rest[head..].find([' ', '\n']).map_or(rest.len(), |e| head + e);
+                let word = &rest[head..word_end];
+                let bare = word.trim_start_matches("**").trim_end_matches("**");
+                let letter = bare.len() == 1 && bare.bytes().all(|b| b.is_ascii_lowercase());
+                if (crate::is_label(bare) || letter) && rest[word_end..].starts_with(' ') {
+                    out.push_str(&rest[..head]);
+                    let label = if word.starts_with("**") { format!("<b>{bare}</b>") } else { bare.to_string() };
+                    // (set to the right: a space's room after it)
+                    let align = if right { ";text-align:right;padding-right:0.3em;box-sizing:border-box" } else { "" };
+                    out.push_str(&format!("<span style=\"display:inline-block;white-space:nowrap;width:{hang}em;margin-left:-{hang}em{align}\">{label} </span>"));
+                    // (a run of bold that goes on past the label: on again after it)
+                    if word.starts_with("**") && !word.ends_with("**") {
+                        out.push_str("**");
+                    }
+                    // (skip what was written: the label and the space after it)
+                    let skip_to = at + c.len_utf8() + (text[at + c.len_utf8()..].len() - rest.len()) + word_end + 1;
+                    while chars.peek().is_some_and(|&(k, _)| k < skip_to) {
+                        chars.next();
+                    }
+                }
+                line_start = false;
+                continue;
+            }
+            _ => {}
+        }
+        out.push(c);
+        line_start = c == '\n';
+    }
+    while open.pop().is_some() {
+        close(&mut out);
+    }
+    out
+}
 const HANG_CLOSE: char = '\u{e}';
 /// How far a problem's text is set in from its number that hangs out.
 const HANG: &str = "2.6em";
@@ -2088,7 +2188,7 @@ fn lettered(body: &str) -> String {
 /// around ordinary Markdown. Each that is opened is closed: at its end,
 /// before the title of a file ("# "), or where the text ends.
 fn panelled(text: &str) -> String {
-    let text = &in_panels(&hung(text), lettered);
+    let text = &in_panels(&hung(&outlined(text)), lettered);
     if !text.contains([PANEL_OPEN, BAR_OPEN, PANEL_CLOSE]) {
         return text.to_string();
     }
@@ -2371,7 +2471,24 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
             s.push('\n');
             in_list = false;
         }
-        s.push_str(if resumes { "</div>\n\n" } else if stops { OVER_PAGE } else if caption { CAPTION } else { "" });
+        // (an item whose label hangs out to the left: see `outlined`;
+        // inside the bar of a paragraph that goes on over a page)
+        let items = |s: &mut String| {
+            if let Some(i) = b.indent.filter(|_| para.is_some()) {
+                s.extend(std::iter::repeat_n(HANG_ITEM_END, i.closes as usize));
+                if i.opens > 0 {
+                    s.push(HANG_ITEM);
+                    s.push(item_code(i.opens, i.hang, i.right));
+                }
+            }
+        };
+        if resumes {
+            s.push_str("</div>\n\n");
+            items(&mut s);
+        } else {
+            items(&mut s);
+            s.push_str(if stops { OVER_PAGE } else if caption { CAPTION } else { "" });
+        }
         // (a problem whose number hangs out to the left: see `hung`)
         if b.hangs && para.is_some() {
             s.push(HANG_OPEN);
@@ -2890,6 +3007,41 @@ mod tests {
     }
 
     #[test]
+    fn items_whose_labels_hang_are_set_so() {
+        let open = |d: u8, h: f32, r: bool| format!("{HANG_ITEM}{}", item_code(d, h, r));
+        let text = format!("Text.\n\n{}<a id=\"problem-9\"></a>9. A beam.\n\n```math\nx\n```\n\n{}(a) Part one.\n\n{}(b) Part two.\n\n{}10. Next.\n\n{HANG_ITEM_END}Back.\n\n## Heading\n", open(1, 1.8, true), open(2, 1.5, false), open(2, 1.5, false), open(1, 1.8, true));
+        let div = |h: &str| format!("<div class=\"item\" style=\"clear:both;padding-left:{h}em\">\n\n");
+        let right = |l: &str| format!("<span style=\"display:inline-block;white-space:nowrap;width:1.8em;margin-left:-1.8em;text-align:right;padding-right:0.3em;box-sizing:border-box\">{l} </span>");
+        let left = |l: &str| format!("<span style=\"display:inline-block;white-space:nowrap;width:1.5em;margin-left:-1.5em\">{l} </span>");
+        assert_eq!(
+            outlined(&text),
+            format!(
+                "Text.\n\n{}<a id=\"problem-9\"></a>{}A beam.\n\n```math\nx\n```\n\n{}{}Part one.\n\n</div>\n\n{}{}Part two.\n\n</div>\n\n</div>\n\n{}{}Next.\n\n</div>\n\nBack.\n\n## Heading\n",
+                div("1.8"),
+                right("9."),
+                div("1.5"),
+                left("(a)"),
+                div("1.5"),
+                left("(b)"),
+                div("1.8"),
+                right("10.")
+            )
+        );
+        // (an item open at a heading ends there)
+        assert!(outlined(&format!("{}1. One.\n\n## Next\n", open(1, 1.5, false))).ends_with("One.\n\n</div>\n\n## Next\n"));
+    }
+
+    #[test]
+    fn the_labels_of_items() {
+        for l in ["5.", "1.4", "1.4.", "(a)", "a.", "a)", "(iv)", "iv.", "10."] {
+            assert!(crate::is_label(l), "{l}");
+        }
+        for l in ["a", "5", "(a", "The", "ab.", "1999,", "(12345)", "1.3.1"] {
+            assert!(!crate::is_label(l), "{l}");
+        }
+    }
+
+    #[test]
     fn a_problems_parts_hang_their_letters() {
         let part = |m: &str| format!("<span style=\"display:inline-block;width:{PART};margin-left:-{PART}\">{m}</span>");
         let open = format!("<div class=\"part\" style=\"padding-left:{PART}\">\n\n");
@@ -3067,7 +3219,7 @@ mod tests {
 
     #[test]
     fn a_sentence_goes_on_behind_the_pictures_of_the_next_page() {
-        let blk = |block: Block, page: usize, goes_on: bool| crate::Blk { block, page, centered: false, goes_on, hangs: false };
+        let blk = |block: Block, page: usize, goes_on: bool| crate::Blk { block, page, centered: false, goes_on, hangs: false, indent: None };
         let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
         let chapter = |blocks: Vec<crate::Blk>| {
             let mut book = Book::default();
@@ -3097,7 +3249,7 @@ mod tests {
 
     #[test]
     fn a_page_marker_opens_its_page_of_the_pdf() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None };
         let long = "word ".repeat(40);
         let mut book = Book {
             labels: vec![None, None, Some("1".into())],
@@ -3140,7 +3292,7 @@ mod tests {
 
     #[test]
     fn a_page_marker_inside_a_list_leaves_the_list_whole() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None };
         let item = |level: usize, t: &str| Block::Item { level, text: vec![Inline::Text(t.into())] };
         let mut book = Book { labels: vec![None, None], pdf_pages: vec![4, 5], source: Some("x.pdf".into()), ..Default::default() };
         let mut blocks = vec![blk(item(0, "One"), 0), blk(item(2, "deep"), 0)];
@@ -3237,7 +3389,7 @@ mod tests {
 
     #[test]
     fn footnotes_are_set_apart_as_the_printed_page_sets_them() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None };
         let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
         let note = |k: usize, page: usize| Note { id: format!("fn-{k}"), label: k.to_string(), blocks: vec![para(&format!("Note {k}."))], backrefs: Vec::new(), page: Some(page) };
         let book = |looks: &[(usize, f32, f32)]| {
@@ -3264,7 +3416,7 @@ mod tests {
 
     #[test]
     fn a_line_at_a_pages_foot_without_a_number_is_written_without_one() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None };
         let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
         let mut book = Book { labels: vec![Some("1".into()), Some("2".into())], pdf_pages: vec![1, 2], ..Default::default() };
         book.foot_looks.insert(0, crate::FootLook { size: 0.8, rule: 0.0 });
@@ -3279,7 +3431,7 @@ mod tests {
 
     #[test]
     fn footnotes_of_a_page_that_turns_in_a_sentence_are_set_apart_inside_its_bar() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None };
         let mut book = Book { labels: vec![Some("1".into()), Some("2".into())], pdf_pages: vec![1, 2], ..Default::default() };
         book.foot_looks.insert(0, crate::FootLook { size: 0.8, rule: 0.4 });
         let blocks = vec![blk(Block::Para(vec![Inline::Text("The sentence begins ".into()), Inline::Anchor("p2".into()), Inline::Text("and ends.".into())]), 0)];

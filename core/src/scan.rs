@@ -102,6 +102,9 @@ struct Raw {
     /// how far each of those lines is set in from the block's left edge,
     /// in letters (empty: not known)
     indents: Vec<usize>,
+    /// where its lines begin (see `crate::Indent`), in sizes of the text's
+    /// type from the page's margin: set by `label_lines`
+    at: Option<crate::Indent>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -164,7 +167,7 @@ fn parse_page(number: u32, text: &str) -> PageRead {
                     html = html.replace(&format!("&lt;{tag}&gt;"), &format!("<{tag}>"));
                 }
                 let html = latin_twins(&html);
-                page.blocks.push(Raw { kind, left, top, right, bottom, lines, html, text: Vec::new(), indents: Vec::new() });
+                page.blocks.push(Raw { kind, left, top, right, bottom, lines, html, text: Vec::new(), indents: Vec::new(), at: None });
             }
             Some("line") => {
                 if let Some(b) = page.blocks.last_mut() {
@@ -402,6 +405,7 @@ pub fn read(path: &Path, first: u32, last: u32) -> Result<Scan, String> {
             }
         }
     }
+    label_lines(path, &mut pages);
     let mut scan = build(&pages, &book_name(&dir));
     scan.foot_looks = foot_looks(path, &pages);
     check_equations(path, &mut scan);
@@ -1642,6 +1646,58 @@ impl Ink {
         best
     }
 
+    /// Where the lines of a block of text begin, in points: its first
+    /// line, its second (if it has one), and the first word after the
+    /// label at the head of the first — the ink after the first gap of
+    /// three points in it.
+    fn label_lines(&self, b: &Raw, dpi: u32) -> Option<(f32, Option<f32>, Option<f32>)> {
+        let k = dpi as f32 / 72.0;
+        let dot = |v: f32| (v * k).round().max(0.0) as usize;
+        let pt = |d: usize| d as f32 / k;
+        let (left, right, top, bottom) = (dot(b.left - 3.0), dot(b.right + 3.0).min(self.wide), dot(b.top - 1.0), dot(b.bottom + 2.0).min(self.high));
+        if right <= left || bottom <= top {
+            return None;
+        }
+        let count = |y: usize| (left..right).filter(|x| self.dark[y * self.wide + x]).count();
+        let edge = (top..bottom).find(|y| count(*y) >= 3)?;
+        let deep = dot(11.0);
+        let to = (edge + deep + 1).min(bottom);
+        let most = (edge..to).map(count).max()?;
+        let body: Vec<usize> = (edge..to).filter(|y| 10 * count(*y) >= 4 * most).collect();
+        let (start, _) = self.reach(left, right, &body)?;
+        // (the words after the label: past a gap as wide as the room after
+        // a label, three points at least — wider than between its letters)
+        let gap = dot(3.0).max(2);
+        let dark = |x: usize| body.iter().any(|y| self.dark[*y * self.wide + x]);
+        let mut x = start;
+        let mut empty = 0;
+        let mut words = None;
+        while x < right {
+            if dark(x) {
+                if empty >= gap {
+                    words = Some(pt(x));
+                    break;
+                }
+                empty = 0;
+            } else {
+                empty += 1;
+            }
+            x += 1;
+        }
+        // (the second line: the next rows with ink under the first)
+        // (past the tails of the first line's letters: a row with next to
+        // no ink)
+        let clear = (to.saturating_sub(deep / 3)..bottom).find(|y| 10 * count(*y) <= most);
+        let below = clear.and_then(|c| (c..bottom).find(|y| count(*y) >= 3));
+        let second = below.and_then(|e| {
+            let to = (e + deep + 1).min(bottom);
+            let most = (e..to).map(count).max()?;
+            let rows: Vec<usize> = (e..to).filter(|y| 10 * count(*y) >= 4 * most).collect();
+            self.reach(left, right, &rows).map(|r| pt(r.0))
+        });
+        Some((pt(start), second, words))
+    }
+
     /// From where to where the ink reaches in these rows of a piece of the
     /// page, in dots (a speck is no ink).
     fn reach(&self, left: usize, right: usize, rows: &[usize]) -> Option<(usize, usize)> {
@@ -1757,6 +1813,101 @@ fn open_ends(path: &Path, pages: &mut [PageRead]) {
             let (before, after) = (words(closing_text(&pages[k - 1])), words(opening_text(&pages[k])));
             let tail: String = before.chars().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect();
             eprintln!("PAIR {}|{} short {:?} set in {:?}: …{tail} | {}", pages[k - 1].number, pages[k].number, pages[k - 1].ends_short, pages[k].begins_in, after.chars().take(40).collect::<String>());
+        }
+    }
+}
+
+/// Where the lines of the text blocks of the pages begin, as the printed
+/// page shows it (see `crate::Indent`, `structure::hanging_items`): of a
+/// block headed by a label ("6.", "(a)", "b."), its first line, its second
+/// and the first word after the label, seen in the ink of the page's
+/// picture; of any other, its left edge. In sizes of the text's type (the
+/// distance between lines of text over 1.2) from the margin of its page:
+/// where the blocks as wide as the text begin, else where they began on
+/// the last such page on the same side of the book.
+fn label_lines(path: &Path, pages: &mut [PageRead]) {
+    const DPI: u32 = 100;
+    let texty = |b: &Raw| matches!(b.kind.as_str(), "Text" | "TextInlineMath" | "ListItem");
+    let labelled = |b: &Raw| {
+        let words = plain(&all_inline(&b.html));
+        words.split_whitespace().next().is_some_and(|w| crate::is_label(w) || (w.len() == 1 && w.bytes().all(|c| c.is_ascii_lowercase())))
+    };
+    // (the distance between lines, all through the book)
+    let mut pitches: Vec<f32> = pages
+        .iter()
+        .flat_map(|p| &p.blocks)
+        .filter(|b| texty(b))
+        .filter_map(|b| {
+            let n = if b.lines > 0 { b.lines } else { b.text.len() };
+            (n >= 3).then(|| (b.bottom - b.top) / n as f32)
+        })
+        .collect();
+    if pitches.is_empty() {
+        return;
+    }
+    pitches.sort_by(f32::total_cmp);
+    let body = pitches[pitches.len() / 2] / 1.2;
+    // (the measure: the width of most blocks of several lines)
+    let mut widths: Vec<f32> = pages.iter().flat_map(|p| &p.blocks).filter(|b| texty(b) && (b.lines >= 3 || b.text.len() >= 3)).map(|b| b.right - b.left).collect();
+    widths.sort_by(f32::total_cmp);
+    let widest = widths.get(widths.len() / 2).copied().unwrap_or(0.0);
+    let mut sides: [Option<f32>; 2] = [None, None];
+    let margins: Vec<f32> = pages
+        .iter()
+        .map(|p| {
+            let wide = p.blocks.iter().filter(|b| texty(b) && b.right - b.left >= 0.95 * widest).map(|b| b.left).fold(f32::MAX, f32::min);
+            let side = (p.number % 2) as usize;
+            if wide < f32::MAX {
+                sides[side] = Some(wide);
+            }
+            sides[side].unwrap_or_else(|| p.blocks.iter().filter(|b| texty(b)).map(|b| b.left).fold(f32::MAX, f32::min))
+        })
+        .collect();
+    let todo: Vec<usize> = (0..pages.len()).filter(|&k| pages[k].blocks.iter().any(|b| texty(b) && labelled(b))).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    // (of each block of a page headed by a label: its first line, second,
+    // words after the label, in points)
+    type Seen = Vec<(usize, f32, Option<f32>, Option<f32>)>;
+    let seen: std::sync::Mutex<Vec<(usize, Seen)>> = Default::default();
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()).min(todo.len().max(1)) {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(&pi) = todo.get(i) else { break };
+                let page = &pages[pi];
+                let Some((wide, high, dots)) = page_dots(path, page.number, DPI) else { continue };
+                let ink = Ink::of(wide, high, &dots);
+                // (a block one line high has no second line: what is seen
+                // under its first is the raised scripts of a formula, or the
+                // block below)
+                let found: Seen = page
+                    .blocks
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| texty(b) && labelled(b))
+                    .filter_map(|(bi, b)| ink.label_lines(b, DPI).map(|(a, r, w)| (bi, a, r.filter(|_| b.bottom - b.top >= 1.6 * 1.2 * body), w)))
+                    .collect();
+                seen.lock().unwrap_or_else(|e| e.into_inner()).push((pi, found));
+            });
+        }
+    });
+    let seen: HashMap<usize, Seen> = seen.into_inner().unwrap_or_default().into_iter().collect();
+    for (pi, page) in pages.iter_mut().enumerate() {
+        let at = |x: f32| (x - margins[pi]) / body;
+        for (bi, b) in page.blocks.iter_mut().enumerate() {
+            if !texty(b) {
+                continue;
+            }
+            let measured = seen.get(&pi).and_then(|s| s.iter().find(|m| m.0 == bi));
+            b.at = Some(match measured {
+                Some(&(_, first, rest, words)) => {
+                    // (the leftmost ink of the block stands where its box begins)
+                    let lo = first.min(rest.unwrap_or(first));
+                    let on = |x: f32| at(b.left + x - lo);
+                    crate::Indent { first: on(first), rest: rest.map(on), words: words.map(on), opens: 0, hang: 0.0, right: false, closes: 0 }
+                }
+                None => crate::Indent { first: at(b.left), rest: Some(at(b.left)), words: None, opens: 0, hang: 0.0, right: false, closes: 0 },
+            });
         }
     }
 }
@@ -4268,9 +4419,9 @@ fn toc(blks: &mut Vec<Blk>, pi: usize, entries: Vec<TocEntry>, anchor: &mut Opti
         }
     }
     if let Some(a) = anchor.take() {
-        blks.push(Blk { block: Block::Anchor(a), page: pi, centered: false, goes_on: false, hangs: false });
+        blks.push(Blk { block: Block::Anchor(a), page: pi, centered: false, goes_on: false, hangs: false, indent: None });
     }
-    blks.push(Blk { block: Block::Toc(entries), page: pi, centered: false, goes_on: false, hangs: false });
+    blks.push(Blk { block: Block::Toc(entries), page: pi, centered: false, goes_on: false, hangs: false, indent: None });
 }
 
 /// The contents of a scanned book whose own pages of contents could not
@@ -4390,7 +4541,7 @@ fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>], pages:
             placed = b.page + 1;
             let (a, z) = (starts[b.page - from], starts[b.page - from + 1]);
             if a < z {
-                kept.push(Blk { block: Block::Toc(entries[a..z].to_vec()), page: b.page, centered: false, goes_on: false, hangs: false });
+                kept.push(Blk { block: Block::Toc(entries[a..z].to_vec()), page: b.page, centered: false, goes_on: false, hangs: false, indent: None });
             }
         }
     }
@@ -4672,7 +4823,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
         let all_centered = centered_page(page);
         let push = |blks: &mut Vec<Blk>, block: Block| {
             let centered = all_centered && !matches!(block, Block::Anchor(_));
-            blks.push(Blk { block, page: pi, centered, goes_on: false, hangs: false })
+            blks.push(Blk { block, page: pi, centered, goes_on: false, hangs: false, indent: None })
         };
         // where the lines of this page end at the latest
         let (_, right) = margins(page, measure);
@@ -4776,7 +4927,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 if let Some(a) = anchor.take() {
                     push(&mut blks, Block::Anchor(a));
                 }
-                blks.extend(mark.map(|block| Blk { block, page: pi, centered: false, goes_on: false, hangs: false }));
+                blks.extend(mark.map(|block| Blk { block, page: pi, centered: false, goes_on: false, hangs: false, indent: None }));
                 first_text = false;
                 continue;
             };
@@ -4790,7 +4941,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 }
                 for text in entries(b) {
                     if has_words(&text) {
-                        blks.push(Blk { block: Block::Item { level: 0, text }, page: pi, centered: false, goes_on: false, hangs: false });
+                        blks.push(Blk { block: Block::Item { level: 0, text }, page: pi, centered: false, goes_on: false, hangs: false, indent: None });
                     }
                 }
                 first_text = false;
@@ -4942,6 +5093,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     }
                 }
             }
+            let mut first_para = true;
             for block in made {
                 // A table's equation number set under it, which marker read
                 // as a paragraph of its own: the number of the table, written
@@ -5087,7 +5239,14 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                     block = Block::Equation { latex: join_line("", &tex), tag: Some(n), source: None, place: None };
                 }
                 let title = part_page && openers.as_ref().is_some_and(|o| o[pi].is_some_and(|o| o.at == bi)) && matches!(block, Block::Heading { .. });
+                let para = matches!(block, Block::Para(_));
                 push(&mut blks, block);
+                // (where its lines begin: the block's first paragraph as
+                // measured, those after a display in it at the block's edge)
+                if let (true, Some(at), Some(last)) = (para, b.at, blks.last_mut()) {
+                    last.indent = Some(if first_para { at } else { crate::Indent { first: at.first.min(at.rest.unwrap_or(at.first)), rest: None, words: None, ..at } });
+                    first_para = false;
+                }
                 if let (true, Some(last)) = (title, blks.last_mut()) {
                     last.centered = true;
                 }
@@ -5394,7 +5553,7 @@ mod tests {
 
     #[test]
     fn a_heading_has_its_number_from_the_contents() {
-        let heading = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false, hangs: false };
+        let heading = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let mut blks = vec![
             heading("Chapter 5: Angular Momentum", CHAPTER),
             heading("5.6 Spin", SECTION),
@@ -6054,7 +6213,7 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert!(rows[1].trim_start().starts_with("Y &="));
         // (a row of it read once more, on its own: it goes)
-        let eq = |latex: String, tag: Option<&str>| Blk { block: Block::Equation { latex, tag: tag.map(str::to_string), source: None, place: None }, page: 3, centered: false, goes_on: false, hangs: false };
+        let eq = |latex: String, tag: Option<&str>| Blk { block: Block::Equation { latex, tag: tag.map(str::to_string), source: None, place: None }, page: 3, centered: false, goes_on: false, hangs: false, indent: None };
         let mut blks = vec![eq(format!("\\begin{{aligned}} X &= {m}, \\tag{{7.12}} \\\\ Y &= {m}; \\tag{{7.13}} \\end{{aligned}}"), None), eq(format!("Y = {m};"), Some("7.13"))];
         drop_repeated_rows(&mut blks);
         assert_eq!(blks.len(), 1);
@@ -6101,7 +6260,7 @@ mod tests {
         assert_eq!(tex(vec![w(", "), Inline::Emph("n".into()), w(" is an integer with "), m("n > 2"), w(", (1.1)")]), ", \\quad n \\text{ is an integer with }n > 2,");
         assert_eq!(tex(vec![w("(for even states), (4.109)")]), "\\text{(for even states)},");
         // a row read twice, as an equation of its own: it goes
-        let eq = |latex: &str, tag: Option<&str>| Blk { block: Block::Equation { latex: latex.into(), tag: tag.map(Into::into), source: None, place: None }, page: 3, centered: false, goes_on: false, hangs: false };
+        let eq = |latex: &str, tag: Option<&str>| Blk { block: Block::Equation { latex: latex.into(), tag: tag.map(Into::into), source: None, place: None }, page: 3, centered: false, goes_on: false, hangs: false, indent: None };
         let table = "\\begin{aligned}\na &= b, \\qquad (2.378) \\\\\nc &= d. \\qquad (2.379)\n\\end{aligned}";
         for mut blks in [vec![eq(table, None), eq("c = d.", Some("2.379"))], vec![eq("c = d.", Some("2.379")), eq(table, None)]] {
             drop_repeated_rows(&mut blks);

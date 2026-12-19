@@ -231,6 +231,51 @@ pub struct Blk {
     /// first begins: the first line's head (a problem's number) hangs out
     /// to the left of the rest.
     pub hangs: bool,
+    /// Where the lines of a paragraph begin on its page (see `Indent`).
+    pub indent: Option<Indent>,
+}
+
+/// Where the lines of a paragraph begin, in sizes of the text's type from
+/// the left margin of its page: its first line, its second (none for a
+/// paragraph of one line), and the first word after the label that heads
+/// it ("5.", "(a)", "1.4"), if one does. A label that hangs out to the
+/// left of its text is seen in them: the lines after the first are set in
+/// to where the words after the label begin.
+/// The label at the head of an item of a list, a problem or a part of one:
+/// "5.", "1.4", "1.4.", "(a)", "a.", "a)", "(iv)", "iv.". (Not a word
+/// with a stop after it: a letter alone, or a numeral.)
+pub fn is_label(word: &str) -> bool {
+    let w = word.trim_start_matches('(');
+    let bracket = word.starts_with('(');
+    let (core, close) = match w.strip_suffix(')') {
+        Some(c) => (c, true),
+        None => (w.strip_suffix('.').unwrap_or(w), false),
+    };
+    if (bracket && !close) || core.is_empty() {
+        return false;
+    }
+    let stop = close || w.ends_with('.');
+    // (a number of two parts at most: "1.3.1" numbers a section)
+    let number = core.split('.').count() <= 2 && core.split('.').all(|p| !p.is_empty() && p.len() <= 3 && p.bytes().all(|b| b.is_ascii_digit()));
+    let letter = core.len() == 1 && core.bytes().all(|b| b.is_ascii_lowercase());
+    let roman = core.len() <= 4 && core.bytes().all(|b| b"ivx".contains(&b));
+    // (a number "1.4" needs no stop; a letter or numeral needs one, or brackets)
+    (number && (stop || core.contains('.'))) || ((letter || roman) && stop)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Indent {
+    pub first: f32,
+    pub rest: Option<f32>,
+    pub words: Option<f32>,
+    /// Set by `structure::hanging_items`: the paragraph opens an item at
+    /// this depth (1 the outermost; 0: none), its label hanging out by
+    /// `hang` type sizes; and so many items open before it end before it.
+    pub opens: u8,
+    pub hang: f32,
+    /// the labels of its kind end at one place ("9.", "10."): set right
+    pub right: bool,
+    pub closes: u8,
 }
 
 /// The paragraph that stops in front of the pictures, their captions,
@@ -754,6 +799,7 @@ fn finish(blks: Vec<Blk>, labels: Vec<Option<String>>, pdf_pages: Vec<u32>, chap
     structure::heading_levels(&mut chapters, chapter_size);
     links::link_index(&mut chapters, &book.pdf_pages);
     links::link_problems(&mut chapters);
+    structure::hanging_items(&mut chapters);
     links::link_statements(&mut chapters);
     links::link_cross_refs(&mut chapters);
     links::link_equations(&mut chapters);

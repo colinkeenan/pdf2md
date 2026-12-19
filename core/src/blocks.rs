@@ -1095,7 +1095,7 @@ fn picture_tables(blks: Vec<Blk>, boxes: &HashMap<String, (u32, Figure)>) -> Vec
             let page = blk.page;
             out.push(blk);
             if let Some((number, area)) = large {
-                out.push(Blk { block: Block::Picture { page: number, area, alt: crate::TABLE_MAYBE.into() }, page, centered: false, goes_on: false, hangs: false });
+                out.push(Blk { block: Block::Picture { page: number, area, alt: crate::TABLE_MAYBE.into() }, page, centered: false, goes_on: false, hangs: false, indent: None });
             }
             continue;
         };
@@ -1111,13 +1111,13 @@ fn picture_tables(blks: Vec<Blk>, boxes: &HashMap<String, (u32, Figure)>) -> Vec
             title.extend(before.clone());
             title = tidy(title.into_iter().map(|i| if i == Inline::Break { Inline::Text(" ".into()) } else { i }).collect());
         } else if has_text(&before) {
-            out.push(Blk { block: Block::Para(tidy(before)), page, centered, goes_on: false, hangs: false });
+            out.push(Blk { block: Block::Para(tidy(before)), page, centered, goes_on: false, hangs: false, indent: None });
         }
         // (keyed by the picture it was read from)
         let table = Block::Table { key: crate::table_key(boxes.get(&key).map_or(0, |b| b.0), &rows), rows, widths: Vec::new(), title, note: Vec::new() };
-        out.push(Blk { block: table, page, centered: false, goes_on: false, hangs: false });
+        out.push(Blk { block: table, page, centered: false, goes_on: false, hangs: false, indent: None });
         if let Some((number, area)) = boxes.get(&key) {
-            out.push(Blk { block: Block::Picture { page: *number, area: *area, alt: crate::TABLE_READ.into() }, page, centered: false, goes_on: false, hangs: false });
+            out.push(Blk { block: Block::Picture { page: *number, area: *area, alt: crate::TABLE_READ.into() }, page, centered: false, goes_on: false, hangs: false, indent: None });
         }
     }
     out
@@ -2481,6 +2481,31 @@ const HANG_STEP: f32 = 0.6;
 /// nothing of a paragraph's beginning between them, make a list; the
 /// entries of one line each right above and below it belong to it (each
 /// ends as a sentence does). Not on a page set in columns.
+/// Where the first word after the label at the head of a line begins
+/// ("5. Use …", "(a) Show …", "1.4 Prove …", "6. In …"): see
+/// `crate::is_label`. None if the line has no such label.
+fn label_words_left(l: &Line) -> Option<f32> {
+    // (the line's characters with their places, from the spans: a span's
+    // width shared out among its characters)
+    let mut chars: Vec<(char, f32)> = Vec::new();
+    for s in &l.spans {
+        let n = s.text.chars().count().max(1) as f32;
+        for (k, c) in s.text.chars().enumerate() {
+            chars.push((c, s.left + s.width * k as f32 / n));
+        }
+        chars.push((' ', s.left + s.width));
+    }
+    let start = chars.iter().position(|(c, _)| !c.is_whitespace())?;
+    let end = start + chars[start..].iter().position(|(c, _)| c.is_whitespace())?;
+    let label: String = chars[start..end].iter().map(|(c, _)| *c).collect();
+    // (or a letter alone, "a ψ(x) = …": a label only in a run of them,
+    // see `structure::parts_from_displays`)
+    if !crate::is_label(&label) && !(label.len() == 1 && label.bytes().all(|b| b.is_ascii_lowercase())) {
+        return None;
+    }
+    chars[end..].iter().find(|(c, _)| !c.is_whitespace()).map(|(_, x)| *x)
+}
+
 fn hanging_list(lines: &[Line], disp: &[bool], st: &Stats) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     if lines.iter().any(|l| l.col != lines[0].col) {
@@ -3200,6 +3225,12 @@ struct Builder<'a> {
     /// second is set in past that (see `Blk::hangs`)
     para_first_left: f32,
     para_hangs: bool,
+    /// where the open paragraph's second line begins, and the first word
+    /// after the label at its head (see `crate::Indent`); measured only on
+    /// a page not set in columns
+    para_second_left: Option<f32>,
+    para_words_left: Option<f32>,
+    para_measured: bool,
     /// the type the open paragraph is set in
     face: Face,
     /// the typeface of the book's text
@@ -3233,7 +3264,7 @@ impl Builder<'_> {
     }
 
     fn push(&mut self, block: Block) {
-        self.out.push(Blk { block, page: self.page, centered: false, goes_on: false, hangs: false });
+        self.out.push(Blk { block, page: self.page, centered: false, goes_on: false, hangs: false, indent: None });
     }
 
     fn flush(&mut self) {
@@ -3304,7 +3335,7 @@ impl Builder<'_> {
                 let points: String = p.iter().filter_map(|i| if let Inline::Text(t) = i { Some(t.trim()) } else { None }).collect();
                 let latex = if points.is_empty() || tex.trim_end().ends_with(['.', ',', ';']) { tex.to_string() } else { format!("{} {points}", tex.trim_end()) };
                 let block = Block::Equation { latex, tag: None, source: Some(key.to_string()), place: None };
-                self.out.push(Blk { block, page: self.para_page, centered: false, goes_on: false, hangs: false });
+                self.out.push(Blk { block, page: self.para_page, centered: false, goes_on: false, hangs: false, indent: None });
             } else {
                 // The list of references of an article that gives it no
                 // title: it begins with entry "[1]", after the text.
@@ -3312,11 +3343,11 @@ impl Builder<'_> {
                     self.refs = true;
                     let titled = self.out.iter().rev().find_map(|o| if let Block::Heading { text, .. } = &o.block { Some(key(&plain(text)) == "references") } else { None }).unwrap_or(false);
                     if !titled {
-                        self.out.push(Blk { block: Block::Heading { level: 0, size: ARTICLE_SECTION, id: String::new(), text: vec![Inline::Text("References".into())] }, page: self.para_page, centered: false, goes_on: false, hangs: false });
+                        self.out.push(Blk { block: Block::Heading { level: 0, size: ARTICLE_SECTION, id: String::new(), text: vec![Inline::Text("References".into())] }, page: self.para_page, centered: false, goes_on: false, hangs: false, indent: None });
                     }
                 }
                 if quoted {
-                    self.out.push(Blk { block: Block::Quote, page: self.para_page, centered: false, goes_on: false, hangs: false });
+                    self.out.push(Blk { block: Block::Quote, page: self.para_page, centered: false, goes_on: false, hangs: false, indent: None });
                 }
                 // The sentence may go on behind the pictures that follow:
                 // its last line is kept to try the next line of text on.
@@ -3331,15 +3362,19 @@ impl Builder<'_> {
                 }
                 let goes_on = plain_para && std::mem::take(&mut self.para_goes_on);
                 let hangs = plain_para && std::mem::take(&mut self.para_hangs);
+                let indent = (plain_para && self.para_measured).then(|| {
+                    let at = |x: f32| (x - self.st.left) / self.st.body;
+                    crate::Indent { first: at(self.para_first_left), rest: self.para_second_left.map(at), words: self.para_words_left.map(at), opens: 0, hang: 0.0, right: false, closes: 0 }
+                });
                 // (a block set in a typeface of its own, named by the
                 // words at its head)
                 let mut p = p;
                 if let Some(head) = face.label(&self.body_face).filter(|_| plain_para) {
                     p.insert(0, Inline::Label(head));
                 }
-                self.out.push(Blk { block: Block::Para(p), page: self.para_page, centered, goes_on, hangs });
+                self.out.push(Blk { block: Block::Para(p), page: self.para_page, centered, goes_on, hangs, indent });
                 if quoted {
-                    self.out.push(Blk { block: Block::QuoteEnd, page: self.para_page, centered: false, goes_on: false, hangs: false });
+                    self.out.push(Blk { block: Block::QuoteEnd, page: self.para_page, centered: false, goes_on: false, hangs: false, indent: None });
                 }
             }
         }
@@ -3347,6 +3382,9 @@ impl Builder<'_> {
         self.para_lines = 0;
         self.para_goes_on = false;
         self.para_hangs = false;
+        self.para_second_left = None;
+        self.para_words_left = None;
+        self.para_measured = false;
     }
 
     /// Does the paragraph that line `l` opens go on with a sentence that
@@ -3795,6 +3833,9 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
         para_goes_on: false,
         para_first_left: 0.0,
         para_hangs: false,
+        para_second_left: None,
+        para_words_left: None,
+        para_measured: false,
         para_inset: 0.0,
         para_in: (0.0, 0.0),
         refs: false,
@@ -4009,7 +4050,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                             }
                             let at = k + 1 + b.out[k + 1..].iter().take_while(|o| matches!(o.block, Block::Picture { .. })).count();
                             let page = b.out[k].page;
-                            b.out.insert(at, Blk { block: picture, page, centered: false, goes_on: false, hangs: false });
+                            b.out.insert(at, Blk { block: picture, page, centered: false, goes_on: false, hangs: false, indent: None });
                         }
                         (_, table) => {
                             b.push(table);
@@ -4358,11 +4399,15 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                 b.para_inset = inset(l, st);
                 b.para_in = (l.left - st.left, st.right - l.right);
                 (b.para_first_left, b.para_hangs) = (l.left, false);
+                b.para_second_left = None;
+                b.para_words_left = label_words_left(l);
+                b.para_measured = l.col == 0 && st.wide.is_none();
             } else {
                 // (the second line, set in past the first's beginning)
                 if b.para_lines == 1 {
                     let inset = l.left - b.para_first_left;
                     b.para_hangs = inset >= 0.6 * st.body && inset <= 5.0 * st.body;
+                    b.para_second_left = Some(l.left);
                 }
                 if let Some(a) = b.anchor.take() {
                     b.para.push(Inline::Anchor(a));
@@ -4480,7 +4525,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                 continue;
             }
             if let Some(label) = lone_label.take() {
-                b.out.push(Blk { block: Block::PageNote { label, text: tidy(inl) }, page: pi, centered: false, goes_on: false, hangs: false });
+                b.out.push(Blk { block: Block::PageNote { label, text: tidy(inl) }, page: pi, centered: false, goes_on: false, hangs: false, indent: None });
                 continue;
             }
             let is_start = is_marker(&first);
@@ -4496,7 +4541,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                     }
                     _ => {}
                 }
-                b.out.push(Blk { block: Block::PageNote { label: first, text: tidy(text) }, page: pi, centered: false, goes_on: false, hangs: false });
+                b.out.push(Blk { block: Block::PageNote { label: first, text: tidy(text) }, page: pi, centered: false, goes_on: false, hangs: false, indent: None });
                 began = true;
             } else if let Some(at) = if began { Some(b.out.len() - 1) } else { open_note } {
                 // (as the lines of a paragraph are joined: a word cut at

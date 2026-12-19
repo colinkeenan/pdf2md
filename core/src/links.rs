@@ -97,7 +97,7 @@ pub fn link_toc(
                 end = from;
                 // contents set in columns: a table; else a list
                 let blocks = if entries.iter().any(|e| e.columns) { vec![contents_table(entries, of_page)] } else { of_page };
-                chapters[tc].blocks.splice(bi..=bi, blocks.into_iter().map(|block| crate::Blk { block, page, centered: false, goes_on: false, hangs: false }));
+                chapters[tc].blocks.splice(bi..=bi, blocks.into_iter().map(|block| crate::Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None }));
             }
         }
     }
@@ -382,7 +382,7 @@ fn link_entries(
                 let page = chapters[ci].blocks[bi].page;
                 match &mut chapters[ci].blocks[bi].block {
                     Block::Para(inl) => inl.insert(0, Inline::Anchor(new_id.clone())),
-                    _ => chapters[ci].blocks.insert(bi, crate::Blk { block: Block::Anchor(new_id.clone()), page, centered: false, goes_on: false, hangs: false }),
+                    _ => chapters[ci].blocks.insert(bi, crate::Blk { block: Block::Anchor(new_id.clone()), page, centered: false, goes_on: false, hangs: false, indent: None }),
                 }
                 let mut t = vec![Inline::Link { text, href: format!("{}.md#{}", chapters[ci].slug, new_id) }];
                 t.extend(page_link(&page_at(chapters, ci, bi + 1).unwrap_or_default()));
@@ -829,7 +829,7 @@ pub fn link_index(chapters: &mut [Chapter], pdf: &[u32]) {
         let page = chapters[ci].blocks[bi].page;
         match &mut chapters[ci].blocks[bi].block {
             Block::Para(inl) => inl.insert(0, Inline::Anchor(id)),
-            _ => chapters[ci].blocks.insert(bi, crate::Blk { block: Block::Anchor(id), page, centered: false, goes_on: false, hangs: false }),
+            _ => chapters[ci].blocks.insert(bi, crate::Blk { block: Block::Anchor(id), page, centered: false, goes_on: false, hangs: false, indent: None }),
         }
     }
 }
@@ -919,7 +919,7 @@ pub fn link_problems(chapters: &mut [Chapter]) {
                         if let Some(Inline::Text(t)) = p.first_mut() {
                             *t = t.trim_start().to_string();
                         }
-                        ch.blocks.push(crate::Blk { block: Block::Para(p), page: b.page, centered: b.centered, goes_on: false, hangs: b.hangs });
+                        ch.blocks.push(crate::Blk { block: Block::Para(p), page: b.page, centered: b.centered, goes_on: false, hangs: b.hangs, indent: b.indent });
                     }
                     continue;
                 }
@@ -2466,7 +2466,7 @@ mod problem_tests {
 
     #[test]
     fn a_line_of_a_problem_taken_for_a_heading_is_a_paragraph_of_it() {
-        let blk = |block: Block| crate::Blk { block, page: 0, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block| crate::Blk { block, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let heading = |level: usize, t: &str| blk(Block::Heading { level, size: 10.0, id: String::new(), text: vec![Inline::Text(t.into())] });
         let problem = |n: &str| blk(Block::Para(vec![Inline::Strong(format!("{n} Name")), Inline::Text(" Text.".into())]));
         let mut chapters = vec![Chapter {
@@ -2505,7 +2505,7 @@ mod tests {
 
     #[test]
     fn an_article_links_its_citations_and_sections() {
-        let para = |t: &str| crate::Blk { block: Block::Para(vec![Inline::Text(t.into())]), page: 0, centered: false, goes_on: false, hangs: false };
+        let para = |t: &str| crate::Blk { block: Block::Para(vec![Inline::Text(t.into())]), page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let mut chapters = vec![
             Chapter { title: "I. INTRODUCTION".into(), slug: "01-introduction".into(), blocks: vec![para("As shown in [1, 2] and [3–4], see Section II; x[5] is an entry, [sic] a word.")], ..Default::default() },
             Chapter { title: "II. METHOD".into(), slug: "02-method".into(), ..Default::default() },
@@ -2523,7 +2523,7 @@ mod tests {
 
     #[test]
     fn citations_by_year_link_to_the_bibliography() {
-        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false };
+        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let t = |t: &str| Inline::Text(t.into());
         let own = |text: &str| Inline::Link { text: text.into(), href: "02-b.md#s-7-1".into() };
         let entries = [
@@ -2658,11 +2658,11 @@ mod tests {
 
     #[test]
     fn a_proof_is_called_by_what_it_proves() {
-        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false };
+        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let theorem = |n: u32| para(vec![Inline::Strong(format!("Theorem {n}")), Inline::Text(" ".into()), Inline::Emph("The eigenvalues are real.".into())]);
         let proof = || para(vec![Inline::Strong("Proof".into()), Inline::Text(" The proof is simple.".into())]);
         let exercise = |n: &str, t: &str| para(vec![Inline::Strong(n.into()), Inline::Text(format!(" {t}"))]);
-        let heading = || crate::Blk { block: Block::Heading { level: 1, size: 0.0, id: "s-next".into(), text: vec![Inline::Text("Next".into())] }, page: 0, centered: false, goes_on: false, hangs: false };
+        let heading = || crate::Blk { block: Block::Heading { level: 1, size: 0.0, id: "s-next".into(), text: vec![Inline::Text("Next".into())] }, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let mut chapters = vec![Chapter {
             slug: "01-a".into(),
             blocks: vec![theorem(1), proof(), proof(), theorem(2), heading(), proof(), exercise("I.2.1", "Show it; then do exercises I.2.2 and I.2.3, not exercise I.9.9."), exercise("I.2.2", "Go on."), exercise("I.2.3", "End.")],
@@ -2682,7 +2682,7 @@ mod tests {
         let found = |t: &str| statement_refs(t, &words, &HashSet::new()).into_iter().map(|(a, b, n)| format!("{}={n}", &t[a..b])).collect::<Vec<_>>().join("|");
         assert_eq!(found("see Lemma 3 of Section 1.4, and Theorem 7."), "Lemma 3=lemma 3|Theorem 7=theorem 7");
         assert_eq!(found("the theorem 2 times; Theorems 1; a Lemma; Lemma3; Definition 1"), "");
-        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false };
+        let para = |inl: Vec<Inline>| crate::Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let theorem = |n: u32| para(vec![Inline::Strong(format!("Theorem {n}")), Inline::Text(" ".into()), Inline::Emph("The eigenvalues are real.".into())]);
         let text = |t: &str| para(vec![Inline::Text(t.into())]);
         let mut chapters = vec![
@@ -2733,7 +2733,7 @@ mod tests {
 
     #[test]
     fn figures_and_tables_named_in_the_text_are_links_to_their_captions() {
-        let para = |t: &str| crate::Blk { block: Block::Para(vec![Inline::Text(t.into())]), page: 0, centered: false, goes_on: false, hangs: false };
+        let para = |t: &str| crate::Blk { block: Block::Para(vec![Inline::Text(t.into())]), page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let chapter = |slug: &str, texts: &[&str]| Chapter { title: slug.into(), slug: slug.into(), blocks: texts.iter().map(|t| para(t)).collect(), ..Default::default() };
         let shown = |chapters: &[Chapter], c: usize, b: usize| match &chapters[c].blocks[b].block {
             Block::Para(inl) => render_inlines(inl),

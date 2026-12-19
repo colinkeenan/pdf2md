@@ -533,7 +533,7 @@ mod tests {
 
     #[test]
     fn a_sheet_is_cut_into_its_entries() {
-        let blk = |block: Block, page: usize| Blk { block, page, centered: false, goes_on: false, hangs: false };
+        let blk = |block: Block, page: usize| Blk { block, page, centered: false, goes_on: false, hangs: false, indent: None };
         let para = |bold: &str, t: &str| Block::Para(vec![Inline::Anchor("page-200".into()), Inline::Strong(bold.into()), Inline::Text(t.into())]);
         let eq = || Block::Equation { latex: "E = mc^{2}".into(), tag: None, source: None, place: None };
         let blks = vec![

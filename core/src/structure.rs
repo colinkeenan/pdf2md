@@ -5,6 +5,7 @@
 //! before the first one is the front matter (title page, table of contents).
 
 use crate::{plain, Blk, Block, Chapter};
+use std::collections::{HashMap, HashSet};
 
 pub fn split_chapters(blks: Vec<Blk>, chapter_size: Option<f32>) -> Vec<Chapter> {
     let mut chapters = vec![Chapter {
@@ -211,6 +212,7 @@ pub fn merge_front_matter(chapters: &mut Vec<Chapter>, chapter_size: Option<f32>
             centered: false,
             goes_on: false,
             hangs: false,
+            indent: None,
         });
         front.blocks.extend(blocks);
     }
@@ -636,6 +638,379 @@ pub fn drop_chapter_numerals(chapters: &mut [Chapter]) {
     }
 }
 
+/// The label of the next part after `label`, in its form: "(a)" → "(b)",
+/// "a." → "b.", "a)" → "b)", "a" → "b". None past "z" or for a number.
+fn next_letter(label: &str) -> Option<String> {
+    let at = label.find(|c: char| c.is_ascii_lowercase())?;
+    let c = label[at..].chars().next()?;
+    if c == 'z' || label.chars().filter(char::is_ascii_alphanumeric).count() != 1 {
+        return None;
+    }
+    Some(format!("{}{}{}", &label[..at], (c as u8 + 1) as char, &label[at + 1..]))
+}
+
+/// A displayed formula that begins with the label of a part, read into
+/// it ("( b ) \bar{\psi} …", "\text{(c)} \quad …", "\text{b} \quad …",
+/// "c \psi …"): the formula after it, if it begins with the letter `l`.
+fn part_in_display(latex: &str, l: char) -> Option<&str> {
+    let t = latex.trim_start();
+    let forms = [format!("\\text{{({l})}}"), format!("\\mathrm{{({l})}}"), format!("\\text{{{l}}}"), format!("\\mathrm{{{l}}}"), format!("( {l} )"), format!("({l})"), format!("{l} ")];
+    let rest = forms.iter().find_map(|f| t.strip_prefix(f.as_str()))?;
+    let rest = rest.trim_start();
+    let rest = ["\\qquad", "\\quad", "\\,", "~"].iter().find_map(|q| rest.strip_prefix(q)).unwrap_or(rest).trim_start();
+    (!rest.is_empty() && !rest.contains('&') && !rest.contains("\\tag") && !rest.contains("\\begin")).then_some(rest)
+}
+
+/// The parts of a list, "a"/"(a)"/"a." and on, of which the first is a
+/// paragraph and the next were read into displayed formulas of their own
+/// ("a ψ(x) = … for …" over displays "b ψ(x) = …", "c ψ(x) = …"): each
+/// such display is a line of the list again, its label in the text, the
+/// formula after it, set where the first part is set. Only displays that
+/// follow one another, each with the next letter, and without a number.
+/// Gives the paragraphs of the runs of parts labelled by a letter alone,
+/// two at least ("a" is a word too: alone it is no label).
+fn parts_from_displays(blocks: &mut [Blk]) -> HashSet<usize> {
+    use crate::Inline;
+    let mut bare = HashSet::new();
+    let mut k = 0;
+    while k < blocks.len() {
+        let head = match &blocks[k].block {
+            Block::Para(inl) => inl.iter().find(|x| !matches!(x, Inline::Anchor(_))).and_then(|x| match x {
+                Inline::Text(t) => t.split_whitespace().next().map(str::to_string),
+                _ => None,
+            }),
+            _ => None,
+        };
+        let Some(first) = head.filter(|w| matches!(w.as_str(), "a" | "(a)" | "a." | "a)")) else {
+            k += 1;
+            continue;
+        };
+        let indent = blocks[k].indent;
+        let mut label = first;
+        let mut j = k + 1;
+        while j < blocks.len() {
+            let Some(next) = next_letter(&label) else { break };
+            let l = next.chars().find(char::is_ascii_lowercase).unwrap();
+            // (a part that is a paragraph: the run goes on)
+            if let Block::Para(inl) = &blocks[j].block {
+                if matches!(inl.iter().find(|x| !matches!(x, Inline::Anchor(_))), Some(Inline::Text(t)) if t.split_whitespace().next() == Some(next.as_str())) {
+                    label = next;
+                    j += 1;
+                    continue;
+                }
+                break;
+            }
+            let Block::Equation { latex, tag: None, .. } = &blocks[j].block else { break };
+            let Some(rest) = part_in_display(latex, l) else { break };
+            let text = vec![Inline::Text(format!("{next} ")), Inline::Math(rest.trim_end_matches(['.', ',', ' ']).to_string()), Inline::Text(rest.trim_end().chars().rev().take_while(|c| matches!(c, '.' | ',')).collect())];
+            let text: Vec<Inline> = text.into_iter().filter(|x| !matches!(x, Inline::Text(t) if t.is_empty())).collect();
+            blocks[j].block = Block::Para(text);
+            blocks[j].indent = indent.map(|i| crate::Indent { rest: None, ..i });
+            label = next;
+            j += 1;
+        }
+        if label.len() == 1 && j >= k + 2 {
+            bare.extend(k..j);
+        }
+        k = j.max(k + 1);
+    }
+    bare
+}
+
+/// The first label of the list a label is the second of: "(ii)" → "(i)",
+/// "(b)" → "(a)", "b." → "a.", "2." → "1.".
+fn first_label(label: &str) -> Option<String> {
+    let open = if label.starts_with('(') { "(" } else { "" };
+    let core = label.trim_start_matches('(');
+    let (core, close) = match core.strip_suffix(')') {
+        Some(c) => (c, ")"),
+        None => (core.strip_suffix('.')?, "."),
+    };
+    let first = match core {
+        "ii" => "i",
+        "b" => "a",
+        "2" => "1",
+        _ => return None,
+    };
+    Some(format!("{open}{first}{close}"))
+}
+
+/// The first item of a list read as the last line of the paragraph before
+/// it, after a line break ("… The two most important errors were<br>(i)
+/// using …"), where the second item is a paragraph of its own: a
+/// paragraph of its own again, set as the second is.
+fn split_first_items(blocks: &mut Vec<Blk>) {
+    use crate::Inline;
+    let mut k = 1;
+    while k < blocks.len() {
+        let second = match &blocks[k].block {
+            Block::Para(inl) => match inl.iter().find(|x| !matches!(x, Inline::Anchor(_))) {
+                Some(Inline::Text(t)) => t.split_whitespace().next().and_then(first_label),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(first) = second else {
+            k += 1;
+            continue;
+        };
+        let cut = match &blocks[k - 1].block {
+            Block::Para(inl) => inl.iter().rposition(|x| *x == Inline::Break).filter(|&b| matches!(inl.get(b + 1), Some(Inline::Text(t)) if t.split_whitespace().next() == Some(first.as_str()))),
+            _ => None,
+        };
+        if let Some(b) = cut {
+            let Block::Para(inl) = &mut blocks[k - 1].block else { unreachable!() };
+            let mut rest = inl.split_off(b + 1);
+            inl.pop();
+            if let Some(Inline::Text(t)) = rest.first_mut() {
+                *t = t.trim_start().to_string();
+            }
+            let new = Blk { block: Block::Para(rest), indent: blocks[k].indent.map(|i| crate::Indent { rest: None, ..i }), ..blocks[k - 1].clone() };
+            blocks.insert(k, new);
+            k += 1;
+        }
+        k += 1;
+    }
+}
+
+/// Does label `b` come right after label `a` in a list: "(a)" "(b)",
+/// "2." "3.", "1.4" "1.5", "(iii)" "(iv)"?
+fn follows(a: &str, b: &str) -> bool {
+    if next_letter(a).as_deref() == Some(b) {
+        return true;
+    }
+    let core = |l: &str| l.trim_start_matches('(').trim_end_matches([')', '.']).to_string();
+    let (a, b) = (core(a), core(b));
+    const ROMAN: [&str; 12] = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+    if let (Some(x), Some(y)) = (ROMAN.iter().position(|r| *r == a), ROMAN.iter().position(|r| *r == b)) {
+        return y == x + 1;
+    }
+    let (ah, at) = a.rsplit_once('.').map_or(("", a.as_str()), |(h, t)| (h, t));
+    let (bh, bt) = b.rsplit_once('.').map_or(("", b.as_str()), |(h, t)| (h, t));
+    ah == bh && matches!((at.parse::<u32>(), bt.parse::<u32>()), (Ok(x), Ok(y)) if y == x + 1)
+}
+
+/// Items whose label hangs out to the left of their text, as the book sets
+/// them: a paragraph headed by a label ("5.", "1.4", "(a)", "b.", "(iv)")
+/// whose lines after the first begin where the words after the label do
+/// (see `crate::Indent`). A paragraph of one line shows nothing of it: it
+/// is taken as the paragraphs of several lines with a label of its kind
+/// that begin where it begins, in its chapter or else in the book, most of
+/// them. Two at least of a kind in a chapter, or none is. Then each such
+/// paragraph opens an item, and what follows is in it — the paragraphs set
+/// in to its words, displays, pictures — up to a paragraph that begins
+/// out to the left of its words, another item that begins there or further
+/// left, a heading, or a box. An item whose label begins at or past the
+/// words of the item open before it is in that item: one level deeper
+/// (the parts "(a)", "(b)" of a problem "5."). Nothing changes in the
+/// problems the outline rule has set (`links::link_problems`, `Blk::hangs`,
+/// their parts by `emit::lettered`), nor in a box.
+pub fn hanging_items(chapters: &mut [Chapter]) {
+    use crate::Inline;
+    for ch in chapters.iter_mut() {
+        split_first_items(&mut ch.blocks);
+    }
+    let bare: Vec<HashSet<usize>> = chapters.iter_mut().map(|ch| parts_from_displays(&mut ch.blocks)).collect();
+    fn label(inl: &[Inline], bare: bool) -> Option<&str> {
+        let first = inl.iter().find(|x| !matches!(x, Inline::Anchor(_)))?;
+        let (Inline::Text(t) | Inline::Strong(t)) = first else { return None };
+        let w = t.split_whitespace().next()?;
+        (crate::is_label(w) || (bare && w.len() == 1)).then_some(w)
+    }
+    // (a label's kind: in brackets, closed by one, a number or a letter,
+    // with a stop)
+    type Kind = (bool, bool, bool, bool);
+    // (chapter, block, kind, first, words, what its lines show)
+    type Head = (usize, usize, Kind, f32, f32, Option<bool>);
+    fn kind(l: &str) -> Kind {
+        (l.starts_with('('), l.ends_with(')'), l.trim_start_matches('(').starts_with(|c: char| c.is_ascii_digit()), l.ends_with('.'))
+    }
+    // (chapter, block, kind, first, words, what its lines show)
+    let mut heads: Vec<Head> = Vec::new();
+    // (each head's label, to see which follow one another)
+    let mut labels: Vec<String> = Vec::new();
+    for (ci, ch) in chapters.iter().enumerate() {
+        for (bi, b) in ch.blocks.iter().enumerate() {
+            let (Block::Para(inl), Some(ind)) = (&b.block, &b.indent) else { continue };
+            let (Some(l), Some(words)) = (label(inl, bare[ci].contains(&bi)), ind.words) else { continue };
+            // (a second line that begins neither near the first nor near
+            // the words after the label shows nothing: a formula, a line
+            // misread)
+            let shows = ind.rest.and_then(|rest| {
+                if rest - ind.first >= 0.6 && (rest - words).abs() <= 0.5 {
+                    Some(true)
+                } else if (rest - ind.first).abs() <= 0.4 || rest < ind.first {
+                    Some(false)
+                } else {
+                    None
+                }
+            });
+            heads.push((ci, bi, kind(l), ind.first, words, shows));
+            labels.push(l.to_string());
+        }
+    }
+    let like = |h: &Head, chapter: bool| {
+        heads
+            .iter()
+            .filter(|g| g.5.is_some() && g.2 == h.2 && (!chapter || g.0 == h.0) && (g.3 - h.3).abs() <= 0.5 && (g.4 - h.4).abs() <= 0.8)
+            .fold((0, 0), |(y, n), g| if g.5 == Some(true) { (y + 1, n) } else { (y, n + 1) })
+    };
+    let hanging: Vec<bool> = heads
+        .iter()
+        .map(|h| {
+            h.5.unwrap_or_else(|| {
+                let (y, n) = like(h, true);
+                let (y, n) = if y + n > 0 { (y, n) } else { like(h, false) };
+                // (nothing in the book shows how such a label is set: the
+                // parts of a list by letters or numerals, their labels
+                // hanging — not a number, which may begin a line of text)
+                y > n || (y + n == 0 && !h.2 .2)
+            })
+        })
+        .collect();
+    // (the items of one list are set alike: the labels of a kind that
+    // follow one another in a chapter, "(a)", "(b)", "(c)" — each as most
+    // of them are, and none where as many show the one as the other)
+    let mut hanging = hanging;
+    let mut start = 0;
+    for k in 1..=heads.len() {
+        let goes_on = k < heads.len() && heads[k].0 == heads[k - 1].0 && heads[k].2 == heads[k - 1].2 && follows(&labels[k - 1], &labels[k]);
+        if goes_on {
+            continue;
+        }
+        if k - start >= 2 {
+            let yes = hanging[start..k].iter().filter(|v| **v).count();
+            let all = 2 * yes > k - start;
+            hanging[start..k].iter_mut().for_each(|v| *v = all);
+        }
+        start = k;
+    }
+    if std::env::var_os("PDF2MD_HANGDEBUG").is_some() {
+        for (k, h) in heads.iter().enumerate() {
+            let ind = chapters[h.0].blocks[h.1].indent.unwrap();
+            eprintln!("HANG ch{} b{} {:6} first {:5.2} rest {:>5} words {:5.2} shows {:?} like {:?}/{:?} -> {}", h.0, h.1, labels[k], h.3, ind.rest.map_or("-".into(), |r| format!("{r:.2}")), h.4, h.5, like(h, true), like(h, false), hanging[k]);
+        }
+    }
+    let mut count: HashMap<(usize, Kind), usize> = HashMap::new();
+    for (h, &v) in heads.iter().zip(&hanging) {
+        if v {
+            *count.entry((h.0, h.2)).or_default() += 1;
+        }
+    }
+    let mut items: HashSet<(usize, usize)> = heads.iter().zip(&hanging).filter(|(h, &v)| v && count[&(h.0, h.2)] >= 2).map(|(h, _)| (h.0, h.1)).collect();
+    // (an item stands with others: the label of its kind before it or
+    // after it in its chapter hangs too — one alone among labels that do
+    // not is misread)
+    let alone: Vec<(usize, usize)> = heads
+        .iter()
+        .enumerate()
+        .filter(|(_, h)| items.contains(&(h.0, h.1)))
+        .filter(|(k, h)| {
+            let before = heads[..*k].iter().rev().find(|g| g.0 == h.0 && g.2 == h.2);
+            let after = heads[k + 1..].iter().find(|g| g.0 == h.0 && g.2 == h.2);
+            ![before, after].into_iter().flatten().any(|g| items.contains(&(g.0, g.1)))
+        })
+        .map(|(_, h)| (h.0, h.1))
+        .collect();
+    for a in alone {
+        items.remove(&a);
+    }
+    // (how far the labels of a kind hang out: one measure for those whose
+    // text begins at one place in a chapter — the second line where there
+    // is one, else the words after the label — from where the leftmost of
+    // them begins. Labels that begin at different places, "9." and "10.",
+    // end at one: set to the right in their room)
+    let col = |h: &Head| chapters[h.0].blocks[h.1].indent.and_then(|i| i.rest).filter(|_| h.5 == Some(true)).unwrap_or(h.4);
+    let chosen: Vec<&Head> = heads.iter().filter(|h| items.contains(&(h.0, h.1))).collect();
+    let hang_of: HashMap<(usize, usize), (f32, bool)> = chosen
+        .iter()
+        .map(|h| {
+            let c = col(h);
+            let group: Vec<&&Head> = chosen.iter().filter(|g| g.0 == h.0 && g.2 == h.2 && (col(g) - c).abs() <= 0.4).collect();
+            let mut cols: Vec<f32> = group.iter().map(|g| col(g)).collect();
+            cols.sort_by(f32::total_cmp);
+            let least = group.iter().map(|g| g.3).fold(f32::MAX, f32::min);
+            let most = group.iter().map(|g| g.3).fold(f32::MIN, f32::max);
+            ((h.0, h.1), (((cols[cols.len() / 2] - least) * 10.0).round() / 10.0, most - least >= 0.3))
+        })
+        .collect();
+    // (a label set in bold among labels of its kind that are not, as a
+    // scan's reader may give one: in the type of the others)
+    let bold = |h: &Head| {
+        let Block::Para(inl) = &chapters[h.0].blocks[h.1].block else { return false };
+        matches!(inl.iter().find(|x| !matches!(x, Inline::Anchor(_))), Some(Inline::Strong(t)) if crate::is_label(t.trim()) || t.trim().len() == 1)
+    };
+    let mut plain_labels: Vec<(usize, usize)> = Vec::new();
+    for h in heads.iter().filter(|h| items.contains(&(h.0, h.1)) && bold(h)) {
+        let kin: Vec<_> = heads.iter().filter(|g| g.0 == h.0 && g.2 == h.2 && items.contains(&(g.0, g.1))).collect();
+        if 2 * kin.iter().filter(|g| bold(g)).count() < kin.len() {
+            plain_labels.push((h.0, h.1));
+        }
+    }
+    for (ci, bi) in plain_labels {
+        if let Block::Para(inl) = &mut chapters[ci].blocks[bi].block {
+            if let Some(k) = inl.iter().position(|x| !matches!(x, Inline::Anchor(_))) {
+                if let Inline::Strong(t) = &inl[k] {
+                    inl[k] = Inline::Text(t.clone());
+                    // (the space after it, if the text goes on without one)
+                    if let Some(Inline::Text(n)) = inl.get_mut(k + 1) {
+                        if !n.starts_with(' ') {
+                            n.insert(0, ' ');
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (ci, ch) in chapters.iter_mut().enumerate() {
+        // (the items open: where their words begin)
+        let mut open: Vec<f32> = Vec::new();
+        let (mut in_problem, mut in_box) = (false, false);
+        for (bi, b) in ch.blocks.iter_mut().enumerate() {
+            match &b.block {
+                Block::Heading { .. } => {
+                    open.clear();
+                    in_problem = false;
+                }
+                Block::Panel | Block::BarPanel => {
+                    open.clear();
+                    in_box = true;
+                }
+                Block::PanelEnd => in_box = false,
+                Block::Para(_) if b.hangs => {
+                    open.clear();
+                    in_problem = true;
+                }
+                Block::Para(_) if !in_problem && !in_box => {
+                    let Some(ind) = b.indent.as_mut() else { continue };
+                    let mut closes = 0;
+                    if items.contains(&(ci, bi)) {
+                        while open.last().is_some_and(|&w| ind.first < w - 0.4) {
+                            open.pop();
+                            closes += 1;
+                        }
+                        let (hang, right) = hang_of[&(ci, bi)];
+                        // (its text begins where the labels of its kind end
+                        // at the latest)
+                        open.push(ind.words.map_or(ind.first + hang, |w| w.max(ind.first + 0.5)));
+                        ind.opens = open.len() as u8;
+                        ind.hang = hang;
+                        ind.right = right;
+                    } else {
+                        let left = ind.rest.map_or(ind.first, |r| r.min(ind.first));
+                        while open.last().is_some_and(|&w| left < w - 0.5) {
+                            open.pop();
+                            closes += 1;
+                        }
+                    }
+                    ind.closes = closes;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -650,9 +1025,69 @@ mod tests {
         assert_eq!(roman_number("I.1 Who Needs It?"), None);
     }
 
+    #[test]
+    fn items_whose_labels_hang_out_are_found_on_the_page() {
+        use crate::{Indent, Inline};
+        let at = |first: f32, rest: Option<f32>, words: Option<f32>| Some(Indent { first, rest, words, opens: 0, hang: 0.0, right: false, closes: 0 });
+        let para = |t: &str, indent: Option<Indent>| Blk { block: Block::Para(vec![Inline::Text(t.into())]), page: 0, centered: false, goes_on: false, hangs: false, indent };
+        let eq = |latex: &str| Blk { block: Block::Equation { latex: latex.into(), tag: None, source: None, place: None }, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
+        let blocks = vec![
+            para("Text at the margin of the chapter, of several lines.", at(0.0, Some(0.0), None)),
+            // (problems: the lines after the first set in to the words)
+            para("9. A beam of photons of momentum p is incident.", at(1.2, Some(2.5), Some(2.5))),
+            para("10. The wave-function of a particle is given.", at(0.7, Some(2.5), Some(2.5))),
+            para("Answer", at(2.5, None, None)),
+            // (parts of one line, then two read into displays)
+            para("a ψ(x) = 1/√(2a) for −a < x < a.", at(3.7, None, Some(4.9))),
+            eq("\\text{b} \\quad \\psi(x) = e^{-x^2}"),
+            eq("c \\psi ( x ) = \\delta ( x - x_{0} )."),
+            para("11. A particle is in the state ψ.", at(0.7, None, Some(2.5))),
+            para("Back at the margin, the chapter's text goes on.", at(0.0, Some(0.0), None)),
+            // (a list whose lines run back to the margin: no hanging)
+            para("(a) Estimate the wavelength shifts of the rays.", at(1.0, Some(0.0), Some(2.0))),
+            para("(b) Find the energy of the electron.", at(1.0, Some(0.0), Some(2.0))),
+        ];
+        let mut chs = vec![Chapter { blocks, ..Default::default() }];
+        hanging_items(&mut chs);
+        let b = &chs[0].blocks;
+        let ind = |k: usize| b[k].indent.unwrap();
+        assert_eq!(ind(0).opens, 0);
+        assert_eq!((ind(1).opens, ind(2).opens), (1, 1));
+        // (one measure for the numbers, from the leftmost, set to the right)
+        assert_eq!((ind(1).hang, ind(1).right), (1.8, true));
+        assert_eq!((ind(3).opens, ind(3).closes), (0, 0));
+        assert_eq!(ind(4).opens, 2);
+        assert!(matches!(&b[5].block, Block::Para(t) if matches!(t.as_slice(), [Inline::Text(l), Inline::Math(m)] if l == "b " && m == "\\psi(x) = e^{-x^2}")));
+        assert!(matches!(&b[6].block, Block::Para(t) if matches!(t.as_slice(), [Inline::Text(l), Inline::Math(m), Inline::Text(e)] if l == "c " && m == "\\psi ( x ) = \\delta ( x - x_{0} )" && e == ".")));
+        assert_eq!((ind(5).opens, ind(6).opens), (2, 2));
+        // (the next problem ends the parts and the problem before)
+        assert_eq!((ind(7).opens, ind(7).closes), (1, 2));
+        assert_eq!((ind(8).opens, ind(8).closes), (0, 1));
+        assert_eq!((ind(9).opens, ind(10).opens), (0, 0));
+    }
+
+    #[test]
+    fn a_lists_first_item_read_into_the_paragraph_before_is_its_own() {
+        use crate::{Indent, Inline};
+        let at = |first: f32, rest: Option<f32>, words: Option<f32>| Some(Indent { first, rest, words, opens: 0, hang: 0.0, right: false, closes: 0 });
+        let blk = |inl: Vec<Inline>, indent: Option<Indent>| Blk { block: Block::Para(inl), page: 0, centered: false, goes_on: false, hangs: false, indent };
+        let blocks = vec![
+            blk(vec![Inline::Text("The two most important errors were".into()), Inline::Break, Inline::Text("(i) using non-relativistic wave-functions;".into())], at(0.0, Some(0.0), None)),
+            blk(vec![Inline::Text("(ii) neglecting the finite mass of the proton, which is a long line.".into())], at(0.0, Some(2.0), Some(2.0))),
+            blk(vec![Inline::Text("(iii) effects of fourth order in the radiation interaction, a long line.".into())], at(0.0, Some(2.0), Some(2.0))),
+        ];
+        let mut chs = vec![Chapter { blocks, ..Default::default() }];
+        hanging_items(&mut chs);
+        let b = &chs[0].blocks;
+        assert_eq!(b.len(), 4);
+        assert!(matches!(&b[0].block, Block::Para(t) if t.len() == 1));
+        assert!(matches!(&b[1].block, Block::Para(t) if matches!(t.as_slice(), [Inline::Text(x)] if x.starts_with("(i) using"))));
+        assert_eq!([1, 2, 3].map(|k| b[k].indent.unwrap().opens), [1, 1, 1]);
+    }
+
     fn chapter(title: &str, section: Option<&str>) -> Chapter {
         let blocks = section
-            .map(|s| Blk { block: Block::Heading { level: 2, size: 0.0, id: String::new(), text: vec![crate::Inline::Text(s.into())] }, page: 0, centered: false, goes_on: false, hangs: false })
+            .map(|s| Blk { block: Block::Heading { level: 2, size: 0.0, id: String::new(), text: vec![crate::Inline::Text(s.into())] }, page: 0, centered: false, goes_on: false, hangs: false, indent: None })
             .into_iter()
             .collect();
         Chapter { title: title.into(), blocks, ..Default::default() }
@@ -714,8 +1149,8 @@ mod tests {
     #[test]
     fn sections_come_below_a_clearly_larger_chapter_title() {
         let book = || {
-            let h = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![crate::Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false, hangs: false };
-            let mut blocks = vec![Blk { block: Block::Para(vec![crate::Inline::Text("Words.".into())]), page: 0, centered: false, goes_on: false, hangs: false }];
+            let h = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![crate::Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
+            let mut blocks = vec![Blk { block: Block::Para(vec![crate::Inline::Text("Words.".into())]), page: 0, centered: false, goes_on: false, hangs: false, indent: None }];
             for n in 1..=3 {
                 blocks.push(h(&format!("1.{n} A Section"), 32.0));
                 blocks.push(h(&format!("1.{n}.1 A Subsection"), 25.0));
@@ -738,8 +1173,8 @@ mod tests {
 
     #[test]
     fn a_chapter_s_big_number_left_at_the_end_of_the_file_before_goes() {
-        let eq = |latex: &str| Blk { block: Block::Equation { latex: latex.into(), tag: None, source: None, place: None }, page: 0, centered: false, goes_on: false, hangs: false };
-        let anchor = || Blk { block: Block::Anchor("p62".into()), page: 0, centered: false, goes_on: false, hangs: false };
+        let eq = |latex: &str| Blk { block: Block::Equation { latex: latex.into(), tag: None, source: None, place: None }, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
+        let anchor = || Blk { block: Block::Anchor("p62".into()), page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let chapter = |slug: &str, blocks: Vec<Blk>| Chapter { slug: slug.into(), blocks, ..Default::default() };
         let mut chapters = vec![chapter("01-a", vec![eq("x = 1"), anchor(), eq("\\mathbf{2}")]), chapter("02-b", vec![eq("\\mathbf{4}")]), chapter("03-c", vec![])];
         drop_chapter_numerals(&mut chapters);
