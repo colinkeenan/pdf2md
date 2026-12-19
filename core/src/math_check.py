@@ -1654,6 +1654,120 @@ def read_places(pdf: str, jobs, dst, ext: str, scale: float, state: dict):
         tell("comparing", done, len(jobs))
 
 
+# The glyphs of a page as the PDF has them, by word (`pdftotext -bbox`),
+# in the units of the places (the converter's, 1.5 to a point).
+WORD_BOX = re.compile(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>')
+GREEK_NAMES = {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "ζ": "zeta", "η": "eta", "θ": "theta", "ι": "iota", "κ": "kappa", "λ": "lambda", "μ": "mu", "µ": "mu", "ν": "nu", "ξ": "xi", "π": "pi", "ρ": "rho", "σ": "sigma", "τ": "tau", "υ": "upsilon", "φ": "phi", "ϕ": "phi", "χ": "chi", "ψ": "psi", "ω": "omega", "Γ": "Gamma", "Δ": "Delta", "Θ": "Theta", "Λ": "Lambda", "Ξ": "Xi", "Π": "Pi", "Σ": "Sigma", "Φ": "Phi", "Ψ": "Psi", "Ω": "Omega", "∇": "nabla", "∂": "partial"}
+BIG_SIGNS = re.compile(r"\\(int|iint|iiint|oint|sum|prod|left|right|big|Big|bigg|Bigg|sqrt|begin\{[pbvBV]?matrix|begin\{cases)")
+EQ_NUMBER = re.compile(r"^\(?[A-Z]?\d+(\.\d+)*[a-z]?\)?[.,;:]?$")
+PROSE_WORD = re.compile(r"[(\[]?[^\W\d_’'\-]{3,}[)\].,;:]*")
+LONG_WORD = re.compile(r"[(\[]?[^\W\d_’'\-]{5,}[)\].,;:]*")
+FUNCTION_WORDS = {"sinh", "cosh", "tanh", "coth", "sech", "csch", "arcsin", "arccos", "arctan", "limsup", "liminf"}
+
+
+def page_words(pdf: str, page: int, state: dict) -> list:
+    words = state.setdefault("words", {})
+    if page not in words:
+        import html
+        import subprocess
+        out = subprocess.run(["pdftotext", "-bbox", "-f", str(page), "-l", str(page), pdf, "-"], capture_output=True, text=True).stdout
+        words[page] = [(float(a) * 1.5, float(b) * 1.5, float(c) * 1.5, float(d) * 1.5, html.unescape(t)) for a, b, c, d, t in WORD_BOX.findall(out)]
+    return words[page]
+
+
+def glyph_kind(c: str):
+    """What a glyph counts as: a letter or figure as itself, a Greek letter
+    by its name, a sign the PDF does not name (a big sign's or a tall
+    bracket's piece, mostly) as BIG; other signs are not counted."""
+    if c.isascii() and c.isalnum():
+        return c
+    if c in GREEK_NAMES:
+        return GREEK_NAMES[c]
+    if ord(c) < 32 or 0xE000 <= ord(c) <= 0xF8FF or c in "∫∑∏∮":
+        return "BIG"
+    return None
+
+
+def formula_kinds(t: str):
+    from collections import Counter
+    c = Counter()
+    c["BIG"] = len(BIG_SIGNS.findall(t))
+    t = re.sub(r"\\(text|operatorname|mathrm|mathbf|mathcal|mathscr|boldsymbol|hat|vec|bar|tilde|dot|ddot)\b", "", t)
+    for name in re.findall(r"\\([a-zA-Z]+)", t):
+        if name in GREEK_NAMES.values():
+            c[name] += 1
+        if name == "hbar":
+            c["h"] += 1
+    for ch in re.sub(r"\\[a-zA-Z]+", "", t):
+        if ch.isascii() and ch.isalnum():
+            c[ch] += 1
+    return c
+
+
+def beside(pdf: str, job, areas: list, state: dict) -> list:
+    """The PDF's glyphs right at the edge of an equation's place (within 3
+    units: 1.5 to a point) that its formula lacks: a place the rules cut
+    too small — an integral sign beside it, a limit over it, the end of a
+    bracket — whose picture both readers then read as the rules built it.
+    Not the words of a sentence beside it (a line of the page with two
+    words of three letters or one of five), not an equation's number, not
+    a glyph nearer to another place, and not one the formula has: each kind
+    (a letter, a figure, a Greek letter, a sign the PDF does not name) is
+    counted inside the place and beside it, and only what the formula has
+    fewer of is lacking. Each as (glyphs, side)."""
+    from collections import Counter
+    x0, y0, x1, y1 = job["area"]
+    words = page_words(pdf, job["page"], state)
+    centre_in = lambda w, a: a[0] <= (w[0] + w[2]) / 2 <= a[2] and a[1] <= (w[1] + w[3]) / 2 <= a[3]
+    others = [a for k, p, a in areas if p == job["page"] and k != job["key"]]
+    inside = Counter(k for w in words if centre_in(w, job["area"]) for k in map(glyph_kind, w[4]) if k)
+    has = formula_kinds(job["rule"])
+    dist = lambda b, q: max(q[0] - b[2], b[0] - q[2], 0) + max(q[1] - b[3], b[1] - q[3], 0)
+    out = []
+    for w in words:
+        if centre_in(w, job["area"]) or any(centre_in(w, a) for a in others):
+            continue
+        h = w[3] - w[1]
+        level = min(w[3], y1) - max(w[1], y0) > 0.3 * h
+        under = min(w[2], x1) - max(w[0], x0) > 0
+        if level and 0 <= x0 - w[2] <= 3:
+            side = "left of"
+        elif level and 0 <= w[0] - x1 <= 3:
+            side = "right of"
+        elif under and 0 <= y0 - w[3] <= 3:
+            side = "over"
+        elif under and 0 <= w[1] - y1 <= 3:
+            side = "under"
+        else:
+            continue
+        t = w[4]
+        if EQ_NUMBER.match(t) or PROSE_WORD.fullmatch(t):
+            continue
+        line = [o for o in words if min(o[3], w[3]) - max(o[1], w[1]) > 0 and not centre_in(o, job["area"])]
+        if sum(1 for o in line if PROSE_WORD.fullmatch(o[4])) >= 2 or any(LONG_WORD.fullmatch(o[4]) and o[4].strip("()[].,;:").lower() not in FUNCTION_WORDS for o in line):
+            continue
+        if any(dist(w, q) <= dist(w, job["area"]) for q in others):
+            continue
+        kinds = [k for k in map(glyph_kind, t) if k]
+        if not kinds:
+            continue
+        need = Counter(k for k in kinds if k != "BIG")
+        if ("BIG" in kinds and has["BIG"] == 0) or any(has[k] < inside[k] + need[k] for k in need):
+            out.append((t, side))
+    return out
+
+
+def told_beside(found: list) -> str:
+    """The glyphs beside a place, as the list of equations to check says it."""
+    said = []
+    for t, side in found:
+        named = "".join(c for c in t if glyph_kind(c) not in (None, "BIG"))
+        what = f"“{named}”" if named else "a sign the PDF does not name (an integral's or a bracket's piece)"
+        if f"{what} {side} it" not in said:
+            said.append(f"{what} {side} it")
+    return "; ".join(said)
+
+
 def places(pdf: str, jobs_file: str, dst: Path):
     """The second reading of equations built from a page's letters. Each
     line of the jobs: key, page, the area (four numbers), a stamp (the
@@ -1676,6 +1790,10 @@ def places(pdf: str, jobs_file: str, dst: Path):
              broke off is listed closed (see `finished`), so that it
              can be typeset
       unread it gave no formula (words, or nothing)
+      edge   read as the rules built it (or taken), but the PDF has glyphs
+             right beside the place that the formula lacks (`beside`): the
+             place may be cut too small. Written with them, as said in the
+             list of equations to check
 
     A place left to check is shown to a third reader, where one is
     installed (`math_confirm.py --read`, in its own environment, between
@@ -1689,6 +1807,16 @@ def places(pdf: str, jobs_file: str, dst: Path):
         f = line.rstrip("\n").split("\t")
         if len(f) >= 8:
             jobs.append({"key": f[0], "page": int(f[1]), "area": [float(x) for x in f[2:6]], "stamp": f[6], "rule": f[7]})
+    # (every place of the PDF, PDF2MD_AREAS: the glyphs beside one place
+    # may be another's)
+    areas = []
+    if os.environ.get("PDF2MD_AREAS") and Path(os.environ["PDF2MD_AREAS"]).exists():
+        for line in open(os.environ["PDF2MD_AREAS"], encoding="utf-8"):
+            f = line.rstrip("\n").split("\t")
+            if len(f) >= 6:
+                areas.append((f[0], int(f[1]), [float(x) for x in f[2:6]]))
+    else:
+        areas = [(j["key"], j["page"], j["area"]) for j in jobs]
     state = {}
     read_places(pdf, [j for j in jobs if not (dst / f"{j['key']}.surya").exists()], dst, "surya", 1.0, state)
 
@@ -1746,10 +1874,18 @@ def places(pdf: str, jobs_file: str, dst: Path):
                 elif verdict == "check" and pending is not None:
                     pending.mkdir(parents=True, exist_ok=True)
                     cut_out(pdf, j, state).save(pending / f"{j['key']}.png")
-        counts[verdict] += 1
+        # (read as the rules built it, or as one reading of the two agrees,
+        # where the PDF has more right beside the place than the formula
+        # holds: the place may be cut too small, and the readers saw only
+        # what is in it)
+        if verdict in ("same", "take") and "\ufffd" not in j["rule"]:
+            found = beside(pdf, j, areas, state)
+            if found:
+                verdict, other = "edge", told_beside(found)
+        counts[verdict] = counts.get(verdict, 0) + 1
         (dst / f"{j['key']}.second").write_text(f"{verdict}\n{j['stamp']}\n{other or ''}\n")
     third_said = f" (the third reader confirmed {counts['confirmed']} and bore out {counts['agreed']} readings)" if counts["confirmed"] + counts["agreed"] else ""
-    print(f"  {len(jobs)} equations built from the page's letters: {counts['same']} read the same by the recognizer, {counts['take']} written as it read them, {counts['check']} listed to check, {counts['unread']} not read{third_said}", file=sys.stderr, flush=True)
+    print(f"  {len(jobs)} equations built from the page's letters: {counts['same']} read the same by the recognizer, {counts['take']} written as it read them, {counts['check'] + counts.get('edge', 0)} listed to check{f" ({counts['edge']} for glyphs beside their place)" if counts.get('edge') else ''}, {counts['unread']} not read{third_said}", file=sys.stderr, flush=True)
 
 
 def main():

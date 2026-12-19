@@ -2488,7 +2488,7 @@ pub(crate) fn doubts_section(doubts: &[String]) -> String {
         return String::new();
     }
     format!(
-        "## Built from the page's letters, read otherwise by the recognizer ({})\n\nThese equations were put together by rule from where the letters stand on the page. The recognizer, reading the same place as a picture, saw another formula: other letters or signs, or the same ones put together otherwise without reading them so twice. Under each is what it read. The letters are surer in the book's equation (the PDF names them); how they are put together, exponents, small fractions and rows, is often surer in the recognizer's. Compare with the PDF page and correct the equation where it is wrong.\n\n{}\n",
+        "## Built from the page's letters, read otherwise by the recognizer ({})\n\nThese equations were put together by rule from where the letters stand on the page. The recognizer, reading the same place as a picture, saw another formula: other letters or signs, or the same ones put together otherwise without reading them so twice. Under each is what it read. The letters are surer in the book's equation (the PDF names them); how they are put together, exponents, small fractions and rows, is often surer in the recognizer's. Compare with the PDF page and correct the equation where it is wrong. A few are listed though the recognizer read them as they stand: the PDF has glyphs right beside them that they lack, and their place on the page may be cut too small.\n\n{}\n",
         doubts.len(),
         doubts.join("\n")
     )
@@ -2496,8 +2496,8 @@ pub(crate) fn doubts_section(doubts: &[String]) -> String {
 
 /// The equations of a book (one PDF of a course) that the second reading
 /// leaves in doubt: the key of each (its anchor is `second-KEY`), its
-/// name, and the recognizer's reading as it stands under its line of the
-/// list.
+/// name, and what its line of the list says after them (the recognizer's
+/// reading, or the glyphs beside its place: `second::doubt_said`).
 pub(crate) fn doubts(book: &Book) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     for ch in &book.chapters {
@@ -2508,7 +2508,7 @@ pub(crate) fn doubts(book: &Book) -> Vec<(String, String, String)> {
                 if let Some(reading) = s.doubt.as_ref().filter(|_| !corrected) {
                     let name = tag.as_ref().map_or("equation".to_string(), |t| format!("({t})"));
                     let other: String = display(&mend(&crate::ocr::tidy_reading(reading)), math_form()).trim_end().lines().map(|l| format!("  {l}\n")).collect();
-                    out.push((s.key.clone(), name, other));
+                    out.push((s.key.clone(), name, crate::second::doubt_said(reading, &other)));
                 }
             }
         }
@@ -2563,7 +2563,7 @@ fn check_list(book: &Book) -> Option<String> {
                         let name = tag.as_ref().map_or("equation".to_string(), |t| format!("({t})"));
                         let at = page.as_ref().map(|p| format!(", {p}")).unwrap_or_default();
                         let other: String = display(&mend(&crate::ocr::tidy_reading(reading)), math_form()).trim_end().lines().map(|l| format!("  {l}\n")).collect();
-                        doubts.push(format!("- [{name}]({}.md#second-{}) — {}{at}. The recognizer read:\n\n{other}", ch.slug, s.key, ch.title));
+                        doubts.push(format!("- [{name}]({}.md#second-{}) — {}{at}. {}", ch.slug, s.key, ch.title, crate::second::doubt_said(reading, &other)));
                     }
                 }
                 _ => {}

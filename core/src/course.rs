@@ -1424,7 +1424,7 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
             d.iter()
                 .filter_map(|(key, name, reading)| {
                     let k = texts.iter().position(|t| t.contains(&format!("id=\"second-{key}\"")))?;
-                    Some(format!("- [{name}]({}.md#second-{key}) — {}. The recognizer read:\n\n{reading}", files[k].slug, files[k].title))
+                    Some(format!("- [{name}]({}.md#second-{key}) — {}. {reading}", files[k].slug, files[k].title))
                 })
                 .collect()
         })
