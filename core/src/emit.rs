@@ -1696,10 +1696,239 @@ fn hung(text: &str) -> String {
             out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
         }
         out.push_str(&open);
-        out.push_str(body.trim_end_matches('\n'));
+        out.push_str(lettered(&body).trim_end_matches('\n'));
         out.push_str("\n\n</div>\n\n");
         out.push_str(after.replace(HANG_CLOSE, "").trim_start_matches('\n'));
     }
+    out
+}
+
+/// How far a problem's part is set in from its letter that hangs out.
+const PART: &str = "1.6em";
+/// A problem's number hung out to the left (see `hung`), as written.
+const HUNG_NUMBER: &str = "<b style=\"display:inline-block;width:2.6em;margin-left:-2.6em\">";
+
+/// Where a problem's problems end, in the text of `part` that follows the
+/// mark of its beginning (see `hung`).
+fn problem_end(part: &str) -> usize {
+    [part.find("\n#").map(|at| at + 1), part.find(HANG_CLOSE)].into_iter().flatten().min().unwrap_or(part.len())
+}
+
+/// The blocks of a text, parted at its empty lines; a fenced formula or
+/// code is one block, blank lines in it and all.
+fn chunks(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut open = false;
+    for c in text.split("\n\n") {
+        if open {
+            let last = out.last_mut().unwrap();
+            last.push_str("\n\n");
+            last.push_str(c);
+        } else {
+            out.push(c.to_string());
+        }
+        let fences = c.lines().filter(|l| l.trim_start().starts_with("```")).count();
+        open ^= fences % 2 == 1;
+    }
+    out
+}
+
+/// The mark of a problem's part at the head of a block, "a. " or "(a) ",
+/// behind the anchors and the problem's number that may stand before it:
+/// where the mark begins, its letter, whether it is in brackets, and its
+/// length without the space after it.
+fn part_mark(chunk: &str) -> Option<(usize, char, bool, usize)> {
+    let mut at = 0;
+    loop {
+        let rest = &chunk[at..];
+        let anchor = rest.strip_prefix("<a id=\"").and_then(|r| r.find("\"></a>").filter(|&e| !r[..e].contains(['>', ' '])).map(|e| 7 + e + 6));
+        let number = rest.strip_prefix(HUNG_NUMBER).and_then(|r| r.find("</b>").map(|e| HUNG_NUMBER.len() + e + 4));
+        let bold = rest.strip_prefix("**").and_then(|r| r.find("**").filter(|&e| e > 0 && r[..e].chars().all(|c| c.is_ascii_digit() || c == '.')).map(|e| 2 + e + 2));
+        match anchor.or(number) {
+            Some(n) => at += n,
+            None => match bold {
+                Some(n) => {
+                    at += n;
+                    at += chunk[at..].len() - chunk[at..].trim_start_matches(' ').len();
+                }
+                None => break,
+            },
+        }
+    }
+    let rest = &chunk.as_bytes()[at..];
+    match rest {
+        [b'(', c @ b'a'..=b'z', b')', b' ', ..] => Some((at, *c as char, true, 3)),
+        [c @ b'a'..=b'z', b'.', b' ', ..] => Some((at, *c as char, false, 2)),
+        _ => None,
+    }
+}
+
+/// The blocks of a problem that begin its parts, "a.", "b.", … or "(a)",
+/// "(b)", … in turn: none where it has no "a" and "b".
+fn part_starts(chunks: &[String]) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut style = None;
+    for (i, c) in chunks.iter().enumerate() {
+        let Some((_, letter, paren, _)) = part_mark(c) else { continue };
+        let next = (b'a' + starts.len() as u8) as char;
+        if letter == next && style.is_none_or(|s| s == paren) {
+            style = Some(paren);
+            starts.push(i);
+        }
+    }
+    if starts.len() < 2 {
+        starts.clear();
+    }
+    starts
+}
+
+/// The first part of a problem missing at the head of a block while the
+/// next begins one: its letter, whether in brackets, and the blocks it
+/// may be run into (from the part before it, or the problem's opening,
+/// to the next part).
+fn run_in(cs: &[String]) -> Option<(char, bool, usize, usize)> {
+    let mut next = b'a';
+    let mut from = 0;
+    let mut style = None;
+    for (i, c) in cs.iter().enumerate() {
+        let Some((_, letter, paren, _)) = part_mark(c) else { continue };
+        if style.is_some_and(|s| s != paren) {
+            continue;
+        }
+        if letter as u8 == next {
+            (next, from, style) = (next + 1, i, Some(paren));
+        } else if letter as u8 == next + 1 {
+            return Some((next as char, paren, from, i));
+        }
+    }
+    None
+}
+
+/// A block that is a sentence's words (and inline formulas), not a
+/// displayed formula, a table, a page's mark or the like.
+fn wordy(chunk: &str) -> bool {
+    let c = chunk.trim_start();
+    !(c.is_empty() || c.contains("```") || ["<div", "<hr", "<!--", "<a id=\"img-", "<a id=\"eq-", "<table", "|", "#", ">", "$$", "- "].iter().any(|p| c.starts_with(p)))
+}
+
+/// The parts of each problem (see `hung`), "a.", "b.", … or "(a)",
+/// "(b)", …, each made a paragraph of its own where the conversion ran
+/// them together: parts set as lines of one paragraph ("a. …<br>" over
+/// "b. …"), part "a" run into the problem's opening sentence where it
+/// begins on the next page, and a line of a part's sentence taken for a
+/// paragraph of its own (its first word in small letters, the paragraph
+/// above it a sentence that has not ended). Done before the reader's
+/// notes and fixes are put back, which find their paragraphs by their
+/// first words.
+fn parted(text: &str) -> String {
+    if !text.contains(HANG_OPEN) {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 256);
+    let mut parts = text.split(HANG_OPEN);
+    out.push_str(parts.next().unwrap_or(""));
+    for part in parts {
+        out.push(HANG_OPEN);
+        let (body, after) = part.split_at(problem_end(part));
+        out.push_str(&parted_problem(body));
+        out.push_str(after);
+    }
+    out
+}
+
+fn parted_problem(body: &str) -> String {
+    let lead = body.len() - body.trim_start_matches('\n').len();
+    let tail = body.len() - body.trim_end_matches('\n').len();
+    let inner = &body[lead..body.len() - tail];
+    // (lines of one paragraph, each a part)
+    let mut text = String::with_capacity(inner.len());
+    let mut rest = inner;
+    while let Some(at) = rest.find("<br>\n") {
+        text.push_str(&rest[..at]);
+        let next = &rest[at + 5..];
+        text.push_str(if part_mark(next).is_some_and(|(at, ..)| at == 0) { "\n\n" } else { "<br>\n" });
+        rest = next;
+    }
+    text.push_str(rest);
+    let mut cs = chunks(&text);
+    // (a part run into the sentence before it: "… wave functions. a.
+    // Construct …", where the part after it begins a paragraph)
+    while let Some((letter, paren, from, to)) = run_in(&cs) {
+        let mark = if paren { format!("({letter}) ") } else { format!("{letter}. ") };
+        let found = (from..to).rev().find_map(|k| {
+            let c = &cs[k];
+            [". ", ": ", "? ", "! ", "; ", ".`$ "].iter().filter_map(|end| c.find(&format!("{end}{mark}")).map(|at| at + end.len())).min().map(|at| (k, at))
+        });
+        let Some((k, at)) = found else { break };
+        let (head, tail) = cs[k].split_at(at);
+        let (head, tail) = (head.trim_end().to_string(), tail.to_string());
+        cs[k] = head;
+        cs.insert(k + 1, tail);
+    }
+    let starts = part_starts(&cs);
+    if starts.is_empty() {
+        return body.to_string();
+    }
+    // (a line of a part's sentence apart: back into its paragraph)
+    let mut k = starts[0] + 1;
+    while k < cs.len() {
+        let begins_lower = cs[k].starts_with(|c: char| c.is_ascii_lowercase()) && part_mark(&cs[k]).is_none();
+        let open_end = !cs[k - 1].trim_end().ends_with(['.', '?', '!', ':']);
+        if begins_lower && open_end && wordy(&cs[k - 1]) && wordy(&cs[k]) {
+            let line = cs.remove(k);
+            let prev = &mut cs[k - 1];
+            prev.truncate(prev.trim_end().len());
+            prev.push(' ');
+            prev.push_str(&line);
+        } else {
+            k += 1;
+        }
+    }
+    format!("{}{}{}", &body[..lead], cs.join("\n\n"), &body[body.len() - tail..])
+}
+
+/// A problem's parts (see `parted`), each a container set in, its letter
+/// out in the room to its left, in the text's type, as the books set them: the problems'
+/// parts nest in the problems as the problems stand in their list.
+fn lettered(body: &str) -> String {
+    let cs = chunks(body.trim_end_matches('\n'));
+    let starts = part_starts(&cs);
+    if starts.is_empty() {
+        return body.to_string();
+    }
+    let open = format!("<div class=\"part\" style=\"padding-left:{PART}\">\n\n");
+    let mut out = String::with_capacity(body.len() + 256 * starts.len());
+    for (i, c) in cs.iter().enumerate() {
+        if i > 0 {
+            out.push_str("\n\n");
+        }
+        if starts.contains(&i) {
+            if i > starts[0] {
+                out.push_str("</div>\n\n");
+            }
+            let (at, _, _, len) = part_mark(c).unwrap();
+            let (head, mark, text) = (&c[..at], &c[at..at + len], &c[at + len + 1..]);
+            out.push_str(&open);
+            // (the problem's number on the line of part "a": out past the
+            // letter, the two side by side)
+            match head.find(HUNG_NUMBER) {
+                Some(n) => {
+                    out.push_str(&head[..n]);
+                    out.push_str(&format!("<b style=\"display:inline-block;width:{HANG};margin-left:-4.2em\">"));
+                    out.push_str(&head[n + HUNG_NUMBER.len()..]);
+                    out.push_str(&format!("<span style=\"display:inline-block;width:{PART}\">{mark}</span>"));
+                }
+                None => {
+                    out.push_str(head);
+                    out.push_str(&format!("<span style=\"display:inline-block;width:{PART};margin-left:-{PART}\">{mark}</span>"));
+                }
+            }
+            out.push_str(text);
+        } else {
+            out.push_str(c);
+        }
+    }
+    out.push_str("\n\n</div>");
     out
 }
 
@@ -2081,7 +2310,7 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
             render_note(n, &n.label, &mut s);
         }
     }
-    page_ends(&link_pages(&s, book), book)
+    parted(&page_ends(&link_pages(&s, book), book))
 }
 
 /// Write one `<slug>.md` per chapter into `dir` (plus `unplaced-notes.md`
@@ -2505,6 +2734,31 @@ mod tests {
         // (a problem ends before a heading too; a text without problems is as it was)
         assert!(hung(&format!("{HANG_OPEN}**2.1** a\n\n## Notes\n\nb\n")).ends_with("a\n\n</div>\n\n## Notes\n\nb\n"));
         assert_eq!(hung(&format!("a\n\n{HANG_CLOSE}b\n")), "a\n\nb\n");
+    }
+
+    #[test]
+    fn a_problems_parts_hang_their_letters() {
+        let part = |m: &str| format!("<span style=\"display:inline-block;width:{PART};margin-left:-{PART}\">{m}</span>");
+        let open = format!("<div class=\"part\" style=\"padding-left:{PART}\">\n\n");
+        // (parts as lines of one paragraph; a line of a part apart)
+        let marked = format!("{HANG_OPEN}**1.6** Prove:\n\na. one;<br>\nb. exp[A] in ket-bra form, where A is an operator\n\nwhose eigenvalues are known;\n\n```math\nx\n```\n\nc. three.\n\n{HANG_CLOSE}after\n");
+        let p = parted(&marked);
+        assert!(p.contains("a. one;\n\nb. exp[A] in ket-bra form, where A is an operator whose eigenvalues are known;\n\n```math"), "{p}");
+        let h = hung(&p);
+        assert!(h.contains(&format!("Prove:\n\n{open}{}one;\n\n</div>\n\n{open}{}exp[A]", part("a."), part("b."))), "{h}");
+        assert!(h.contains(&format!("```\n\n</div>\n\n{open}{}three.\n\n</div>\n\n</div>\n\nafter", part("c."))), "{h}");
+        // (part "a" run into the opening sentence; on the number's line)
+        let p = parted(&format!("{HANG_OPEN}**2.19** Do it algebraically. a. Construct it\n\nas large as possible.\n\nb. Then.\n"));
+        assert!(p.contains("algebraically.\n\na. Construct it as large as possible.\n\nb. Then."), "{p}");
+        let h = hung(&format!("{HANG_OPEN}<a id=\"problem-1.7\"></a>**1.7** (a) Consider.\n\n(b) Then.\n"));
+        assert!(h.contains(&format!("{open}<a id=\"problem-1.7\"></a><b style=\"display:inline-block;width:{HANG};margin-left:-4.2em\">1.7</b><span style=\"display:inline-block;width:{PART}\">(a)</span>Consider.")), "{h}");
+        // (a later part run into the part before it)
+        let p = parted(&format!("{HANG_OPEN}**5.11** Evaluate:\n\na. x.\n\nb. y.\n\nc. z for $`l = 4`$. d. w.\n\ne. v.\n"));
+        assert!(p.contains("c. z for $`l = 4`$.\n\nd. w.\n\ne. v."), "{p}");
+        // (one part only, or letters out of turn: as it was)
+        let one = format!("{HANG_OPEN}**3.1** Show it.\n\na. Only.\n");
+        assert_eq!(parted(&one), one);
+        assert!(!hung(&format!("{HANG_OPEN}**3.1** Show it.\n\nb. x.\n\nc. y.\n")).contains("class=\"part\""));
     }
 
     #[test]
