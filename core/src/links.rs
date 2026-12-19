@@ -866,6 +866,34 @@ fn problem_number(t: &str) -> Option<&str> {
 pub fn link_problems(chapters: &mut [Chapter]) {
     let mut target: HashMap<String, String> = HashMap::new();
     for ch in chapters.iter_mut() {
+        // A line of a problem taken for a heading: a short line on its own
+        // with space around it, "What is the magnetic moment associated
+        // with this current distribution?" under problem 11.1's formula. A
+        // heading under "Problems", a level deeper, with problems after it,
+        // ended the section there, and the problems after it were none. It
+        // is a paragraph of the problem.
+        let mut within: Option<usize> = None;
+        for k in 0..ch.blocks.len() {
+            let Block::Heading { level, text, .. } = &ch.blocks[k].block else { continue };
+            let (level, problems) = (*level, key(&plain(text)) == "problems");
+            if problems {
+                within = Some(level);
+                continue;
+            }
+            if within.is_none_or(|top| level <= top) {
+                within = None;
+                continue;
+            }
+            let next = ch.blocks[k + 1..].iter().find(|b| !matches!(b.block, Block::Anchor(_)));
+            let more = next.is_some_and(|b| match &b.block {
+                Block::Para(inl) => matches!(inl.iter().find(|x| !matches!(x, Inline::Anchor(_))), Some(Inline::Strong(t)) if t.split_whitespace().next().and_then(problem_number).is_some()),
+                _ => false,
+            });
+            if more {
+                let Block::Heading { text, .. } = std::mem::replace(&mut ch.blocks[k].block, Block::Anchor(String::new())) else { unreachable!() };
+                ch.blocks[k].block = Block::Para(text);
+            }
+        }
         // Problems that ran into the paragraph of the one before: a bold
         // problem number inside a paragraph of the Problems section starts
         // a new paragraph.
@@ -2434,6 +2462,26 @@ mod problem_tests {
         let mut out = Vec::new();
         link_problem_refs(t, &target, &mut out);
         crate::emit::render_inlines(&out)
+    }
+
+    #[test]
+    fn a_line_of_a_problem_taken_for_a_heading_is_a_paragraph_of_it() {
+        let blk = |block: Block| crate::Blk { block, page: 0, centered: false, goes_on: false, hangs: false };
+        let heading = |level: usize, t: &str| blk(Block::Heading { level, size: 10.0, id: String::new(), text: vec![Inline::Text(t.into())] });
+        let problem = |n: &str| blk(Block::Para(vec![Inline::Strong(format!("{n} Name")), Inline::Text(" Text.".into())]));
+        let mut chapters = vec![Chapter {
+            slug: "11-m".into(),
+            blocks: vec![heading(2, "Problems"), problem("11.1"), heading(4, "What is the moment?"), problem("11.2"), problem("11.3"), heading(2, "Notes"), heading(4, "A real one")],
+            ..Default::default()
+        }];
+        link_problems(&mut chapters);
+        let b = &chapters[0].blocks;
+        assert!(matches!(&b[2].block, Block::Para(t) if plain(t) == "What is the moment?"));
+        // (the problems after it are problems: each has its anchor)
+        let anchored = b.iter().filter(|x| matches!(&x.block, Block::Para(t) if matches!(t.first(), Some(Inline::Anchor(id)) if id.starts_with("problem-")))).count();
+        assert_eq!(anchored, 3);
+        // (a heading after the problems' section has ended stays one)
+        assert!(matches!(&b[6].block, Block::Heading { .. }));
     }
 
     #[test]
