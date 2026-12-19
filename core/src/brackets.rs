@@ -135,6 +135,23 @@ fn listed(t: &str) -> Option<String> {
         } else if x == '…' {
             out.push_str(" \\ldots");
             k += 1;
+        } else if x == '⋯' {
+            out.push_str(" \\cdots");
+            k += 1;
+        } else if x == '·' {
+            // (the dots of "and so on" drawn at the middle of the line,
+            // "· · ·": TeX's centred dots)
+            let mut e = k;
+            let mut dots = 0;
+            while e < c.len() && (c[e] == '·' || (c[e] == ' ' && dots > 0 && e + 1 < c.len() && c[e + 1] == '·')) {
+                dots += usize::from(c[e] == '·');
+                e += 1;
+            }
+            if dots != 3 {
+                return None;
+            }
+            out.push_str(" \\cdots");
+            k = e;
         } else if x == '.' {
             // (". . ." and "...": and so on; one full stop ends a sentence)
             let mut e = k;
@@ -424,6 +441,8 @@ fn figure_last(t: &str) -> Option<usize> {
 }
 
 /// Dots of "and so on" at the head of a text (". . .", "..."): their length.
+/// (Dots drawn at the middle of the line, "· · ·" or "⋯", count with
+/// `centred_first`.)
 fn dots_first(t: &str) -> Option<usize> {
     let lead = t.len() - t.trim_start_matches(' ').len();
     let (mut n, mut dots) = (lead, 0);
@@ -439,6 +458,16 @@ fn dots_first(t: &str) -> Option<usize> {
         return Some(lead + '…'.len_utf8());
     }
     (dots == 3).then_some(n)
+}
+
+/// Centred dots of "and so on" at the head of a text ("· · ·", "⋯"):
+/// their length.
+fn centred_first(t: &str) -> Option<usize> {
+    let lead = t.len() - t.trim_start_matches(' ').len();
+    if t[lead..].starts_with('⋯') {
+        return Some(lead + '⋯'.len_utf8());
+    }
+    t[lead..].starts_with("· · ·").then(|| lead + "· · ·".len())
 }
 
 /// The two sides of a sign, put together (for a whole paragraph): a
@@ -510,6 +539,9 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
                     t.replace_range(..n, "");
                 } else if let (true, Some(n)) = (ends_open(m) || m.trim_end().ends_with(','), dots_first(t)) {
                     *m = joined(m, if m.trim_end().ends_with(',') { "\\ldots" } else { "\\cdots" });
+                    t.replace_range(..n, "");
+                } else if let (true, Some(n)) = (ends_open(m) || m.trim_end().ends_with(','), centred_first(t)) {
+                    *m = joined(m, "\\cdots");
                     t.replace_range(..n, "");
                 }
             }
@@ -641,7 +673,7 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
             (Some(Inline::Math(a)), Some(Inline::Text(t)), Some(Inline::Math(b))) => listed(t).filter(|l| {
                 let plain = l.replace("\\text{h.c.}", "");
                 let names = !plain.contains(|c: char| c.is_ascii_digit() || ",;:".contains(c)) && (ends_open(a) || begins_open(b));
-                !plain.contains("\\text") && (l.contains("\\ldots") || names)
+                !plain.contains("\\text") && (l.contains("\\ldots") || l.contains("\\cdots") || names)
             }).map(|l| (2, l)),
             _ => None,
         };
@@ -779,6 +811,7 @@ mod tests {
         assert_eq!(sides(vec![t("in a "), m("( D + 1 ) -"), t("dimensional world")]), vec![t("in a "), m("( D + 1 )"), t("-dimensional world")]);
         assert_eq!(sides(vec![m("p_{1} + p_{2} \\to k_{1} + k_{2} +"), t(" . . . "), m("+ k_{n}"), t(". Then")]), vec![m("p_{1} + p_{2} \\to k_{1} + k_{2} + \\cdots + k_{n}"), t(". Then")]);
         assert_eq!(sides(vec![m("D + Ek^{2} +"), t(" . . . . The")]), vec![m("D + Ek^{2} + \\cdots"), t(" . The")]);
+        assert_eq!(sides(vec![m("D + Ek^{2} +"), t(" · · · . The")]), vec![m("D + Ek^{2} + \\cdots"), t(" . The")]);
         assert_eq!(sides(vec![m("m_{G} \\ll"), t(" "), m("( 1 0^{2 4} )^{- 1}")]), vec![m("m_{G} \\ll ( 1 0^{2 4} )^{- 1}")]);
         assert_eq!(sides(vec![t("for "), m("i = 1"), t(", 2, . . . "), m("n"), t(" we")]), vec![t("for "), m("i = 1 , 2 , \\ldots n"), t(" we")]);
         assert_eq!(sides(vec![m("m =- j , - j +"), t(" 1, . . . , "), m("j - 1 , j")]), vec![m("m =- j , - j + 1 , \\ldots , j - 1 , j")]);
@@ -812,6 +845,7 @@ mod tests {
     fn a_list_in_brackets_is_one_formula() {
         assert_eq!(mend(vec![t("labeled by "), m("( \\mu = 0"), t(", 1, 2, 3 ) with")]), vec![t("labeled by "), m("( \\mu = 0 , 1 , 2 , 3 )"), t(" with")]);
         assert_eq!(mend(vec![m("V(q_{1} , q_{2}"), t(", . . . , "), m("q_{N} )"), t(" is")]), vec![m("V(q_{1} , q_{2} , \\ldots , q_{N} )"), t(" is")]);
+        assert_eq!(mend(vec![m("V(q_{1} , q_{2}"), t(", · · · , "), m("q_{N} )"), t(" is")]), vec![m("V(q_{1} , q_{2} , \\cdots , q_{N} )"), t(" is")]);
         assert_eq!(mend(vec![m("24 \\to ( 8"), t(", 1"), m(") + ( 1"), t(", 3"), m(")"), t(".")]), vec![m("24 \\to ( 8 , 1 ) + ( 1 , 3 )"), t(".")]);
         assert_eq!(mend(vec![m("J_{i} (i = 1"), t(", 2, 3 or "), m("x , y , z )")]), vec![m("J_{i} (i = 1 , 2 , 3 \\text{ or } x , y , z )")]);
         assert_eq!(mend(vec![m("m( \\bar{\\psi}_{L} \\psi_{R} +"), t(" h.c."), m(")"), t(" is")]), vec![m("m( \\bar{\\psi}_{L} \\psi_{R} + \\text{h.c.} )"), t(" is")]);

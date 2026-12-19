@@ -540,6 +540,7 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         restore_epsilons(doc, path, parts);
         split_shifted(doc, parts);
         split_woven(doc, parts);
+        centred_dots(doc, parts);
     }
     if let Some(parts) = parts {
         // Lost big brackets are a TeX font problem; in books without
@@ -944,6 +945,92 @@ fn split_woven(doc: &mut Doc, parts: &[(usize, String)]) {
         }
         }
     }
+}
+
+/// Three full stops drawn higher than the letters of their line: the dots
+/// of "and so on" at the middle of the line, ⋯. Some books set them so in
+/// their text font (Zee: "J(x₁) ⋯ J(x_s)", "V(q̂₁, q̂₂, ⋯, q̂_N)", "+ ⋯ ]"),
+/// and set others on the line in the same formula ("dx₁ … dx_s"). The
+/// piece's box does not show it — the dots come in one piece with a comma
+/// or a bracket — but the drawing of the page has each glyph's own height.
+/// Dots a tenth of their size or more above the letters of their size on
+/// their line are written as centred dots, "· · ·" (TeX's own fonts have a
+/// sign of their own for them and are left alone).
+fn centred_dots(doc: &mut Doc, parts: &[(usize, String)]) {
+    let fonts = doc.fonts.clone();
+    let tex = |f: usize| fonts.get(f).is_none_or(|f| f.family.to_uppercase().starts_with("CM"));
+    if !doc.pages.iter().flat_map(|p| &p.lines).flat_map(|l| &l.spans).any(|s| !tex(s.font) && (s.text.contains(". . .") || s.text.contains("..."))) {
+        return;
+    }
+    let mut uses: Vec<Vec<Placed>> = Vec::new();
+    for (pages, svg) in parts {
+        let mut of_part = parse_svg_uses(svg);
+        of_part.resize_with(*pages, Vec::new);
+        uses.append(&mut of_part);
+    }
+    for (page, placed) in doc.pages.iter_mut().zip(uses) {
+        for li in 0..page.lines.len() {
+            for si in 0..page.lines[li].spans.len() {
+                let s = &page.lines[li].spans[si];
+                if tex(s.font) || !(s.text.contains(". . .") || s.text.contains("...")) {
+                    continue;
+                }
+                let size = fonts[s.font].size;
+                // each glyph of a piece, left to right, with its baseline
+                let glyphs = |p: &Span| -> Option<Vec<(f32, f32)>> {
+                    let mut v: Vec<(f32, f32)> = placed.iter().map(|g| (1.5 * g.x, 1.5 * g.y)).filter(|&(x, y)| x >= p.left - 1.5 && x < p.right() - 1.5 && y >= p.top && y <= p.bottom() + 2.0).collect();
+                    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    (v.len() == p.text.chars().filter(|c| !c.is_whitespace()).count()).then_some(v)
+                };
+                let Some(own) = glyphs(s) else { continue };
+                let chars: Vec<char> = s.text.chars().filter(|c| !c.is_whitespace()).collect();
+                // the baselines of the line's letters in the dots' size, near
+                // the dots' height (not a numerator or denominator)
+                let dot_y = own.iter().zip(&chars).filter(|(_, c)| **c == '.').map(|(g, _)| g.1).fold(f32::MIN, f32::max);
+                let mut bases: Vec<f32> = Vec::new();
+                for o in &page.lines[li].spans {
+                    if (fonts.get(o.font).map_or(0.0, |f| f.size) - size).abs() >= 0.5 || (o.left - s.left).abs() > 12.0 * size {
+                        continue;
+                    }
+                    let oc: Vec<char> = o.text.chars().filter(|c| !c.is_whitespace()).collect();
+                    let Some(og) = glyphs(o) else { continue };
+                    bases.extend(og.iter().zip(&oc).filter(|(g, c)| c.is_alphanumeric() && (g.1 - dot_y).abs() <= 0.4 * size).map(|(g, _)| g.1));
+                }
+                let Some(line_y) = bases.iter().copied().max_by_key(|&y| bases.iter().filter(|&&o| (o - y).abs() < 0.5).count()) else { continue };
+                let out = centre_dot_runs(&s.text, &own, line_y, size);
+                if out != s.text {
+                    page.lines[li].spans[si].text = out;
+                }
+            }
+        }
+    }
+}
+
+/// The runs of three full stops in `text` (glyphs `own`, one per character
+/// that is not a blank, with their baselines) that stand a tenth of `size`
+/// or more above `line_y`, as centred dots.
+fn centre_dot_runs(text: &str, own: &[(f32, f32)], line_y: f32, size: f32) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut at = Vec::new(); // index of each character's glyph
+    let mut g = 0;
+    for c in &chars {
+        at.push(if c.is_whitespace() { None } else { g += 1; Some(g - 1) });
+    }
+    let mut out = chars.clone();
+    let dots: Vec<usize> = (0..chars.len()).filter(|&i| chars[i] == '.').collect();
+    for w in dots.windows(3) {
+        // (three in a row, with nothing but blanks between them)
+        if !(w[0]..w[2]).all(|i| chars[i] == '.' || chars[i] == ' ') {
+            continue;
+        }
+        let raised = w.iter().all(|&i| at[i].is_some_and(|k| line_y - own[k].1 >= 0.1 * size));
+        if raised {
+            for &i in w {
+                out[i] = '·';
+            }
+        }
+    }
+    out.into_iter().collect()
 }
 
 /// Glyphs drawn over the letter they belong to: their place is where they
@@ -6141,6 +6228,16 @@ pub fn line_text(doc: &Doc, line: &Line) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dots_drawn_high_are_centred() {
+        // Zee p. 46: "q̂₂, ⋯ , q̂_N" — the dots 1.8 above the line of 10 pt
+        let own = [(0.0, 402.0), (4.0, 400.2), (8.0, 400.2), (12.0, 400.2), (16.0, 402.0)];
+        assert_eq!(centre_dot_runs(", . . . ,", &own, 402.0, 10.0), ", · · · ,");
+        // p. 569: "x₁x₂ … x_n" on the line
+        let own = [(0.0, 402.0), (4.0, 402.0), (8.0, 402.0)];
+        assert_eq!(centre_dot_runs(". . .", &own, 402.0, 10.0), ". . .");
+    }
 
     const XML: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE pdf2xml SYSTEM "pdf2xml.dtd">
