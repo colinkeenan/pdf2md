@@ -1853,6 +1853,12 @@ fn tex_mark(tex: &str) -> Option<(char, &str)> {
     (!rest.is_empty() && !rest.starts_with(['=', '&'])).then_some((letter, rest))
 }
 
+/// The places (keys of `second-` anchors) of the displayed formulas that
+/// `parted` made lines of a problem's parts: lines of the text, which the
+/// list of equations to check leaves out, as it leaves out every formula
+/// in a sentence.
+static LINED: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
 /// A displayed formula into which the conversion read the letters of
 /// parts set as lines "(a) formula" (Zangwill: "( a ) \nabla \cdot …",
 /// "\text{(b)} \quad …", or the rows of one aligned block): the parts as
@@ -1968,6 +1974,9 @@ fn parted_problem(body: &str) -> String {
             // to the head of its line)
             if i > 0 && cs[i - 1].starts_with("<a id=\"") && cs[i - 1].ends_with("\"></a>") && !cs[i - 1].contains('\n') {
                 let anchor = cs.remove(i - 1);
+                if let Some(key) = anchor.strip_prefix("<a id=\"second-").and_then(|k| k.strip_suffix("\"></a>")) {
+                    LINED.lock().unwrap().insert(key.to_string());
+                }
                 i -= 1;
                 cs[i].insert_str(0, &anchor);
             }
@@ -2559,7 +2568,8 @@ fn check_list(book: &Book) -> Option<String> {
                     // (not one the reader has corrected by hand)
                     let number = tag.as_ref().map(|t| format!(" \\tag{{{t}}}")).unwrap_or_default();
                     let corrected = rule_stays(&display(&format!("{}{number}", mend(latex)), math_form()));
-                    if let Some(reading) = s.doubt.as_ref().filter(|_| !corrected) {
+                    let lined = LINED.lock().unwrap().contains(&s.key);
+                    if let Some(reading) = s.doubt.as_ref().filter(|_| !corrected && !lined) {
                         let name = tag.as_ref().map_or("equation".to_string(), |t| format!("({t})"));
                         let at = page.as_ref().map(|p| format!(", {p}")).unwrap_or_default();
                         let other: String = display(&mend(&crate::ocr::tidy_reading(reading)), math_form()).trim_end().lines().map(|l| format!("  {l}\n")).collect();
