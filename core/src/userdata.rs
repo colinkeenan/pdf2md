@@ -100,6 +100,8 @@ impl UserData {
 }
 
 const EQ_FIX: &str = "<!-- pdf2md:fix ";
+/// How the number of a problem that hangs out begins (`emit::hung`).
+const HUNG_NUMBER: &str = "<b style=\"display:inline-block;width:";
 /// How a displayed equation's block opens and closes, in the two forms of
 /// math (see [`crate::emit::MathForm`]).
 const BLOCKS: [(&str, &str); 2] = [("```math\n", "\n```"), ("$$\n", "\n$$")];
@@ -190,6 +192,21 @@ fn without_marks(t: &str) -> String {
 /// The first words of a block of Markdown, without markup: what finds the
 /// block again in a new conversion.
 pub fn fingerprint(block: &str) -> String {
+    // (a problem's number that hangs out to the left of its text is
+    // written as a piece of HTML right before the text's first word,
+    // "<b …>1.33</b>In the main text" — see `emit::hung`; as converted it
+    // is a word of its own, "**1.33** In the main text", and the fixes are
+    // put back into the text as converted: without this a fix in a
+    // problem's first paragraph lost its place at the next conversion)
+    let hung = block.find(HUNG_NUMBER).and_then(|a| block[a..].find("</b>").map(|b| a + b + 4));
+    let spaced;
+    let block = match hung {
+        Some(end) => {
+            spaced = format!("{} {}", &block[..end], &block[end..]);
+            spaced.as_str()
+        }
+        None => block,
+    };
     let mut t = String::new();
     let mut rest = block;
     // drop tags, comments, link targets
@@ -1503,6 +1520,21 @@ mod tests {
         // (in book.md it is not listed a second time)
         let mut book = "# Chapter\n\nThe operator $`A`$ is real.\n".to_string();
         assert!(apply(&mut book, &d, None).is_empty());
+    }
+
+    #[test]
+    fn a_fix_in_a_problem_whose_number_hangs_out_is_redone() {
+        // (the file holds the number as HTML right before the first word;
+        // the text as converted has it as a word in bold)
+        let written = "<a id=\"problem-1.33\"></a><b style=\"display:inline-block;width:2.6em;margin-left:-2.6em\">1.33</b>In the main text we discussed <span class=\"fix\" data-was=\"J\" data-to=\"improve\" data-by=\"Claude\">T</span> on kets.\n";
+        let d = collect_file(written, &|_| None);
+        assert_eq!(d.fixes.len(), 1);
+        assert_eq!(fingerprint("<a id=\"problem-1.33\"></a>**1.33** In the main text we discussed J on kets."), d.fixes[0].paragraph);
+        let mut text = "<a id=\"problem-1.33\"></a>**1.33** In the main text we discussed J on kets.\n".to_string();
+        assert!(apply(&mut text, &d, None).is_empty());
+        assert!(text.contains("discussed <span class=\"fix\" data-was=\"J\""));
+        // (a name in bold behind the number)
+        assert_eq!(fingerprint("<b style=\"display:inline-block;width:2.6em;margin-left:-2.6em\">2.1</b>**Measuring B** Let"), fingerprint("**2.1 Measuring B** Let"));
     }
 
     #[test]
