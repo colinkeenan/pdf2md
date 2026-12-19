@@ -51,7 +51,7 @@ pub(crate) const BOLD_SCRIPT: &str = include_str!("math_bold.py");
 const VOTE_RULES: &str = "vote 1";
 /// A third reader, of another family, that confirms doubtful equations
 /// (see `math_confirm.py`).
-const CONFIRM_SCRIPT: &str = include_str!("math_confirm.py");
+pub(crate) const CONFIRM_SCRIPT: &str = include_str!("math_confirm.py");
 /// The reader and comparison a confirmation was made by (CONFIRM in
 /// math_confirm.py), on the first line of `KEY.confirm`.
 const CONFIRM_RULES: &str = "paddle 3";
@@ -887,7 +887,7 @@ fn python() -> Option<PathBuf> {
 /// The Python that has the third reader installed: `PDF2MD_CONFIRM_PYTHON`
 /// (set empty: no third reader), or the environment set up as the README
 /// describes. Without it nothing is confirmed, and nothing else changes.
-fn confirm_python() -> Option<PathBuf> {
+pub(crate) fn confirm_python() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("PDF2MD_CONFIRM_PYTHON") {
         return (!p.is_empty()).then(|| PathBuf::from(p));
     }

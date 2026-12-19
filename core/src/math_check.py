@@ -357,7 +357,7 @@ def labels_beside(t: str) -> str:
     return t
 
 
-def loose_symbols(t: str) -> list:
+def loose_symbols(t: str, braces: bool = False) -> list:
     """The symbols of a reading, one by one, without its bold and without
     the ways of writing that differ between recognizers (see `loose`)."""
     t = re.sub(BOLD, "", t).replace('"', "")
@@ -383,7 +383,7 @@ def loose_symbols(t: str) -> list:
     for a, b in SAME:
         # (a command's name ends where its letters end)
         t = re.sub(a + (r"(?![a-zA-Z])" if a[-1].isalpha() or (a.endswith(")") and not a.endswith("$)")) else ""), b, t)
-    return [tok for tok in m.canonical(t) if tok not in ".,;"]
+    return [tok for tok in m.canonical(t, braces) if tok not in ".,;"]
 
 
 def loose(t: str) -> str:
@@ -1139,7 +1139,7 @@ def vote(src: Path, dst: Path):
 # Equations built from the letters of a PDF's page (a TeX book): a second
 # reading, by the recognizer, of the place on the page each was built from.
 
-PLACES = "places 16"
+PLACES = "places 17"
 # pixels of a cut-out for each pixel of the page reader's measure (it has
 # 1.5 to a point: 216 dots to the inch, twice the size of an ebook's pictures)
 ZOOM = 2.0
@@ -1377,6 +1377,228 @@ def agree(rule: str, other: str) -> bool:
     return same_formula(re.sub(r"\\right\s*\\\}", "", rule), other) or same_formula(as_cases, other)
 
 
+# What takes how many things after it: an exponent or index one, a root
+# one, a fraction two, an accent one. (`grouped`)
+ARGUMENTS = {"\\frac": 2, "\\binom": 2, "\\sqrt": 1, "\\hat": 1, "\\bar": 1, "\\vec": 1, "\\tilde": 1, "\\dot": 1, "\\ddot": 1, "\\dddot": 1, "\\check": 1, "\\breve": 1,
+             "\\acute": 1, "\\grave": 1, "\\mathring": 1, "\\underline": 1, "\\overbrace": 1, "\\underbrace": 1, "\\overleftarrow": 1, "\\overleftrightarrow": 1, "\\not": 1, "^": 1, "_": 1}
+
+
+def grouped(t: str) -> str:
+    """A formula's letters and signs in order, as `loose` gives them, with
+    what stands inside what: each exponent, index, root, accent and half
+    of a fraction with its extent in marks, "x^⟦ab⟧c". `loose` drops every
+    brace, so "x^{a}b" and "x^{ab}" are one formula to it, and so are a
+    root over one letter and over three: it compares two readers of
+    pictures, which err in letters. Here the rules' formula is compared,
+    and where the rules err is in how far an exponent or a root reaches."""
+    names = set(WRITTEN) | set(ARGUMENTS) | set(re.findall(r"\\[a-zA-Z]+", t)) | {"\\B"}
+    toks = ["'" if x == "\\prime" else x for x in apart(loose_symbols(t, braces=True), names)]
+    pos = 0
+
+    def item() -> str:
+        nonlocal pos
+        if pos >= len(toks):
+            return ""
+        x = toks[pos]
+        pos += 1
+        if x == "{":
+            return row(True)
+        if x == "}":
+            pos -= 1
+            return ""
+        if x == "\\sqrt" and pos < len(toks) and toks[pos] == "[":
+            end = pos
+            while end < len(toks) and toks[end] != "]":
+                end += 1
+            degree = "".join(toks[pos + 1 : end])
+            pos = end + 1
+            return "\\sqrt[" + degree + "]⟦" + item() + "⟧"
+        if x in ARGUMENTS:
+            return x + "".join("⟦" + item() + "⟧" for _ in range(ARGUMENTS[x]))
+        return x
+
+    def row(inner: bool) -> str:
+        nonlocal pos
+        out = []
+        while pos < len(toks):
+            if toks[pos] == "}":
+                pos += 1
+                if inner:
+                    break
+                continue
+            out.append(item())
+        return "".join(out)
+
+    s = row(False)
+    # (a conjugate's star, which `loose` drops; a prime written as an
+    # exponent; an index and a prime, an exponent and an index on one
+    # thing: in either order)
+    s = s.replace("^⟦*⟧", "").replace("*", "")
+    s = re.sub(r"\^⟦('+)⟧", r"\1", s)
+    s = re.sub(r"('+)(_⟦[^⟦⟧]*⟧)", r"\2\1", s)
+    return re.sub(r"(\^⟦[^⟦⟧]*⟧)(_⟦[^⟦⟧]*⟧)", r"\2\1", s)
+
+
+def same_grouped(a: str, b: str) -> bool:
+    try:
+        return grouped(tidy(a)) == grouped(tidy(b))
+    except Exception:
+        return False
+
+
+GREEK = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega ell imath jmath hbar"
+LETTER = re.compile(r"[A-Za-z0-9]|\\(?:" + GREEK.replace(" ", "|") + r")")
+DOTS = {"\\dot", "\\ddot", "\\dddot"}
+
+
+def lettered(rule: str, other: str) -> str:
+    """A reading of a place's picture with the PDF's letters: where it has
+    one letter or figure for another that the rules' formula has at that
+    place, the rules' is written. The PDF names its letters; a reader of
+    pictures guesses at them ("v" for Zangwill's υ in 319 places of the
+    equations judged by hand, "c" for e, "l" for 1 — and in one place of
+    all those was the reader's letter the page's). So with the dots over
+    a letter, one, two or three: they are glyphs the PDF has, and both
+    readers count the three of a third derivative as two. Not signs,
+    brackets or what a formula is built of: those the rules get wrong
+    too."""
+    import difflib
+
+    names = set(WRITTEN) | DOTS
+    for t in (rule, other):
+        names.update(re.findall(r"\\[a-zA-Z]+", t))
+    try:
+        mine, its = apart(loose_symbols(tidy(rule)), names), apart(loose_symbols(other), names)
+    except Exception:
+        return other
+    edits = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, its, mine, autojunk=False).get_opcodes():
+        if op != "replace" or i2 - i1 != j2 - j1:
+            continue
+        for k in range(i2 - i1):
+            was, to = its[i1 + k], mine[j1 + k]
+            if was == to or not ((LETTER.fullmatch(was) and LETTER.fullmatch(to)) or (was in DOTS and to in DOTS)):
+                continue
+            where = symbol_places(other, was)
+            if len(where) != its.count(was):
+                return other
+            edits.append((where[its[: i1 + k].count(was)], to))
+    out = other
+    for (a, b), to in sorted(edits, reverse=True):
+        # (a command's name ends where its letters end)
+        gap = " " if to[-1].isalpha() and to.startswith("\\") and out[b : b + 1].isalpha() else ""
+        out = out[:a] + to + gap + out[b:]
+    return out
+
+
+ACCENTS = set("\\dot \\ddot \\dddot \\hat \\tilde \\vec \\check \\breve \\acute \\grave \\mathring \\bar \\underline".split())
+LABELS = r"\\(?:substack|underset|overset|stackrel|underbrace|overbrace)(?![a-zA-Z])|\\x(?:right|left)arrow\s*\["
+DELIMS = set("( ) [ ] | \\{ \\} \\langle \\rangle".split())
+ADDED = DELIMS | {"\\sqrt", "\\dots", "'", "\\prime"}
+
+
+def pieces(t: str):
+    """The letters and signs of a formula, each with how often it occurs,
+    as `signs` counts them, but each command by itself (`apart`)."""
+    import collections
+
+    names = set(WRITTEN) | ACCENTS | set(re.findall(r"\\[a-zA-Z]+", t))
+    return collections.Counter(tok for tok in apart(m.canonical(tidy(t)), names) if tok not in STRUCTURE)
+
+
+def as_formula(raw: str) -> str:
+    """The third reader's answer as a formula alone: without the display
+    marks around it and without the equation's number."""
+    t = raw.strip()
+    t = re.sub(r"^\\\[|\\\]$", "", t).strip()
+    t = re.sub(r"^\$\$?|\$\$?$", "", t).strip()
+    return re.sub(r"\\tag\s*\{[^{}]*\}", "", t).strip()
+
+
+def shows(rule: str, read: str) -> bool:
+    """Does a reading show the formula the rules built, down to what
+    stands inside what? Where the two are the same formula to `agree` by
+    their letters and signs in order, the exponents, roots and fractions
+    must reach as far in both; where `agree` passes a known misreading
+    (columns read as fractions, a stroke through a letter), that is
+    enough. And a formula that is the same in its grouping is the same,
+    whatever `loose` makes of how its indices are written
+    ("L^{\\nu}{}_{\\mu}" and "L_{\\ \\mu}^{\\nu}")."""
+    if same_grouped(rule, read) or same_grouped(columns_as_fractions(rule), read):
+        return True
+    return agree(rule, read) and not same_formula(rule, read) and not same_formula(columns_as_fractions(rule), read)
+
+
+def may_take(rule: str, taken: str) -> bool:
+    """May a reading that two readers of different families agree on be
+    written in place of the rules' formula? Counted on the equations
+    judged by hand (295 corrected, 657 confirmed), and each kind of
+    change looked at against the pictures:
+
+    * the same letters and figures, each as often: a letter the rules
+      lack or have too many is a word of the text beside the place
+      ("and", "as"), or a limit both readers invent ("∑_i^i");
+    * the same accents: both readers take a speck over a letter for a dot
+      and an underline for a bar;
+    * the same labels over and under (`\\underset`, `\\underbrace`, an
+      arrow's label below it): the rules place those by where they stand;
+    * no sign lost but a bracket or bar, none gained but a bracket, a bar,
+      a root sign, dots or a prime: those are drawn or pieced together,
+      and the rules lose them; a minus, an equals sign, a box are glyphs
+      the PDF names;
+    * what only the page can say (`marks`), the stars, the matrices and
+      the fractions of fractions as in a reading taken before."""
+    try:
+        mine, its = pieces(rule), pieces(taken)
+    except Exception:
+        return False
+    gone, new = mine - its, its - mine
+    if any(k in ACCENTS or LETTER.fullmatch(k) for k in list(gone) + list(new)):
+        return False
+    if any(k not in DELIMS for k in gone) or any(k not in ADDED for k in new):
+        return False
+    if len(re.findall(LABELS, rule)) != len(re.findall(LABELS, taken)):
+        return False
+    stars = lambda t: len(re.findall(r"\*|\\(?:ast|star)(?![a-zA-Z])", t))
+    if marks(rule) != marks(taken) or stars(rule) != stars(taken):
+        return False
+    depth = 0
+    for c in re.sub(r"\\[{}]", "", taken):
+        depth += (c == "{") - (c == "}")
+        if depth < 0:
+            return False
+    (grids, stacked), (its_grids, its_stacked) = shape(rule), shape(taken)
+    return depth == 0 and grids == its_grids and its_stacked <= stacked
+
+
+def third(rule: str, readings, read: str):
+    """The verdict on a place where the page reader's recognizer read
+    another formula than the rules built, with a third reader's reading of
+    the same picture (PaddleOCR-VL: of another family, it errs in other
+    places). `readings`: the recognizer's, at its two sizes, each with
+    whether it had to be closed.
+
+      same   the third reader shows the rules' formula (`shows`), its
+             letters taken from the PDF (`lettered`)
+      take   it shows another formula, a reading of the recognizer shows
+             that formula too, down to what stands inside what, and it
+             may be taken (`may_take`): that reading, with the PDF's
+             letters — never the third reader's own LaTeX
+      check  anything else"""
+    if not read.strip():
+        return "check", ""
+    read = lettered(rule, read)
+    if shows(rule, read):
+        return "same", ""
+    for reading, closed in readings:
+        if not reading or closed:
+            continue
+        reading = lettered(rule, with_shapes(rule, reading))
+        if same_formula(read, reading) and same_grouped(read, reading) and may_take(rule, reading):
+            return "take", reading
+    return "check", ""
+
+
 def page_picture(pdf: str, page: int, state: dict) -> Image.Image:
     """A page of the PDF as a picture, at the size the cut-outs are made
     (the last few pages are kept: equations come page by page)."""
@@ -1453,7 +1675,15 @@ def places(pdf: str, jobs_file: str, dst: Path):
              differ: to be looked at. A reading that the recognizer
              broke off is listed closed (see `finished`), so that it
              can be typeset
-      unread it gave no formula (words, or nothing)"""
+      unread it gave no formula (words, or nothing)
+
+    A place left to check is shown to a third reader, where one is
+    installed (`math_confirm.py --read`, in its own environment, between
+    two runs of this): the first run lays the place's picture out in the
+    folder PDF2MD_THIRD names, the second finds KEY.paddle and settles
+    what it can (`third`): "same" where the third reader shows the rules'
+    formula, "take" where it and the recognizer show one other formula
+    that may be taken."""
     jobs = []
     for line in open(jobs_file, encoding="utf-8"):
         f = line.rstrip("\n").split("\t")
@@ -1469,7 +1699,10 @@ def places(pdf: str, jobs_file: str, dst: Path):
     # (where it reads other than the rules built: once more, larger)
     differs = [j for j in jobs if (o := reading(j, "surya")) is not None and not agree(j["rule"], o)]
     read_places(pdf, [j for j in differs if not (dst / f"{j['key']}.surya3").exists()], dst, "surya3", 1.5, state)
-    counts = {"same": 0, "take": 0, "check": 0, "unread": 0}
+    counts = {"same": 0, "take": 0, "check": 0, "unread": 0, "confirmed": 0, "agreed": 0}
+    # PDF2MD_THIRD: where to lay out the pictures of the places a third
+    # reader is to see (it runs in an environment of its own, after this)
+    pending = Path(os.environ["PDF2MD_THIRD"]) if os.environ.get("PDF2MD_THIRD") else None
     for j in jobs:
         other = reading(j, "surya")
         # (one thing written on and on, "+ \\mu + \\mu + …" for a row of
@@ -1496,9 +1729,27 @@ def places(pdf: str, jobs_file: str, dst: Path):
                 verdict = "take" if twice and 0.6 * mine <= its <= 1.6 * mine else "check"
             else:
                 verdict = "take" if twice and signs(j["rule"]) == signs(other) and marks(j["rule"]) == marks(other) and grids == other_grids and other_stacked <= stacked else "check"
+                # (what the two could not settle goes to a third reader, of
+                # another family: its reading of the place, where it has
+                # been shown it; else the place's picture is laid out for it)
+                seen = dst / f"{j['key']}.paddle"
+                if verdict == "check" and seen.exists():
+                    again_raw = dst / f"{j['key']}.surya3"
+                    again_closed = again_raw.exists() and as_latex(again_raw.read_text()) is None
+                    how, taken = third(j["rule"], [(other, broken), (again and with_shapes(j["rule"], again), again_closed)], as_formula(seen.read_text()))
+                    if how == "same":
+                        verdict = "same"
+                        counts["confirmed"] += 1
+                    elif how == "take":
+                        verdict, other = "take", taken
+                        counts["agreed"] += 1
+                elif verdict == "check" and pending is not None:
+                    pending.mkdir(parents=True, exist_ok=True)
+                    cut_out(pdf, j, state).save(pending / f"{j['key']}.png")
         counts[verdict] += 1
         (dst / f"{j['key']}.second").write_text(f"{verdict}\n{j['stamp']}\n{other or ''}\n")
-    print(f"  {len(jobs)} equations built from the page's letters: {counts['same']} read the same by the recognizer, {counts['take']} written as it read them, {counts['check']} listed to check, {counts['unread']} not read", file=sys.stderr, flush=True)
+    third_said = f" (the third reader confirmed {counts['confirmed']} and bore out {counts['agreed']} readings)" if counts["confirmed"] + counts["agreed"] else ""
+    print(f"  {len(jobs)} equations built from the page's letters: {counts['same']} read the same by the recognizer, {counts['take']} written as it read them, {counts['check']} listed to check, {counts['unread']} not read{third_said}", file=sys.stderr, flush=True)
 
 
 def main():

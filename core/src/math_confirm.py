@@ -2,6 +2,7 @@
 """A third reader, of another family, to confirm doubtful equations.
 
     math_confirm.py PENDING CACHE
+    math_confirm.py --read PENDING CACHE   (only read: CACHE/NAME.paddle)
 
 PENDING holds, for each equation the two readings differ in: NAME.png (its
 picture), NAME.tex (the reading that is written) and NAME.stamp (a mark of
@@ -122,7 +123,12 @@ def verdict(written: str, read: str, earlier: list, mc):
 
 
 def main():
-    pending, cache = Path(sys.argv[1]), Path(sys.argv[2])
+    # --read: the pictures are read and nothing is judged here (the places
+    # of a PDF that holds text: `math_check.py` judges them, by the PDF's
+    # letters). A picture it cannot read gets an empty reading, so that
+    # it is not laid out again at every conversion.
+    only_read = len(sys.argv) > 3 and sys.argv[1] == "--read"
+    pending, cache = (Path(sys.argv[2]), Path(sys.argv[3])) if only_read else (Path(sys.argv[1]), Path(sys.argv[2]))
     files = sorted(pending.glob("*.png"))
     todo = [f for f in files if not (cache / f"{f.stem}.paddle").exists()]
     if todo:
@@ -150,7 +156,11 @@ def main():
                 (cache / f"{f.stem}.paddle").write_text(processor.decode(ids))
             except Exception as e:  # (one picture it cannot read: that equation stays unconfirmed)
                 print(f"{f.stem}: {e!r}"[:200], file=sys.stderr, flush=True)
+                if only_read:
+                    (cache / f"{f.stem}.paddle").write_text("")
         print(f"checking {len(todo)}/{len(todo)}", file=sys.stderr, flush=True)
+    if only_read:
+        return
     # the comparison is the converter's own, of two readings of one picture
     import math_check as mc
 

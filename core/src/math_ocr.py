@@ -1018,9 +1018,11 @@ def as_picture(dst, f):
         (dst / f"{f.stem}.{ext}").unlink(missing_ok=True)
 
 
-def canonical(t: str) -> list:
+def canonical(t: str, braces: bool = False) -> list:
     """LaTeX reduced to what changes the formula: no spacing commands,
-    \\left/\\right or sizes, optional braces; one bold style; as tokens."""
+    \\left/\\right or sizes, optional braces; one bold style; as tokens.
+    `braces`: the braces stay (what stands inside what, see `grouped` in
+    `math_check.py`)."""
     # (the equation's number, which one reading may have and the other not;
     # also as text behind the formula, "\\text{, (1.51)}", its comma kept)
     t = re.sub(r"\\tag\{[^{}]*\}", "", t)
@@ -1064,7 +1066,9 @@ def canonical(t: str) -> list:
     t = re.sub(r"\^\{?((?:\\prime)+)\}?", lambda m: "'" * m.group(1).count("prime"), t)
     t = re.sub(r"\{([^{}\\])\}", r"\1", t)
     t = re.sub(r"\\(mathbf|boldsymbol|bf|mathbit|pmb)", r"\\B", t)
-    t = t.replace("\\ldots", "\\dots").replace("\\cdots", "\\dots").replace("{", "").replace("}", "")
+    t = t.replace("\\ldots", "\\dots").replace("\\cdots", "\\dots")
+    if not braces:
+        t = t.replace("{", "").replace("}", "")
     return re.findall(r"\\[a-zA-Z]+|.", t)
 
 

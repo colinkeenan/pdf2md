@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 /// The rules by which a verdict is reached (here and in `math_check.py`):
 /// a verdict made by older rules is made again from the readings kept.
-const RULES: &str = "places 16";
+const RULES: &str = "places 17";
 
 /// What became of an equation's second reading.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -115,7 +115,13 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
         let (verdict, stamped, reading) = (lines.next()?, lines.next()?, lines.next().unwrap_or(""));
         (stamped == stamp).then(|| (verdict.to_string(), reading.trim().to_string()))
     };
-    let todo: Vec<usize> = (0..jobs.len()).filter(|&i| verdict(&jobs[i].0, &jobs[i].3).is_none()).collect();
+    // (a third reader, where one is installed: a place left to check that
+    // it has not been shown is judged again, with its reading. Not a
+    // formula with a glyph the PDF does not name: there its letters, by
+    // which the third reading is judged, are not sure)
+    let third = crate::ocr::confirm_python();
+    let unseen = |i: usize| third.is_some() && !dir.join(format!("{}.paddle", jobs[i].0)).exists() && !eqs[i].0.contains('\u{fffd}');
+    let todo: Vec<usize> = (0..jobs.len()).filter(|&i| verdict(&jobs[i].0, &jobs[i].3).is_none_or(|(v, _)| v == "check" && unseen(i))).collect();
     // (without the recognizer the equations not yet read stay as the rules
     // built them)
     if let (false, Some(py)) = (todo.is_empty(), crate::scan::python()) {
@@ -127,7 +133,7 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
             })
             .collect();
         let file = dir.join(format!("jobs-{print:016x}.tsv"));
-        if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&file, list).is_ok() {
+        if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&file, &list).is_ok() {
             let unread = todo.iter().filter(|&&i| !dir.join(format!("{}.surya", jobs[i].0)).exists()).count();
             if unread > 0 {
                 eprintln!("Reading {unread} displayed equations a second time, with the page reader's recognizer…");
@@ -136,11 +142,44 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
             let _ = std::fs::write(&script, crate::ocr::CHECK_SCRIPT);
             let _ = std::fs::write(dir.join("math_ocr.py"), crate::ocr::SCRIPT);
             crate::progress::report(crate::progress::Step::Check, 0, todo.len());
-            let ok = crate::ocr::run_recognizer(std::process::Command::new(&py).arg(&script).arg("--places").arg(pdf).arg(&file).arg(&dir));
-            let _ = std::fs::remove_file(&file);
+            // (the pictures of the places left to check are laid out for
+            // the third reader, in a folder of this PDF's own: several
+            // PDFs may be converted at once)
+            let pending = dir.join(format!("pending-third-{print:016x}"));
+            let _ = std::fs::remove_dir_all(&pending);
+            let places = |jobs: &Path, lay_out: bool| {
+                let mut cmd = std::process::Command::new(&py);
+                cmd.arg(&script).arg("--places").arg(pdf).arg(jobs).arg(&dir);
+                if lay_out {
+                    cmd.env("PDF2MD_THIRD", &pending);
+                } else {
+                    cmd.env_remove("PDF2MD_THIRD");
+                }
+                crate::ocr::run_recognizer(&mut cmd)
+            };
+            let ok = places(&file, third.is_some());
             if !ok {
                 eprintln!("The second reading failed; the equations it did not reach are as the rules built them.");
             }
+            let shown: Vec<String> = std::fs::read_dir(&pending)
+                .map(|d| d.flatten().filter_map(|e| e.file_name().to_str()?.strip_suffix(".png").map(str::to_string)).collect())
+                .unwrap_or_default();
+            if let (false, Some(third)) = (shown.is_empty(), &third) {
+                eprintln!("Showing {} equations the two readings differ in to a third reader…", shown.len());
+                let reader = dir.join("math_confirm.py");
+                let _ = std::fs::write(&reader, crate::ocr::CONFIRM_SCRIPT);
+                if crate::ocr::run_recognizer(std::process::Command::new(third).arg(&reader).arg("--read").arg(&pending).arg(&dir)) {
+                    // (… and those places are judged again, with its readings)
+                    let again: String = list.lines().filter(|l| l.split('\t').next().is_some_and(|k| shown.iter().any(|s| s == k))).map(|l| format!("{l}\n")).collect();
+                    if std::fs::write(&file, again).is_ok() {
+                        places(&file, false);
+                    }
+                } else {
+                    eprintln!("The third reader failed; those equations stay on the list to check.");
+                }
+            }
+            let _ = std::fs::remove_dir_all(&pending);
+            let _ = std::fs::remove_file(&file);
         }
     }
     for (i, (latex, place)) in eqs.iter_mut().enumerate() {
