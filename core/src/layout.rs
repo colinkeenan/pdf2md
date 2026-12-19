@@ -5098,8 +5098,22 @@ fn group_lines(
         // line are of that line)
         let shared = |a: &Span, b: &Span| a.bottom().min(b.bottom()) - a.top.max(b.top);
         let begins = !half && company.is_some_and(|c| best.is_none_or(|(k, _)| c + 1 > groups[k].iter().filter(|p| size_of(p) >= 0.85 * size_of(&groups[k][0]) && shared(p, &s) <= shared(p, &groups[k][0])).count()));
+        // (a piece of words that only grazes a line, the box of a tall
+        // bracket reaching down into its own: the last words of a paragraph,
+        // "(dimensionless).", on a page with a heading, where every piece
+        // of the text's size waits here, is a line of its own)
+        let words = s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3);
+        // (… a sign that heads its line, not words: the big numeral of a
+        // chapter's title has the title's words beside it, which it may
+        // only touch, and they are of its line)
+        let grazes = best.is_some_and(|(k, overlap)| {
+            let main = &groups[k][0];
+            let sign = !main.text.chars().any(char::is_alphanumeric);
+            sign && s.top > main.top && overlap < 0.2 * s.height.min(main.height)
+        });
         match (in_begun, best) {
             (Some(k), _) => groups[k].push(s),
+            (None, _) if words && grazes && company.is_none() => groups.push(vec![s]),
             (None, _) if begins => {
                 begun.push(groups.len());
                 groups.push(vec![s]);
