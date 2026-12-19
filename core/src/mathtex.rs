@@ -3124,7 +3124,8 @@ fn tidy(s: &str) -> String {
     let s = s.replace("-\\to ", "\\longrightarrow ").replace("- \\to ", "\\longrightarrow ");
     let s = if let Some(head) = s.strip_suffix("-\\to") { format!("{head}\\longrightarrow") } else { s };
     // (and the long double arrows, an equals sign run into "⇒", "⇐" into "⇒")
-    let s = s.replace("= \\Rightarrow", "\\Longrightarrow").replace("\\Leftarrow \\Rightarrow", "\\Longleftrightarrow").replace("\\Leftarrow\\Rightarrow", "\\Longleftrightarrow");
+    // (with no space between them where the two signs touch, "=\\Rightarrow")
+    let s = s.replace("= \\Rightarrow", "\\Longrightarrow").replace("=\\Rightarrow", "\\Longrightarrow").replace("\\Leftarrow=", "\\Longleftarrow").replace("\\Leftarrow \\Rightarrow", "\\Longleftrightarrow").replace("\\Leftarrow\\Rightarrow", "\\Longleftrightarrow");
     // (the arrow over a derivative that acts to its left, or to its right:
     // TeX draws it of an arrow's head and a minus sign)
     let s = s.replace("\\partial \\leftarrow - {}_{", "\\overleftarrow{\\partial}_{").replace("\\partial \\leftarrow -", "\\overleftarrow{\\partial}");
