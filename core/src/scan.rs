@@ -4237,9 +4237,9 @@ fn toc(blks: &mut Vec<Blk>, pi: usize, entries: Vec<TocEntry>, anchor: &mut Opti
         }
     }
     if let Some(a) = anchor.take() {
-        blks.push(Blk { block: Block::Anchor(a), page: pi, centered: false, goes_on: false });
+        blks.push(Blk { block: Block::Anchor(a), page: pi, centered: false, goes_on: false, hangs: false });
     }
-    blks.push(Blk { block: Block::Toc(entries), page: pi, centered: false, goes_on: false });
+    blks.push(Blk { block: Block::Toc(entries), page: pi, centered: false, goes_on: false, hangs: false });
 }
 
 /// The contents of a scanned book whose own pages of contents could not
@@ -4359,7 +4359,7 @@ fn contents_from_headings(blks: &mut Vec<Blk>, labels: &[Option<String>], pages:
             placed = b.page + 1;
             let (a, z) = (starts[b.page - from], starts[b.page - from + 1]);
             if a < z {
-                kept.push(Blk { block: Block::Toc(entries[a..z].to_vec()), page: b.page, centered: false, goes_on: false });
+                kept.push(Blk { block: Block::Toc(entries[a..z].to_vec()), page: b.page, centered: false, goes_on: false, hangs: false });
             }
         }
     }
@@ -4641,7 +4641,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
         let all_centered = centered_page(page);
         let push = |blks: &mut Vec<Blk>, block: Block| {
             let centered = all_centered && !matches!(block, Block::Anchor(_));
-            blks.push(Blk { block, page: pi, centered, goes_on: false })
+            blks.push(Blk { block, page: pi, centered, goes_on: false, hangs: false })
         };
         // where the lines of this page end at the latest
         let (_, right) = margins(page, measure);
@@ -4745,7 +4745,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 if let Some(a) = anchor.take() {
                     push(&mut blks, Block::Anchor(a));
                 }
-                blks.extend(mark.map(|block| Blk { block, page: pi, centered: false, goes_on: false }));
+                blks.extend(mark.map(|block| Blk { block, page: pi, centered: false, goes_on: false, hangs: false }));
                 first_text = false;
                 continue;
             };
@@ -4759,7 +4759,7 @@ fn build(pages: &[PageRead], book: &str) -> Scan {
                 }
                 for text in entries(b) {
                     if has_words(&text) {
-                        blks.push(Blk { block: Block::Item { level: 0, text }, page: pi, centered: false, goes_on: false });
+                        blks.push(Blk { block: Block::Item { level: 0, text }, page: pi, centered: false, goes_on: false, hangs: false });
                     }
                 }
                 first_text = false;
@@ -5363,7 +5363,7 @@ mod tests {
 
     #[test]
     fn a_heading_has_its_number_from_the_contents() {
-        let heading = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false };
+        let heading = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false, hangs: false };
         let mut blks = vec![
             heading("Chapter 5: Angular Momentum", CHAPTER),
             heading("5.6 Spin", SECTION),
@@ -6054,7 +6054,7 @@ mod tests {
         assert_eq!(tex(vec![w(", "), Inline::Emph("n".into()), w(" is an integer with "), m("n > 2"), w(", (1.1)")]), ", \\quad n \\text{ is an integer with }n > 2,");
         assert_eq!(tex(vec![w("(for even states), (4.109)")]), "\\text{(for even states)},");
         // a row read twice, as an equation of its own: it goes
-        let eq = |latex: &str, tag: Option<&str>| Blk { block: Block::Equation { latex: latex.into(), tag: tag.map(Into::into), source: None, place: None }, page: 3, centered: false, goes_on: false };
+        let eq = |latex: &str, tag: Option<&str>| Blk { block: Block::Equation { latex: latex.into(), tag: tag.map(Into::into), source: None, place: None }, page: 3, centered: false, goes_on: false, hangs: false };
         let table = "\\begin{aligned}\na &= b, \\qquad (2.378) \\\\\nc &= d. \\qquad (2.379)\n\\end{aligned}";
         for mut blks in [vec![eq(table, None), eq("c = d.", Some("2.379"))], vec![eq("c = d.", Some("2.379")), eq(table, None)]] {
             drop_repeated_rows(&mut blks);

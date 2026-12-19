@@ -1650,10 +1650,64 @@ pub const PANEL: &str = "<div class=\"panel\" style=\"background:#8882;padding:0
 pub const BAR_PANEL: &str = "<div class=\"panel\" style=\"border-left:3px solid #8889;padding:0.1em 0 0.1em 0.7em;margin:1em 0\">\n\n";
 const PANEL_END: &str = "</div>\n\n";
 
+const HANG_OPEN: char = '\u{8}';
+const HANG_CLOSE: char = '\u{e}';
+/// How far a problem's text is set in from its number that hangs out.
+const HANG: &str = "2.6em";
+
+/// The problems of a text whose numbers hang out to the left of their
+/// text, as the book sets them (see `Blk::hangs`), each marked where it
+/// begins: each as a container around ordinary Markdown, set in, its
+/// number out in the room to its left. A problem goes on to the next, or
+/// to a heading, or to the end of the text. Where HTML is not shown as
+/// such (GitHub keeps no style), the number stands before the text as
+/// before.
+fn hung(text: &str) -> String {
+    if !text.contains(HANG_OPEN) {
+        return text.replace(HANG_CLOSE, "");
+    }
+    let open = format!("<div class=\"problem\" style=\"padding-left:{HANG}\">\n\n");
+    let mut out = String::with_capacity(text.len() + 2048);
+    let mut parts = text.split(HANG_OPEN);
+    out.push_str(&parts.next().unwrap_or("").replace(HANG_CLOSE, ""));
+    for part in parts {
+        // (it ends before a heading of any level, or where its chapter's
+        // text ends)
+        let end = [part.find("\n#").map(|at| at + 1), part.find(HANG_CLOSE)].into_iter().flatten().min().unwrap_or(part.len());
+        let (body, after) = part.split_at(end);
+        let body = body.trim_start_matches('\n');
+        // (its number, the first word set in bold: out to the left; a name
+        // set in bold with it, "2.1 Measuring B", stays in bold at the head
+        // of the text)
+        let number = body.find("**").and_then(|a| {
+            let b = body[a + 2..].find("**")? + a + 2;
+            let bold = &body[a + 2..b];
+            let (n, name) = bold.split_once(' ').map_or((bold, ""), |(n, name)| (n, name.trim()));
+            (a < 200 && n.contains(|c: char| c.is_ascii_digit()) && body[..a].matches('<').count() == body[..a].matches('>').count()).then_some((a, b + 2, n, name))
+        });
+        let body = match number {
+            Some((a, b, n, name)) => {
+                let name = if name.is_empty() { String::new() } else { format!("**{name}** ") };
+                format!("{}<b style=\"display:inline-block;width:{HANG};margin-left:-{HANG}\">{n}</b>{name}{}", &body[..a], body[b..].trim_start_matches(' '))
+            }
+            None => body.to_string(),
+        };
+        if !out.is_empty() && !out.ends_with("\n\n") {
+            out.push_str(if out.ends_with('\n') { "\n" } else { "\n\n" });
+        }
+        out.push_str(&open);
+        out.push_str(body.trim_end_matches('\n'));
+        out.push_str("\n\n</div>\n\n");
+        out.push_str(after.replace(HANG_CLOSE, "").trim_start_matches('\n'));
+    }
+    out
+}
+
 /// The boxes of a text, marked where they begin and end, as containers
 /// around ordinary Markdown. Each that is opened is closed: at its end,
 /// before the title of a file ("# "), or where the text ends.
 fn panelled(text: &str) -> String {
+    let text = &hung(text);
     if !text.contains([PANEL_OPEN, BAR_OPEN, PANEL_CLOSE]) {
         return text.to_string();
     }
@@ -1839,6 +1893,8 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
                 s.push('\n');
                 in_list = false;
             }
+            // (a problem set in from its number ends before the notes: see `hung`)
+            s.push(HANG_CLOSE);
             render_foot(&ending, book, &mut s);
         }
         // A page that turns between the entries of a list, before an entry
@@ -1935,6 +1991,10 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
             in_list = false;
         }
         s.push_str(if resumes { "</div>\n\n" } else if stops { OVER_PAGE } else if caption { CAPTION } else { "" });
+        // (a problem whose number hangs out to the left: see `hung`)
+        if b.hangs && para.is_some() {
+            s.push(HANG_OPEN);
+        }
         let mut written = false;
         // A paragraph that goes on over a page: the notes of the page
         // that ends in it go into the bar's block, above the bar. (Only
@@ -1992,6 +2052,9 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
     if in_list {
         s.push('\n');
     }
+    // (the last problem ends with the chapter's text: not the notes of its
+    // last page, nor what follows the file's text)
+    s.push(HANG_CLOSE);
     if over {
         s.push_str("</div>\n\n");
         s.push_str(OVER_END);
@@ -2429,6 +2492,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_problem_whose_number_hangs_out_is_set_in_from_it() {
+        let marked = format!("# Problems\n\n{HANG_OPEN}<a id=\"problem-1.1\"></a>**1.1** A beam.\n\n```math\nx\n```\n\n{HANG_OPEN}<a id=\"problem-1.2\"></a>**1.2** Prove it.\n\n{HANG_CLOSE}<div class=\"footnote\">\n\nnote\n\n</div>\n\n# Next\n");
+        let number = |n: &str| format!("<b style=\"display:inline-block;width:{HANG};margin-left:-{HANG}\">{n}</b>");
+        let open = format!("<div class=\"problem\" style=\"padding-left:{HANG}\">\n\n");
+        assert_eq!(
+            hung(&marked),
+            format!("# Problems\n\n{open}<a id=\"problem-1.1\"></a>{}A beam.\n\n```math\nx\n```\n\n</div>\n\n{open}<a id=\"problem-1.2\"></a>{}Prove it.\n\n</div>\n\n<div class=\"footnote\">\n\nnote\n\n</div>\n\n# Next\n", number("1.1"), number("1.2"))
+        );
+        // (a name in bold with the number stays in bold)
+        assert!(hung(&format!("{HANG_OPEN}<a id=\"problem-2.1\"></a>**2.1 Measuring B** Let\n")).contains(&format!("{}**Measuring B** Let", number("2.1"))));
+        // (a problem ends before a heading too; a text without problems is as it was)
+        assert!(hung(&format!("{HANG_OPEN}**2.1** a\n\n## Notes\n\nb\n")).ends_with("a\n\n</div>\n\n## Notes\n\nb\n"));
+        assert_eq!(hung(&format!("a\n\n{HANG_CLOSE}b\n")), "a\n\nb\n");
+    }
+
+    #[test]
     fn the_line_of_the_type_a_book_is_set_in() {
         let dir = std::env::temp_dir().join(format!("pdf2md-font-line-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2572,7 +2651,7 @@ mod tests {
 
     #[test]
     fn a_sentence_goes_on_behind_the_pictures_of_the_next_page() {
-        let blk = |block: Block, page: usize, goes_on: bool| crate::Blk { block, page, centered: false, goes_on };
+        let blk = |block: Block, page: usize, goes_on: bool| crate::Blk { block, page, centered: false, goes_on, hangs: false };
         let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
         let chapter = |blocks: Vec<crate::Blk>| {
             let mut book = Book::default();
@@ -2602,7 +2681,7 @@ mod tests {
 
     #[test]
     fn a_page_marker_opens_its_page_of_the_pdf() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
         let long = "word ".repeat(40);
         let mut book = Book {
             labels: vec![None, None, Some("1".into())],
@@ -2645,7 +2724,7 @@ mod tests {
 
     #[test]
     fn a_page_marker_inside_a_list_leaves_the_list_whole() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
         let item = |level: usize, t: &str| Block::Item { level, text: vec![Inline::Text(t.into())] };
         let mut book = Book { labels: vec![None, None], pdf_pages: vec![4, 5], source: Some("x.pdf".into()), ..Default::default() };
         let mut blocks = vec![blk(item(0, "One"), 0), blk(item(2, "deep"), 0)];
@@ -2742,7 +2821,7 @@ mod tests {
 
     #[test]
     fn footnotes_are_set_apart_as_the_printed_page_sets_them() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
         let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
         let note = |k: usize, page: usize| Note { id: format!("fn-{k}"), label: k.to_string(), blocks: vec![para(&format!("Note {k}."))], backrefs: Vec::new(), page: Some(page) };
         let book = |looks: &[(usize, f32, f32)]| {
@@ -2769,7 +2848,7 @@ mod tests {
 
     #[test]
     fn a_line_at_a_pages_foot_without_a_number_is_written_without_one() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
         let para = |t: &str| Block::Para(vec![Inline::Text(t.into())]);
         let mut book = Book { labels: vec![Some("1".into()), Some("2".into())], pdf_pages: vec![1, 2], ..Default::default() };
         book.foot_looks.insert(0, crate::FootLook { size: 0.8, rule: 0.0 });
@@ -2784,7 +2863,7 @@ mod tests {
 
     #[test]
     fn footnotes_of_a_page_that_turns_in_a_sentence_are_set_apart_inside_its_bar() {
-        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false };
+        let blk = |block: Block, page: usize| crate::Blk { block, page, centered: false, goes_on: false, hangs: false };
         let mut book = Book { labels: vec![Some("1".into()), Some("2".into())], pdf_pages: vec![1, 2], ..Default::default() };
         book.foot_looks.insert(0, crate::FootLook { size: 0.8, rule: 0.4 });
         let blocks = vec![blk(Block::Para(vec![Inline::Text("The sentence begins ".into()), Inline::Anchor("p2".into()), Inline::Text("and ends.".into())]), 0)];

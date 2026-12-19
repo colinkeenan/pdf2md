@@ -210,6 +210,7 @@ pub fn merge_front_matter(chapters: &mut Vec<Chapter>, chapter_size: Option<f32>
             page,
             centered: false,
             goes_on: false,
+            hangs: false,
         });
         front.blocks.extend(blocks);
     }
@@ -613,6 +614,28 @@ pub fn heading_levels(chapters: &mut [Chapter], chapter_size: Option<f32>) {
 }
 
 
+/// The number of a chapter that its first page sets large over its title
+/// ("2", then "Quantum Dynamics"), read as a formula of its own: it stood
+/// as the last block of the file before, "𝟐". The file's own name has the
+/// number; the block goes (the page marks with it stay).
+pub fn drop_chapter_numerals(chapters: &mut [Chapter]) {
+    for i in 0..chapters.len().saturating_sub(1) {
+        let next: String = chapters[i + 1].slug.chars().take_while(char::is_ascii_digit).collect();
+        let Ok(next) = next.parse::<u32>() else { continue };
+        let Some(last) = chapters[i].blocks.iter().rposition(|b| !matches!(b.block, Block::Anchor(_))) else { continue };
+        let number = match &chapters[i].blocks[last].block {
+            Block::Equation { latex, tag: None, .. } => {
+                let t = latex.trim();
+                t.strip_prefix("\\mathbf{").and_then(|t| t.strip_suffix('}')).unwrap_or(t).trim().parse::<u32>().ok()
+            }
+            _ => None,
+        };
+        if number == Some(next) {
+            chapters[i].blocks.remove(last);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -629,7 +652,7 @@ mod tests {
 
     fn chapter(title: &str, section: Option<&str>) -> Chapter {
         let blocks = section
-            .map(|s| Blk { block: Block::Heading { level: 2, size: 0.0, id: String::new(), text: vec![crate::Inline::Text(s.into())] }, page: 0, centered: false, goes_on: false })
+            .map(|s| Blk { block: Block::Heading { level: 2, size: 0.0, id: String::new(), text: vec![crate::Inline::Text(s.into())] }, page: 0, centered: false, goes_on: false, hangs: false })
             .into_iter()
             .collect();
         Chapter { title: title.into(), blocks, ..Default::default() }
@@ -691,8 +714,8 @@ mod tests {
     #[test]
     fn sections_come_below_a_clearly_larger_chapter_title() {
         let book = || {
-            let h = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![crate::Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false };
-            let mut blocks = vec![Blk { block: Block::Para(vec![crate::Inline::Text("Words.".into())]), page: 0, centered: false, goes_on: false }];
+            let h = |t: &str, size: f32| Blk { block: Block::Heading { level: 2, size, id: String::new(), text: vec![crate::Inline::Text(t.into())] }, page: 0, centered: false, goes_on: false, hangs: false };
+            let mut blocks = vec![Blk { block: Block::Para(vec![crate::Inline::Text("Words.".into())]), page: 0, centered: false, goes_on: false, hangs: false }];
             for n in 1..=3 {
                 blocks.push(h(&format!("1.{n} A Section"), 32.0));
                 blocks.push(h(&format!("1.{n}.1 A Subsection"), 25.0));
@@ -711,5 +734,18 @@ mod tests {
         let mut below = book();
         super::heading_levels(&mut below, Some(45.0));
         assert_eq!(levels(&below), [2, 3, 2, 3, 2, 3, 2]);
+    }
+
+    #[test]
+    fn a_chapter_s_big_number_left_at_the_end_of_the_file_before_goes() {
+        let eq = |latex: &str| Blk { block: Block::Equation { latex: latex.into(), tag: None, source: None, place: None }, page: 0, centered: false, goes_on: false, hangs: false };
+        let anchor = || Blk { block: Block::Anchor("p62".into()), page: 0, centered: false, goes_on: false, hangs: false };
+        let chapter = |slug: &str, blocks: Vec<Blk>| Chapter { slug: slug.into(), blocks, ..Default::default() };
+        let mut chapters = vec![chapter("01-a", vec![eq("x = 1"), anchor(), eq("\\mathbf{2}")]), chapter("02-b", vec![eq("\\mathbf{4}")]), chapter("03-c", vec![])];
+        drop_chapter_numerals(&mut chapters);
+        // (the number of the next file goes, its page mark stays; another number stays)
+        assert_eq!(chapters[0].blocks.len(), 2);
+        assert!(matches!(chapters[0].blocks[1].block, Block::Anchor(_)));
+        assert_eq!(chapters[1].blocks.len(), 1);
     }
 }

@@ -227,6 +227,10 @@ pub struct Blk {
     /// the pictures above it: they were set into the sentence, at a page's
     /// top mostly (see `before_floats`).
     pub goes_on: bool,
+    /// A paragraph whose lines after the first are set in past where the
+    /// first begins: the first line's head (a problem's number) hangs out
+    /// to the left of the rest.
+    pub hangs: bool,
 }
 
 /// The paragraph that stops in front of the pictures, their captions,
@@ -745,6 +749,7 @@ fn finish(blks: Vec<Blk>, labels: Vec<Option<String>>, pdf_pages: Vec<u32>, chap
     // were before the contents were a file of their own)
     structure::split_contents(&mut chapters);
     structure::assign_slugs(&mut chapters);
+    structure::drop_chapter_numerals(&mut chapters);
     links::link_toc(&mut chapters, &book.labels, &book.pdf_pages, &removed, &mut book.warnings);
     structure::heading_levels(&mut chapters, chapter_size);
     links::link_index(&mut chapters, &book.pdf_pages);

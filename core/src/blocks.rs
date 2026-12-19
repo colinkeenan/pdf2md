@@ -1095,7 +1095,7 @@ fn picture_tables(blks: Vec<Blk>, boxes: &HashMap<String, (u32, Figure)>) -> Vec
             let page = blk.page;
             out.push(blk);
             if let Some((number, area)) = large {
-                out.push(Blk { block: Block::Picture { page: number, area, alt: crate::TABLE_MAYBE.into() }, page, centered: false, goes_on: false });
+                out.push(Blk { block: Block::Picture { page: number, area, alt: crate::TABLE_MAYBE.into() }, page, centered: false, goes_on: false, hangs: false });
             }
             continue;
         };
@@ -1111,13 +1111,13 @@ fn picture_tables(blks: Vec<Blk>, boxes: &HashMap<String, (u32, Figure)>) -> Vec
             title.extend(before.clone());
             title = tidy(title.into_iter().map(|i| if i == Inline::Break { Inline::Text(" ".into()) } else { i }).collect());
         } else if has_text(&before) {
-            out.push(Blk { block: Block::Para(tidy(before)), page, centered, goes_on: false });
+            out.push(Blk { block: Block::Para(tidy(before)), page, centered, goes_on: false, hangs: false });
         }
         // (keyed by the picture it was read from)
         let table = Block::Table { key: crate::table_key(boxes.get(&key).map_or(0, |b| b.0), &rows), rows, widths: Vec::new(), title, note: Vec::new() };
-        out.push(Blk { block: table, page, centered: false, goes_on: false });
+        out.push(Blk { block: table, page, centered: false, goes_on: false, hangs: false });
         if let Some((number, area)) = boxes.get(&key) {
-            out.push(Blk { block: Block::Picture { page: *number, area: *area, alt: crate::TABLE_READ.into() }, page, centered: false, goes_on: false });
+            out.push(Blk { block: Block::Picture { page: *number, area: *area, alt: crate::TABLE_READ.into() }, page, centered: false, goes_on: false, hangs: false });
         }
     }
     out
@@ -3196,6 +3196,10 @@ struct Builder<'a> {
     held: Option<Held>,
     /// the open paragraph goes on with such a sentence
     para_goes_on: bool,
+    /// where the first line of the open paragraph begins, and whether its
+    /// second is set in past that (see `Blk::hangs`)
+    para_first_left: f32,
+    para_hangs: bool,
     /// the type the open paragraph is set in
     face: Face,
     /// the typeface of the book's text
@@ -3229,7 +3233,7 @@ impl Builder<'_> {
     }
 
     fn push(&mut self, block: Block) {
-        self.out.push(Blk { block, page: self.page, centered: false, goes_on: false });
+        self.out.push(Blk { block, page: self.page, centered: false, goes_on: false, hangs: false });
     }
 
     fn flush(&mut self) {
@@ -3300,7 +3304,7 @@ impl Builder<'_> {
                 let points: String = p.iter().filter_map(|i| if let Inline::Text(t) = i { Some(t.trim()) } else { None }).collect();
                 let latex = if points.is_empty() || tex.trim_end().ends_with(['.', ',', ';']) { tex.to_string() } else { format!("{} {points}", tex.trim_end()) };
                 let block = Block::Equation { latex, tag: None, source: Some(key.to_string()), place: None };
-                self.out.push(Blk { block, page: self.para_page, centered: false, goes_on: false });
+                self.out.push(Blk { block, page: self.para_page, centered: false, goes_on: false, hangs: false });
             } else {
                 // The list of references of an article that gives it no
                 // title: it begins with entry "[1]", after the text.
@@ -3308,11 +3312,11 @@ impl Builder<'_> {
                     self.refs = true;
                     let titled = self.out.iter().rev().find_map(|o| if let Block::Heading { text, .. } = &o.block { Some(key(&plain(text)) == "references") } else { None }).unwrap_or(false);
                     if !titled {
-                        self.out.push(Blk { block: Block::Heading { level: 0, size: ARTICLE_SECTION, id: String::new(), text: vec![Inline::Text("References".into())] }, page: self.para_page, centered: false, goes_on: false });
+                        self.out.push(Blk { block: Block::Heading { level: 0, size: ARTICLE_SECTION, id: String::new(), text: vec![Inline::Text("References".into())] }, page: self.para_page, centered: false, goes_on: false, hangs: false });
                     }
                 }
                 if quoted {
-                    self.out.push(Blk { block: Block::Quote, page: self.para_page, centered: false, goes_on: false });
+                    self.out.push(Blk { block: Block::Quote, page: self.para_page, centered: false, goes_on: false, hangs: false });
                 }
                 // The sentence may go on behind the pictures that follow:
                 // its last line is kept to try the next line of text on.
@@ -3326,21 +3330,23 @@ impl Builder<'_> {
                     };
                 }
                 let goes_on = plain_para && std::mem::take(&mut self.para_goes_on);
+                let hangs = plain_para && std::mem::take(&mut self.para_hangs);
                 // (a block set in a typeface of its own, named by the
                 // words at its head)
                 let mut p = p;
                 if let Some(head) = face.label(&self.body_face).filter(|_| plain_para) {
                     p.insert(0, Inline::Label(head));
                 }
-                self.out.push(Blk { block: Block::Para(p), page: self.para_page, centered, goes_on });
+                self.out.push(Blk { block: Block::Para(p), page: self.para_page, centered, goes_on, hangs });
                 if quoted {
-                    self.out.push(Blk { block: Block::QuoteEnd, page: self.para_page, centered: false, goes_on: false });
+                    self.out.push(Blk { block: Block::QuoteEnd, page: self.para_page, centered: false, goes_on: false, hangs: false });
                 }
             }
         }
         self.prev = None;
         self.para_lines = 0;
         self.para_goes_on = false;
+        self.para_hangs = false;
     }
 
     /// Does the paragraph that line `l` opens go on with a sentence that
@@ -3787,6 +3793,8 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
         item: None,
         held: None,
         para_goes_on: false,
+        para_first_left: 0.0,
+        para_hangs: false,
         para_inset: 0.0,
         para_in: (0.0, 0.0),
         refs: false,
@@ -4001,7 +4009,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                             }
                             let at = k + 1 + b.out[k + 1..].iter().take_while(|o| matches!(o.block, Block::Picture { .. })).count();
                             let page = b.out[k].page;
-                            b.out.insert(at, Blk { block: picture, page, centered: false, goes_on: false });
+                            b.out.insert(at, Blk { block: picture, page, centered: false, goes_on: false, hangs: false });
                         }
                         (_, table) => {
                             b.push(table);
@@ -4349,7 +4357,13 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                 b.para_centered = is_centered(l, st) && !in_a_list;
                 b.para_inset = inset(l, st);
                 b.para_in = (l.left - st.left, st.right - l.right);
+                (b.para_first_left, b.para_hangs) = (l.left, false);
             } else {
+                // (the second line, set in past the first's beginning)
+                if b.para_lines == 1 {
+                    let inset = l.left - b.para_first_left;
+                    b.para_hangs = inset >= 0.6 * st.body && inset <= 5.0 * st.body;
+                }
                 if let Some(a) = b.anchor.take() {
                     b.para.push(Inline::Anchor(a));
                 }
@@ -4466,7 +4480,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                 continue;
             }
             if let Some(label) = lone_label.take() {
-                b.out.push(Blk { block: Block::PageNote { label, text: tidy(inl) }, page: pi, centered: false, goes_on: false });
+                b.out.push(Blk { block: Block::PageNote { label, text: tidy(inl) }, page: pi, centered: false, goes_on: false, hangs: false });
                 continue;
             }
             let is_start = is_marker(&first);
@@ -4482,7 +4496,7 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                     }
                     _ => {}
                 }
-                b.out.push(Blk { block: Block::PageNote { label: first, text: tidy(text) }, page: pi, centered: false, goes_on: false });
+                b.out.push(Blk { block: Block::PageNote { label: first, text: tidy(text) }, page: pi, centered: false, goes_on: false, hangs: false });
                 began = true;
             } else if let Some(at) = if began { Some(b.out.len() - 1) } else { open_note } {
                 // (as the lines of a paragraph are joined: a word cut at
