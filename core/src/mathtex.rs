@@ -770,6 +770,7 @@ pub fn build_with(spans: &[MSpan], bars: &[Rule]) -> String {
     let mut spans = spans;
     arrows_over(&mut spans);
     small_slashes(&mut spans);
+    raised_primes(&mut spans);
     stacked_signs(&mut spans);
     triple_dots(&mut spans);
     // "y <" in one piece, with the exponent of the y drawn in the blank
@@ -895,8 +896,14 @@ pub fn build_with(spans: &[MSpan], bars: &[Rule]) -> String {
         // "∂n/∂t · ∂n/∂t")
         let row = |b: &MSpan| !std::ptr::eq(b, s) && !b.cmex() && !accent(b) && !b.text.trim().is_empty() && b.top < s.bottom + s.size && b.bottom > s.top - s.size;
         let operand = |b: &MSpan| row(b) && !b.text.trim().chars().all(|c| ".,;:".contains(c));
+        // (… of its own height first, where one stands near: in the
+        // numerator "(π · ∂π)²" over "f² − π²" the dot's neighbours are
+        // π and ∂, not the ² and the − of the denominator below them)
+        let level = |b: &&MSpan| b.top < s.bottom && b.bottom > s.top;
         let before = spans.iter().filter(|b| row(b) && b.right <= s.left + 0.5).max_by(|a, b| a.right.total_cmp(&b.right));
+        let before = spans.iter().filter(|b| row(b) && level(b) && b.right <= s.left + 0.5 && b.right >= s.left - s.size).max_by(|a, b| a.right.total_cmp(&b.right)).filter(|_| !before.is_some_and(|a| level(&a))).or(before);
         let behind = spans.iter().filter(|b| row(b) && b.left >= s.right - 0.5).min_by(|a, b| a.left.total_cmp(&b.left));
+        let behind = spans.iter().filter(|b| row(b) && level(b) && b.left >= s.right - 0.5 && b.left <= s.right + s.size).min_by(|a, b| a.left.total_cmp(&b.left)).filter(|_| !behind.is_some_and(|a| level(&a))).or(behind);
         let room = |gap: f32| gap >= 0.12 * s.size && gap <= 1.0 * s.size;
         if let (Some(a), Some(b)) = (before, behind) {
             // (a dot set full size among the small letters of an exponent
@@ -2468,8 +2475,10 @@ fn raised_dots(mut spans: Vec<MSpan>) -> Vec<MSpan> {
         // the index before them, nothing after)
         // (raised: their box stands higher than the letter the indices
         // are on; dots on the line after a lower index, "dx₂ … dx_N", do not)
+        // (that letter on the dots' own line: not one of a denominator
+        // under them, "d⁴y₁ …" over the bar)
         let raised = (0..spans.len())
-            .filter(|&j| j != k && !spans[j].cmex() && spans[j].size >= 0.9 * line_size && spans[j].right <= d.left + 1.0 && !matches!(spans[j].text.trim(), "..." | ". . ." | "…" | "."))
+            .filter(|&j| j != k && !spans[j].cmex() && spans[j].size >= 0.9 * line_size && spans[j].right <= d.left + 1.0 && spans[j].top < d.bottom && spans[j].bottom > d.top && !matches!(spans[j].text.trim(), "..." | ". . ." | "…" | "."))
             .max_by(|&x, &y| spans[x].right.total_cmp(&spans[y].right))
             .filter(|&j| d.left - spans[j].right < 3.0 * d.size && d.cy() < spans[j].cy() - 0.2 * d.size)
             .map(|j| spans[j].cy());
@@ -2634,6 +2643,17 @@ fn resolve_bars(mut spans: Vec<MSpan>, bars: &[Rule], depth: usize) -> Vec<MSpan
                 Some(*x)
             }).collect();
             let mut cut = (1..chars.len()).filter(|&a| chars[a - 1] != ' ').min_by(|&a, &b2| (ends[a - 1] - b.right).abs().total_cmp(&(ends[b2 - 1] - b.right).abs())).unwrap_or(1);
+            // (a closing bracket right behind the cut closes one that
+            // opens under the bar: it is of the root, "√(−a/2b)" whose
+            // "b)" runs on past the bar's end by the slant of its type)
+            let open = |t: &str| t.chars().map(|c| match c { '(' | '[' => 1, ')' | ']' => -1, _ => 0 }).sum::<i32>();
+            let under: i32 = spans.iter().enumerate().filter(|(j, s)| *j != k && s.atom.is_none() && s.left >= b.left - 2.0 && s.right <= b.right + 3.0 && s.top >= b.bottom - 2.0 && s.top <= b.bottom + 0.6 * size).map(|(_, s)| open(&s.text)).sum();
+            if under + open(&chars[..cut].iter().collect::<String>()) > 0 && matches!(chars.get(cut), Some(')' | ']')) {
+                cut += 1;
+                if chars[cut..].iter().all(|c| *c == ' ') {
+                    break;
+                }
+            }
             // (a space at the cut goes with what is under the bar, which
             // ends at its last letter: the words behind it begin with their
             // first letter)
@@ -3643,8 +3663,12 @@ fn bar_scripts(rest: &mut Vec<MSpan>, d: &Delim, size: f32, depth: usize) -> Str
 fn take_brackets(spans: &[MSpan], depth: usize) -> (Vec<MSpan>, Vec<Item>) {
     // Bracket glyphs: from the SVG they come with their character; pieces
     // pdftohtml gave as empty glyphs have none (shape unknown).
+    // (a bracket of a small big-symbol font, in a formula of larger type,
+    // stands in an exponent or index: "e^{−S\\big[A\\big]}" with CMEX7
+    // brackets. It is left to that script, built later at its own size)
+    let full = spans.iter().filter(|s| !s.cmex()).map(|s| s.size).fold(0.0f32, f32::max);
     let is_piece = |s: &MSpan| {
-        s.cmex() && s.atom.is_none() && (s.text.trim().is_empty() || BRACKETS.contains(s.text.trim()))
+        s.cmex() && s.atom.is_none() && (s.text.trim().is_empty() || BRACKETS.contains(s.text.trim())) && !(s.text.trim().len() == 1 && s.size < 0.8 * full)
     };
     let mut delims: Vec<Delim> = Vec::new();
     let mut pieces: Vec<&MSpan> = spans.iter().filter(|s| is_piece(s)).collect();
@@ -5442,6 +5466,26 @@ fn arrows_over(spans: &mut Vec<MSpan>) {
     }
 }
 
+/// A prime raised over the letter it follows, of that letter's size: an
+/// exponent where TeX has no smaller type left, Λ′ in an index of an
+/// index ("A_μ^{(Λ′)}" in an exponent). It is given an exponent's size so
+/// that it is found as one. A prime on the letter's own line, as tall as
+/// it, is what the author typed, "α\prime", and stays; so does one
+/// over a lowered index that does not reach down into it, the primes of
+/// B_z″, which are B's.
+fn raised_primes(spans: &mut [MSpan]) {
+    for k in 0..spans.len() {
+        let p = &spans[k];
+        if p.atom.is_some() || p.cmex() || p.text.trim() != "′" {
+            continue;
+        }
+        let before = spans.iter().position(|q| q.atom.is_none() && !q.cmex() && !q.text.trim().is_empty() && q.text.trim() != "′" && (p.left - q.right).abs() <= 1.5 && (q.size - p.size).abs() < 0.5 && p.bottom >= q.cy() && p.top <= q.top - 0.4 * q.size);
+        if let Some(b) = before {
+            spans[k].size = 0.7 * spans[b].size;
+        }
+    }
+}
+
 /// A slash set between two small figures or letters at their height, the
 /// "/" of an exponent 3/2, that comes in the type size of the line: some
 /// PDFs give it so (Zangwill's (n₀(μ) ∝ (2mμ/h²)^{3/2}). It is of their
@@ -6782,6 +6826,81 @@ mod groups_accents_underbraces {
             mk("2", 514.0, 519.0, 340.0, 349.0, 10.0, "Times"),
         ];
         assert_eq!(build(&v), "\\left( x \\right)^{3 / 2}");
+    }
+
+    #[test]
+    fn dots_behind_an_index_stay_on_the_line() {
+        // RQFT II lecture 17: "d⁴x₁ … d⁴y₁ …⟨ψ"
+        let v = vec![
+            mk("R", 382.0, 389.0, 862.0, 881.0, 15.0, "CMEX-esint10"),
+            mk("d", 394.0, 402.0, 878.0, 891.0, 15.0, "CMMI10"),
+            mk("4", 402.0, 408.0, 876.0, 885.0, 10.0, "CMR7"),
+            mk("x", 409.0, 418.0, 878.0, 891.0, 15.0, "CMMI10"),
+            mk("1", 417.0, 423.0, 883.0, 892.0, 10.0, "CMR7"),
+            mk(". . . d", 427.0, 455.0, 878.0, 891.0, 15.0, "CMMI10"),
+            mk("4", 454.0, 460.0, 876.0, 885.0, 10.0, "CMR7"),
+            mk("y", 461.0, 468.0, 878.0, 891.0, 15.0, "CMMI10"),
+            mk("1", 468.0, 474.0, 883.0, 892.0, 10.0, "CMR7"),
+            mk(". . .", 477.0, 494.0, 878.0, 891.0, 15.0, "CMMI10"),
+            mk(")", 472.0, 478.0, 899.0, 912.0, 15.0, "CMR10"),
+            mk("⟨", 497.0, 503.0, 874.0, 893.0, 15.0, "CMSY10"),
+            mk("ψ", 503.0, 513.0, 878.0, 891.0, 15.0, "CMMI10"),
+        ];
+        assert!(build(&v).contains("y_{1} ") && !build(&v).contains("y_{1 "), "{}", build(&v));
+    }
+
+    #[test]
+    fn brackets_of_a_small_size_stay_in_their_exponent() {
+        // RQFT II lecture 26: e^{−S[A_μ^{(Λ′)}]} with CMEX7 brackets, the
+        // prime over Λ in the smallest type, as large as the Λ
+        let v = vec![
+            mk("e", 456.0, 463.0, 882.0, 895.0, 15.0, "CMMI10"),
+            mk("−", 463.0, 472.0, 874.0, 888.0, 10.0, "CMSY7"),
+            mk("S", 473.0, 480.0, 877.0, 886.0, 10.0, "CMMI7"),
+            mk("[", 483.4, 486.1, 872.2, 891.0, 10.0, "CMEX7"),
+            mk("A", 486.0, 495.0, 877.0, 886.0, 10.0, "CMMI7"),
+            mk("(Λ", 495.0, 506.0, 875.0, 882.0, 7.0, "CMR5"),
+            mk("µ", 495.0, 501.0, 882.0, 889.0, 7.0, "CMMI5"),
+            mk("′", 506.0, 509.0, 870.0, 880.0, 7.0, "CMSY5"),
+            mk(")", 510.0, 514.0, 875.0, 882.0, 7.0, "CMR5"),
+            mk("]", 515.5, 518.1, 872.2, 891.0, 10.0, "CMEX7"),
+        ];
+        assert_eq!(build(&v), "e^{- S \\left[ A_{\\mu}^{( \\Lambda^{\\prime} )} \\right]}");
+    }
+
+    #[test]
+    fn a_closing_bracket_past_a_root_bar_closes_one_under_it() {
+        // Zee p. 322: √(−a/2b), the "b)" of slanted type runs past the bar
+        let v = vec![
+            mk("p", 121.0, 133.0, 397.7, 416.7, 15.0, "CMEX/MTEX"),
+            mk("(", 133.0, 139.0, 401.0, 414.0, 15.0, "MTMIZ"),
+            mk("−", 139.0, 151.0, 397.0, 416.0, 15.0, "MTSYN"),
+            mk("a/", 150.0, 165.0, 401.0, 414.0, 15.0, "MTMIZ"),
+            mk("2", 165.0, 172.0, 400.0, 415.0, 15.0, "ScalaLF"),
+            mk("b)", 173.0, 186.0, 401.0, 414.0, 15.0, "MTMIZ"),
+            mk("∼", 189.0, 201.0, 397.0, 416.0, 15.0, "MTSYN"),
+            mk("x", 204.0, 212.0, 401.0, 414.0, 15.0, "MTMIZ"),
+        ];
+        let bars = [Rule { left: 132.85, right: 180.06, top: 397.81, bottom: 398.41 }];
+        assert_eq!(build_with(&v, &bars), "\\sqrt{( - a/ 2 b)} \\sim x");
+    }
+
+    #[test]
+    fn a_product_dot_among_its_own_letters_over_a_bar() {
+        // Zee p. 371: (π · ∂π)² over f² − π², the dot a raised full stop
+        let v = vec![
+            mk("(", 174.0, 179.0, 506.0, 518.0, 13.0, "MTMIZ"),
+            mk("π", 179.0, 187.0, 506.0, 518.0, 13.0, "MTMIZ"),
+            mk(".", 192.0, 195.0, 502.0, 515.0, 13.0, "ScalaLF"),
+            mk("∂", 199.0, 205.0, 506.0, 518.0, 13.0, "MTMIZ"),
+            mk("π )", 206.0, 220.0, 506.0, 518.0, 13.0, "MTMIZ"),
+            mk("f", 177.0, 184.0, 525.0, 537.0, 13.0, "MTMIZ"),
+            mk("2", 187.0, 192.0, 523.0, 533.0, 10.0, "ScalaLF"),
+            mk("−", 194.4, 209.6, 521.0, 538.0, 13.0, "MTSYN"),
+            mk("π", 208.0, 216.0, 525.0, 537.0, 13.0, "MTMIZ"),
+        ];
+        let bars = [Rule { left: 173.0, right: 221.0, top: 519.5, bottom: 520.2 }];
+        assert!(build_with(&v, &bars).contains("\\pi \\cdot \\partial"), "{}", build_with(&v, &bars));
     }
 
     #[test]

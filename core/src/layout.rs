@@ -3814,7 +3814,18 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
             if d.right < text_left - body || d.left > text_right + body {
                 continue;
             }
+            // (a bracket drawn where a piece of a small big-symbol font
+            // stands — TeX's "\\big[" in an exponent, CMEX7 — is of that
+            // size: it belongs to the exponent, not to the line. That piece
+            // is one sign of the bracket's own width: a root sign that
+            // begins at the bracket is wider, and stays)
+            let small = page.lines.iter().flat_map(|l| &l.spans).find(|s| is_cmex(s) && overlaps(s) && !of_a_brace(s) && s.text.trim().chars().count() == 1 && (s.left - d.left).abs() <= 4.0 && (s.right() - d.right).abs() <= 4.0 && size_of(s) < 0.85 * body).map(|s| (s.font, s.text.trim().to_string()));
             for (k, l) in page.lines.iter_mut().enumerate() {
+                if let Some((f, t)) = &small {
+                    let before = l.spans.len();
+                    l.spans.retain(|s| !(s.font == *f && overlaps(s) && s.text.trim() == t));
+                    changed[k] |= l.spans.len() != before;
+                }
                 // A lost bracket can sit in the space inside a span ("c α"
                 // with the "(" between them): split such spans into words.
                 if l.spans.iter().any(|s| s.left < d.left && s.right() > d.right && s.text.trim().contains(' ') && s.top < d.bottom && s.bottom() > d.top) {
@@ -3863,7 +3874,7 @@ fn insert_delims(doc: &mut Doc, delims: Vec<Vec<Delim>>) {
                 top: d.top,
                 width: d.right - d.left,
                 height: d.bottom - d.top,
-                font,
+                font: small.as_ref().map_or(font, |(f, _)| *f),
                 bold: false,
                 italic: false,
                 script: Script::Normal,
