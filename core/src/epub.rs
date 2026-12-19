@@ -1233,7 +1233,7 @@ fn write_unpacked(root: &Path, epub: &Path, out: &Path) -> Result<Vec<PathBuf>, 
         let lost = crate::userdata::apply(&mut all, &emit::Joined::new(&names, &bodies).user(&user), None);
         all.push_str(&emit::lost_notes(&lost));
         let p = out.join("book.md");
-        let all = emit::by_line(out, "") + &all;
+        let all = emit::by_line(out, "") + &emit::font_line(out, "") + &all;
         emit::write_changed(&p, all).map_err(|e| format!("{}: {e}", p.display()))?;
         written.push(p);
     }

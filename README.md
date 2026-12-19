@@ -4,7 +4,7 @@ pdf2md turns a PDF textbook into Markdown you can read, search and annotate: one
 
 It is made for physics and math textbooks and has been used on four: two TeX-made PDFs, a PDF made from an ebook, and a scan. Two are in the repository, converted: Dyson's *Advanced Quantum Mechanics* in [`samples/dyson`](samples/dyson) and the UCSD lecture notes *Quantum Physics (Physics 130)* by Jim Branson in [`samples/ucsd`](samples/ucsd), converted from [the PDF on the course's site](http://quantummechanics.ucsd.edu/ph130a/130_notes.pdf). To see it as intended, clone the repository and open that folder with mdBun; GitHub shows it less well (see [below](#math-github-or-standard)).
 
-The books are best read with [mdBun](https://github.com/colinkeenan/mdBun), a small Markdown viewer written alongside pdf2md. It typesets the math, flashes the target of a link, and lets you correct an equation or add a note by clicking.
+The books are best read with [mdBun](https://github.com/colinkeenan/mdBun), a small Markdown viewer written alongside pdf2md. It typesets the math, sets the text in a type like the book's (pdf2md tells it which), flashes the target of a link, and lets you correct an equation or add a note by clicking.
 
 ## What you get
 

@@ -161,6 +161,8 @@ Each chapter is a file named by its number, such as `03-theory-of-angular-moment
 
 `book.md` is the whole book in one file, with all links pointing inside it, so one search covers the book. Where the PDF tells whom the book is by, `book.md` opens with a hidden line, `<!-- pdf2md:by Lucid -->`: for a course, its school (the capitals a course folder's name opens with, "MIT", or those of a title that names the course by them, "(UCSD Physics 130)"); else the first author's last name, from the PDF's author field or from the name on the first page. mdBun names the book's tabs by it. If the name is missing or wrong, write the line yourself: a line that is there is kept when the book is converted again.
 
+Under it a second hidden line names the type the book's text is set in, so that a reader can set the prose in a type like it: `<!-- pdf2md:font times -->`. The kind is taken from the names of the fonts most of the PDF's letters are in, not counting the fonts of formulas: `times` for Times and the types made after it (Times New Roman, Nimbus Roman, TeX Gyre Termes, STIX, the txfonts), `computer-modern` for TeX's own (CMR, the EC fonts, Latin Modern), `serif` for any other (Zee's Scala). A scanned book is `scan`, as its letters have no font; a course is the kind of most pages of its PDFs, `handwriting` for notes written by hand. mdBun sets Times, scans, handwriting and other types in STIX Two Text, and Computer Modern in CMU Serif with TeX's math italic for the small Greek letters; all of them tell ν from v, which the sans-serif type of a system often does not. As with the name, a line you write or change is kept.
+
 ### Page markers
 
 *Worked out on: all four. General. The last bullet is for one kind of PDF (ebook-made, Sakurai).*

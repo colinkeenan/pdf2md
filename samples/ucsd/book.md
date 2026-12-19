@@ -1,5 +1,7 @@
 <!-- pdf2md:by UCSD -->
 
+<!-- pdf2md:font computer-modern -->
+
 # Quantum Physics (UCSD Physics 130)
 
 <a id="00a-title-pages"></a>

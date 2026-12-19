@@ -1483,6 +1483,18 @@ pub(crate) fn by_line(dir: &Path, found: &str) -> String {
     if by.is_empty() { String::new() } else { format!("{OPEN}{by} -->\n\n") }
 }
 
+/// The line of book.md that names the type the book is set in, for a
+/// reader to set its prose in a type like it (see [`crate::book_font`]):
+/// `<!-- pdf2md:font times -->`, under the line of whom it is by. As that
+/// line: the one of the book.md that is there already, so a type the reader
+/// has put in or set right stays, else `found`. Empty if there is neither.
+pub(crate) fn font_line(dir: &Path, found: &str) -> String {
+    const OPEN: &str = "<!-- pdf2md:font ";
+    let old = std::fs::read_to_string(dir.join("book.md")).ok().and_then(|t| t.lines().take(4).find_map(|l| l.strip_prefix(OPEN).and_then(|l| l.strip_suffix(" -->")).map(|l| l.trim().to_string())));
+    let font = old.unwrap_or_else(|| found.trim().to_string()).replace("--", "-");
+    if font.is_empty() { String::new() } else { format!("{OPEN}{font} -->\n\n") }
+}
+
 /// How the ids and the link targets of files read once the files are one
 /// text (see [`join_bodies`]): `names` (without .md) and what each holds.
 pub(crate) struct Joined<'a> {
@@ -2383,7 +2395,7 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     }
     if book.chapters.len() > 1 {
         let p = dir.join("book.md");
-        let by = by_line(dir, &book.by);
+        let by = by_line(dir, &book.by) + &font_line(dir, &book.font);
         let bodies: Vec<String> = (0..book.chapters.len()).map(|i| chapter_body_marked(book, i)).collect();
         let slugs: Vec<&str> = book.chapters.iter().map(|c| c.slug.as_str()).collect();
         let mut s = join_bodies(&book.title, &slugs, &bodies, true);
@@ -2415,6 +2427,20 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_line_of_the_type_a_book_is_set_in() {
+        let dir = std::env::temp_dir().join(format!("pdf2md-font-line-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(font_line(&dir, "times"), "<!-- pdf2md:font times -->\n\n");
+        assert_eq!(font_line(&dir, ""), "");
+        // (the line the reader has set in book.md stays, under the line of whom it is by)
+        std::fs::write(dir.join("book.md"), "<!-- pdf2md:by Dyson -->\n\n<!-- pdf2md:font serif -->\n\n# Title\n").unwrap();
+        assert_eq!(font_line(&dir, "computer-modern"), "<!-- pdf2md:font serif -->\n\n");
+        assert_eq!(by_line(&dir, "Other"), "<!-- pdf2md:by Dyson -->\n\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn brackets_that_are_no_link() {

@@ -635,6 +635,24 @@ fn slug_words(t: &str) -> String {
 /// [`emit::doubts`]): gathered PDF by PDF, listed when all are written.
 static DOUBTS: std::sync::Mutex<Vec<(String, String, String)>> = std::sync::Mutex::new(Vec::new());
 
+/// The type each PDF of the course being written is set in (see
+/// [`crate::book_font`]; "handwriting" for notes written by hand) and its
+/// number of pages: the course is set in the type of most pages.
+static FONTS: std::sync::Mutex<Vec<(String, usize)>> = std::sync::Mutex::new(Vec::new());
+
+/// The type of most pages of the course's PDFs (empty without PDFs).
+fn course_font() -> String {
+    let mut pages: Vec<(String, usize)> = Vec::new();
+    for (font, n) in FONTS.lock().map(|f| f.clone()).unwrap_or_default() {
+        match pages.iter_mut().find(|(f, _)| *f == font) {
+            Some(p) => p.1 += n,
+            None => pages.push((font, n)),
+        }
+    }
+    // (in a tie, the first PDF's)
+    pages.iter().rev().max_by_key(|(_, n)| *n).map(|(f, _)| f.clone()).unwrap_or_default()
+}
+
 fn pdf_text(pdf: &Path, stem: &str, out: &Path) -> Result<(String, Option<String>), String> {
     // (the last page of each of a course's PDFs only says where it is from:
     // it is left out, and told once in the contents)
@@ -669,6 +687,13 @@ fn pdf_text(pdf: &Path, stem: &str, out: &Path) -> Result<(String, Option<String
     // course's list of equations to check)
     if let Ok(mut d) = DOUBTS.lock() {
         d.extend(emit::doubts(&book));
+    }
+    // (… and the type it is set in)
+    if let Ok(mut f) = FONTS.lock() {
+        let font = if written_by_hand { "handwriting".to_string() } else { book.font.clone() };
+        if !font.is_empty() {
+            f.push((font, book.labels.len().max(1)));
+        }
     }
     // the pictures, named after the PDF
     let tmp = out.join(format!(".course-{stem}"));
@@ -1024,6 +1049,9 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     emit::set_fixed(&user);
     if let Ok(mut d) = DOUBTS.lock() {
         d.clear();
+    }
+    if let Ok(mut f) = FONTS.lock() {
+        f.clear();
     }
     crate::userdata::backup(&user, out);
 
@@ -1383,7 +1411,7 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     let p = out.join("book.md");
     // (the school, where the course's name opens with it: "MIT …")
     let school = title.split_whitespace().next().filter(|w| w.len() >= 2 && w.chars().all(char::is_uppercase)).unwrap_or("");
-    let all = emit::by_line(out, school) + &all;
+    let all = emit::by_line(out, school) + &emit::font_line(out, &course_font()) + &all;
     emit::write_changed(&p, all).map_err(|e| format!("{}: {e}", p.display()))?;
     written.push(p);
     // what the files hold of the reader's, to know later what was taken away

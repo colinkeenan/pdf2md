@@ -1,5 +1,7 @@
 <!-- pdf2md:by Dyson -->
 
+<!-- pdf2md:font computer-modern -->
+
 # Advanced Quantum Mechanics
 
 <a id="00-front-matter"></a>

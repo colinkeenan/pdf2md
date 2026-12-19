@@ -346,6 +346,10 @@ pub struct Book {
     /// The errata sheets in the book's folder, to be put into the book as
     /// notes when it is written (see [`errata`]); None: not asked for.
     pub errata: Option<errata::Errata>,
+    /// The type the book's text is set in, for a reader to set it in a type
+    /// like it (see [`book_font`]): "times", "computer-modern", "serif",
+    /// "scan" or "handwriting"; empty where nothing tells.
+    pub font: String,
 }
 
 /// The equation numbers of a displayed equation: its tag, and the \tag{…}
@@ -507,7 +511,10 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
         doc = layout::read_text(copy, pages)?;
     }
     let path = turned.as_deref().unwrap_or(path);
-    let mut book = if pictures || scan::looks_scanned(&doc, path, pages) {
+    let scanned = pictures || scan::looks_scanned(&doc, path, pages);
+    // (what the text is set in, while the PDF's own text is at hand)
+    let font = if scanned { "scan" } else { book_font(&doc) };
+    let mut book = if scanned {
         // pictures of pages: read by the page reader
         let (first, last) = pages.unwrap_or((1, doc.pages.len() as u32));
         let read = scan::read(path, first, last.min(first + doc.pages.len() as u32 - 1))?;
@@ -532,11 +539,52 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
     };
     book.title = book_title(original, &doc);
     book.by = book_by(original, &doc, &book.title);
+    book.font = font.to_string();
     structure::half_titles_lead(&mut book.chapters, &book.title);
     book.source = Some(original.to_path_buf());
     book.upright = turned;
     progress::report(progress::Step::Book, 1, 1);
     Ok(book)
+}
+
+/// The kind of type a font is of, by its name (see [`book_font`]).
+fn font_kind(family: &str) -> &'static str {
+    let f = family.to_uppercase().replace([' ', '-', '_'], "");
+    let tex = ["CMR", "CMTI", "CMBX", "CMSL", "CMSS", "CMTT", "CMCSC", "CMB", "CMU", "LMROMAN", "LMSANS", "LMMONO", "SFRM", "SFTI", "SFBX", "SFSL", "SFCC", "SFSS", "SFTT"];
+    // (the names, and the short names TeX's packages give Times: txfonts, psnfss, URW)
+    let times = ["TIMES", "NIMBUSROM", "TERMES", "STIX", "TINOS"];
+    let short = ["TXR", "TXB", "TXI", "PTMR", "PTMB", "UTMR", "UTMB"];
+    if tex.iter().any(|p| f.starts_with(p)) {
+        "computer-modern"
+    } else if times.iter().any(|p| f.contains(p)) || short.iter().any(|p| f.starts_with(p)) {
+        "times"
+    } else {
+        "serif"
+    }
+}
+
+/// The type a PDF's text is set in, as one of a few kinds a reader has a
+/// free type like: "times" (Times and the types made after it: Nimbus Roman,
+/// TeX Gyre Termes, STIX, txfonts, Times New Roman), "computer-modern"
+/// (TeX's own: CMR, the EC fonts, Latin Modern, CMU), else "serif". By the
+/// letters of the text: the kind of type most of them are in, not counting
+/// the fonts of formulas. Empty for a PDF without letters.
+pub fn book_font(doc: &layout::Doc) -> &'static str {
+    let mut count: std::collections::HashMap<&'static str, usize> = std::collections::HashMap::new();
+    for page in &doc.pages {
+        for span in page.lines.iter().flat_map(|l| &l.spans) {
+            let Some(font) = doc.fonts.get(span.font) else { continue };
+            if font.math || span.tex.is_some() {
+                continue;
+            }
+            let letters = span.text.chars().filter(|c| c.is_alphabetic()).count();
+            if letters > 0 {
+                *count.entry(font_kind(&font.family)).or_default() += letters;
+            }
+        }
+    }
+    // (in a tie, the named kinds first: the last of equals is taken)
+    ["serif", "times", "computer-modern"].into_iter().filter(|k| count.get(k).is_some_and(|&n| n > 0)).max_by_key(|k| count[k]).unwrap_or("")
 }
 
 /// Whom the book is by, in a word. A course's notes are by their school:
@@ -711,4 +759,23 @@ fn finish(blks: Vec<Blk>, labels: Vec<Option<String>>, pdf_pages: Vec<u32>, chap
     }
     book.chapters = chapters;
     book
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_kind_of_type_a_font_is_of() {
+        for f in ["CMR10", "CMTI12", "CMBX12", "LMRoman10", "SFRM1000", "CMUSerif-Roman"] {
+            assert_eq!(font_kind(f), "computer-modern", "{f}");
+        }
+        for f in ["Times-Roman", "TimesNewRomanPSMT", "NimbusRomNo9L-Regu", "TeXGyreTermes-Regular", "STIXTwoText", "txr", "ptmr8r", "utmb8a"] {
+            assert_eq!(font_kind(f), "times", "{f}");
+        }
+        // (types of their own, and fonts named after something else)
+        for f in ["ScalaLF", "Palatino-Roman", "AGaramondPro", "MyriadPro", "Ptolemy", "NetTXRead"] {
+            assert_eq!(font_kind(f), "serif", "{f}");
+        }
+    }
 }
