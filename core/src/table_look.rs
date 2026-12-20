@@ -251,11 +251,47 @@ fn look(doc: &Doc, page: &Page, area: Rule, rows: &[Vec<Cell>], title: bool, not
         css.push(format!("tr:nth-child({}) td {{ border-bottom: {line}; }}", nth(r)));
     }
     // The panel it stands on, and one its title stands on.
-    let panels: Vec<(Rule, f32)> = page.shades.iter().filter(|(r, _)| r.bottom - r.top > 0.4 * size).copied().collect();
+    // (a band drawn in pieces, one behind each cell, is one band)
+    let mut panels: Vec<(Rule, f32)> = Vec::new();
+    for (r, light) in page.shades.iter().filter(|(r, _)| r.bottom - r.top > 0.4 * size) {
+        match panels.iter_mut().find(|(o, l)| (l - light).abs() < 0.02 && (o.top - r.top).abs() < 1.0 && (o.bottom - r.bottom).abs() < 1.0 && r.left <= o.right + 2.0 && r.right >= o.left - 2.0) {
+            Some((o, _)) => {
+                o.left = o.left.min(r.left);
+                o.right = o.right.max(r.right);
+            }
+            None => panels.push((*r, *light)),
+        }
+    }
     let covered = |p: &Rule, top: f32, bottom: f32| (p.right.min(area.right) - p.left.max(area.left)).max(0.0) >= 0.8 * width && p.top <= top + 0.3 * size && p.bottom >= bottom - 0.3 * size;
-    if let Some((_, light)) = panels.iter().filter(|(p, _)| covered(p, first_top, last_bottom)).max_by(|a, b| a.1.total_cmp(&b.1)) {
-        table.push(format!("background: {}", grey(*light)));
+    // (from its top over more than a row: a note under it may stand on a panel of its own)
+    let most = |p: &Rule| covered(p, first_top, p.bottom.max(first_top)) && p.bottom - first_top >= 2.5 * size;
+    let ground = panels.iter().filter(|(p, _)| covered(p, first_top, last_bottom) || most(p)).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(_, light)| *light);
+    if let Some(light) = ground {
+        table.push(format!("background: {}", grey(light)));
         drawn = true;
+    }
+    // Bands of grey across it behind a row of its own (a head, a row that
+    // begins a run: Lucid's Table A.1).
+    if let Some(starts) = &starts {
+        let table_height = last_bottom - first_top;
+        let mut banded: Vec<(usize, String)> = Vec::new();
+        // (not one in the table's own grey: a note's panel under it)
+        for (p, light) in panels.iter().filter(|(p, l)| (p.right.min(area.right) - p.left.max(area.left)) >= 0.8 * width && p.bottom - p.top < 0.7 * table_height && ground.is_none_or(|g| (g - l).abs() >= 0.02)) {
+            let mid = (p.top + p.bottom) / 2.0;
+            let row = (0..starts.len()).find(|&r| {
+                let end = starts.get(r + 1).map_or(seen.len(), |&e| e);
+                seen[starts[r]].top - 0.3 * size <= mid && mid <= seen[end - 1].bottom + 0.3 * size
+            });
+            if let Some(r) = row {
+                banded.push((r, grey(*light)));
+                drawn = true;
+            }
+        }
+        banded.sort();
+        banded.dedup_by(|a, b| a.0 == b.0);
+        for (r, g) in banded {
+            css.push(format!("tr:nth-child({}) td {{ background: {g}; }}", nth(r)));
+        }
     }
     if title {
         // (the title's lines stand right above the table's)
