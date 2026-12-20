@@ -1625,17 +1625,18 @@ fn on_panel(p: &Rule, l: &Line) -> bool {
 /// crosses the bar. Each box is given with whether it is of this kind.
 /// Rules drawn across the text to set a part of it apart (Lucid's
 /// Examples: a rule runs from the end of the heading "Example 2.2.1" to
-/// the right margin, another across the text where the Example ends), as
-/// the height on the page each stands at. A rule beside a heading stands
-/// over the heading. Rules of a table, a box, a picture, a fraction or a
+/// the right margin, another across the text where the Example ends): the
+/// heights on the page of the rules across the text, and the tops of the
+/// titles with a rule beside them (written as the title's
+/// `Inline::RuledAfter`). Rules of a table, a box, a picture, a fraction or a
 /// page's notes are none of these: the rule must reach both edges of the
 /// text (from a heading's end, for one beside it), cross no line, stand
 /// alone at its height, have text above or below it on the page and not
 /// stand where a rule stands on page after page (a running head's).
-fn drawn_rules(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[(usize, usize, Vec<f32>)], boxes: &[(Rule, bool)], panels: &[Figure]) -> Vec<f32> {
+fn drawn_rules(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[(usize, usize, Vec<f32>)], boxes: &[(Rule, bool)], panels: &[Figure]) -> (Vec<f32>, Vec<f32>) {
     let body: Vec<&Line> = lines.iter().filter(|l| l.size >= 0.85 * st.body && l.size <= 1.15 * st.body && l.col == 0).collect();
     if body.len() < 3 {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let left = body.iter().map(|l| l.left).fold(f32::MAX, f32::min);
     // (the right edge most lines end at: a line may run past it)
@@ -1643,7 +1644,7 @@ fn drawn_rules(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
     let bot = |l: &Line| l.spans.iter().map(|s| s.bottom()).fold(l.top + l.size, f32::max);
     let crosses = |r: &Rule, l: &Line| r.top >= l.top - 1.0 && r.top <= bot(l) + 1.0;
     let inside = |r: &Rule, top: f32, bottom: f32| r.top >= top - 4.0 && r.top <= bottom + 4.0;
-    let mut out = Vec::new();
+    let (mut out, mut titles) = (Vec::new(), Vec::new());
     for r in &page.rules {
         if r.bottom - r.top > 3.0 || r.right < right - 0.5 * st.body || r.right > right + 2.0 * st.body {
             continue;
@@ -1685,15 +1686,15 @@ fn drawn_rules(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
                 && r.left <= l.right + 2.0 * st.body
                 && big_text_line(doc, l, st.body) =>
             {
-                out.push(l.top - 1.0)
+                titles.push(l.top)
             }
             _ => {}
         }
     }
-    if std::env::var_os("PDF2MD_RULEDEBUG").is_some() && !out.is_empty() {
-        eprintln!("RULES p{} {:?}", page.number, out);
+    if std::env::var_os("PDF2MD_RULEDEBUG").is_some() && !(out.is_empty() && titles.is_empty()) {
+        eprintln!("RULES p{} {:?} titles {:?}", page.number, out, titles);
     }
-    out
+    (out, titles)
 }
 
 fn text_boxes(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[Figure]) -> Vec<(Rule, bool)> {
@@ -4098,7 +4099,8 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
         let mut fi = 0;
         let mut i = 0;
         let mut codes = doc.pages[page.index].codes.clone();
-        codes.extend(drawn_rules(doc, &doc.pages[page.index], &lines[..end], st, &tables, &boxes, &panels.iter().map(|p| p.3).collect::<Vec<_>>()).into_iter().map(|y| (y, Block::Rule)));
+        let (rules_across, ruled_titles) = drawn_rules(doc, &doc.pages[page.index], &lines[..end], st, &tables, &boxes, &panels.iter().map(|p| p.3).collect::<Vec<_>>());
+        codes.extend(rules_across.into_iter().map(|y| (y, Block::Rule)));
         codes.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut ci = 0;
         // (0: the page is not in columns; else the column being written)
@@ -4421,7 +4423,10 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
                 };
                 b.flush();
                 b.close_item();
-                let text = framed_title(doc, &doc.pages[page.index], l, st).unwrap_or_else(|| crate::no_emph(line_inlines(doc, l, st)));
+                let mut text = framed_title(doc, &doc.pages[page.index], l, st).unwrap_or_else(|| crate::no_emph(line_inlines(doc, l, st)));
+                if ruled_titles.iter().any(|&t| (t - l.top).abs() < 0.5) {
+                    text.push(Inline::RuledAfter);
+                }
                 // A title broken over two lines is one heading.
                 let mut merged = false;
                 if let (Some(top), Some(Blk { block: Block::Heading { size: s0, text: t0, .. }, .. })) =

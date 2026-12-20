@@ -718,6 +718,12 @@ pub fn render_inlines(inl: &[Inline]) -> String {
 fn render_inlines_as(inl: &[Inline], form: MathForm) -> String {
     // a title with a line under it: the whole of it over the line, the
     // frame at its head standing on the line
+    // a title with a line from its end to the margin, at the foot of its
+    // letters
+    if let Some((Inline::RuledAfter, title)) = inl.split_last() {
+        let title = render_inlines_as(title, form);
+        return format!("<span style=\"display:flex;align-items:baseline;gap:0.5em\"><span>{}</span><span style=\"flex:1;border-bottom:1px solid\"></span></span>", title.trim_end());
+    }
     if let Some((Inline::Ruled, title)) = inl.split_first() {
         let title = render_inlines_as(title, form).replace(FRAME, FRAME_ON_RULE);
         return format!("<span style=\"display:block;border-bottom:1px solid\">{title}</span>");
@@ -812,7 +818,7 @@ fn render_inlines_as(inl: &[Inline], form: MathForm) -> String {
             Inline::Sup(t) => s.push_str(&format!("<sup>{}</sup>", escape(t))),
             // (a viewer that drops `style` shows it without its frame)
             Inline::Framed(t) => s.push_str(&format!("<span style=\"{FRAME}\">{}</span>", escape(t))),
-            Inline::Ruled => {}
+            Inline::Ruled | Inline::RuledAfter => {}
             Inline::NoteRef { label, id, href } => {
                 s.push_str(&format!("<sup><a id=\"{id}\" href=\"{href}\">{label}</a></sup>"))
             }
@@ -3084,6 +3090,10 @@ mod tests {
         );
         // (an item open at a heading ends there)
         assert!(outlined(&format!("{}1. One.\n\n## Next\n", open(1, 1.5, false))).ends_with("One.\n\n</div>\n\n## Next\n"));
+        // (a title with a line from its end to the margin: the line at the
+        // foot of its letters, filling the room)
+        let ruled = render_inlines(&[Inline::Text("Example 2.2.1".into()), Inline::RuledAfter]);
+        assert!(ruled.starts_with("<span style=\"display:flex;align-items:baseline") && ruled.contains("<span>Example 2.2.1</span><span style=\"flex:1;border-bottom:1px solid\"></span>"));
         // (and at a rule drawn across the text, Lucid's end of an Example)
         assert!(outlined(&format!("{}5. Plug in.\n\n---\n\n### Example 4.4.1\n", open(1, 1.5, false))).ends_with("Plug in.\n\n</div>\n\n---\n\n### Example 4.4.1\n"));
     }

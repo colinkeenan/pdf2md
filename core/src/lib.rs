@@ -75,6 +75,10 @@ pub enum Inline {
     /// At the head of a title: the book draws a line under this title,
     /// from the frame at its head to the right margin.
     Ruled,
+    /// At the end of a title: the book draws a line from the title's end to
+    /// the right margin, at the foot of its letters (Lucid's "Example 2.2.1
+    /// ____").
+    RuledAfter,
     /// A line set in from the ones above it: so many steps (em spaces).
     Indent(usize),
     /// A link; `text` is already Markdown.
