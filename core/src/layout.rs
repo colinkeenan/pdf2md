@@ -636,6 +636,11 @@ pub fn read_drawings(doc: &mut Doc, path: &Path, pages: Option<(u32, u32)>) {
         let body = doc.body_size;
         for ((page, f), pieces) in doc.pages.iter_mut().zip(figures).zip(&pieces) {
             page.figures = f;
+            // (a table of numbers between rules is a table: Lucid's Table A.1)
+            if let Some((grid, across)) = ruled_number_table(page, body) {
+                page.rules.retain(|r| !across.contains(r));
+                page.grids.push(grid);
+            }
             let drawings = boxes_of_text(page, pieces, body);
             // (a grid is a table: no picture with the text as its labels)
             let grids = page.grids.clone();
@@ -3789,6 +3794,76 @@ pub(crate) fn word_boxes(text: &str, left: f32, right: f32, size: f32) -> Vec<(S
 }
 
 /// One span per word, spread over the span's width by character count.
+/// A table of numbers set between rules across its columns, the rows
+/// close under each other with no line around a cell (Lucid's Table A.1,
+/// p. 485: three columns of Newton's method, f(x), f′(x), xₙ, a rule under
+/// the head and over each group, the result of each group in a box): the
+/// grid of its rows and columns, as a table framed by lines has one, and
+/// the rules that are its own. Without it the rows were formulas whose
+/// rules were fraction bars, and the boxed results pictures. Rows of
+/// numbers only, six of them at least and as many numbers in each, in
+/// columns that do not touch; two rules at least that reach over all
+/// columns and no further than a few letters beyond; the table is what
+/// stands from the first of them to the last, every line of it within
+/// the rules' width (a line of text running past it: no table).
+fn ruled_number_table(page: &Page, body: f32) -> Option<(Grid, Vec<Rule>)> {
+    let number = |w: &str| {
+        let w = w.trim_start_matches(['-', '−', '+']);
+        w.chars().any(|c| c.is_ascii_digit()) && w.chars().all(|c| c.is_ascii_digit() || c == '.') && w.matches('.').count() <= 1
+    };
+    let rows: Vec<(&Line, Vec<Span>)> = page
+        .lines
+        .iter()
+        .map(|l| (l, l.spans.iter().flat_map(split_span_words).collect::<Vec<_>>()))
+        .filter(|(_, w)| w.len() >= 2 && w.iter().all(|s| number(&s.text)))
+        .collect();
+    let k = (2..=8).max_by_key(|&k| rows.iter().filter(|(_, w)| w.len() == k).count())?;
+    let rows: Vec<&(&Line, Vec<Span>)> = rows.iter().filter(|(_, w)| w.len() == k).collect();
+    if rows.len() < 6 {
+        return None;
+    }
+    // (the columns: number i of each row left of number i + 1 of every row)
+    let mut xs = Vec::new();
+    for i in 0..k - 1 {
+        let right = rows.iter().map(|(_, w)| w[i].right()).fold(f32::MIN, f32::max);
+        let next = rows.iter().map(|(_, w)| w[i + 1].left).fold(f32::MAX, f32::min);
+        if right > next - 0.3 * body {
+            return None;
+        }
+        xs.push((right + next) / 2.0);
+    }
+    let first = rows.iter().map(|(_, w)| w[0].left).fold(f32::MAX, f32::min);
+    let last = rows.iter().map(|(_, w)| w[k - 1].right()).fold(f32::MIN, f32::max);
+    let across: Vec<Rule> = page.rules.iter().filter(|r| r.bottom - r.top <= 3.0 && r.left <= first + 1.0 && r.left >= first - 3.0 * body && r.right >= last - 1.0 && r.right <= last + 3.0 * body).copied().collect();
+    if across.len() < 2 {
+        return None;
+    }
+    let (left, right) = (across.iter().map(|r| r.left).fold(f32::MAX, f32::min), across.iter().map(|r| r.right).fold(f32::MIN, f32::max));
+    let (top, bottom) = (across.iter().map(|r| r.top).fold(f32::MAX, f32::min), across.iter().map(|r| r.bottom).fold(f32::MIN, f32::max));
+    let (row_top, row_bottom) = (rows.iter().map(|(l, _)| l.top).fold(f32::MAX, f32::min), rows.iter().map(|(l, _)| l.top + l.size).fold(f32::MIN, f32::max));
+    // (the rules hold the rows: from a few lines over the first to a few
+    // under the last)
+    if top > row_top || bottom < row_bottom - body || row_top - top > 5.0 * body || bottom - row_bottom > 5.0 * body {
+        return None;
+    }
+    let mut inside: Vec<&Line> = page.lines.iter().filter(|l| l.top + l.size / 2.0 > top && l.top + l.size / 2.0 < bottom).collect();
+    if inside.iter().any(|l| l.left < left - body || l.right > right + body) {
+        return None;
+    }
+    inside.sort_by(|a, b| a.top.total_cmp(&b.top));
+    let mut ys = vec![top];
+    for w in inside.windows(2) {
+        if w[1].top - w[0].top >= 0.5 * body {
+            ys.push((w[0].top + w[1].top + w[0].size) / 2.0);
+        }
+    }
+    ys.push(bottom);
+    let mut all = vec![left];
+    all.extend(xs);
+    all.push(right);
+    Some((Grid { xs: all, ys }, across))
+}
+
 pub(crate) fn split_span_words(s: &Span) -> Vec<Span> {
     let chars: Vec<char> = s.text.chars().collect();
     let n = chars.len().max(1) as f32;

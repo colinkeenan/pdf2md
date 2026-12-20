@@ -1580,7 +1580,23 @@ fn grid_tables(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats
                     .map(|pieces| {
                         let words = pieces.iter().flat_map(|l| l.spans.iter()).any(|s| !doc.is_math(s) && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3));
                         let mut text: Vec<Inline> = Vec::new();
-                        if !words && !pieces.is_empty() {
+                        // (a cell that holds a number is that number, as text)
+                        let all: String = pieces.iter().map(crate::layout::plain_text).collect::<Vec<_>>().join(" ");
+                        let all = all.trim();
+                        let number = !all.is_empty() && all.trim_start_matches(['-', '−', '+']).chars().all(|c| c.is_ascii_digit() || c == '.') && all.chars().any(|c| c.is_ascii_digit()) && all.matches('.').count() <= 1;
+                        // (in a box, drawn as a rule over it and one under it
+                        // with its sides: the result of Lucid's Table A.1)
+                        let boxed = number && {
+                            let (l, r) = (pieces.iter().map(|p| p.left).fold(f32::MAX, f32::min), pieces.iter().map(|p| p.right).fold(f32::MIN, f32::max));
+                            let (t, b) = (pieces.iter().map(|p| p.top).fold(f32::MAX, f32::min), pieces.iter().map(|p| p.top + p.size).fold(f32::MIN, f32::max));
+                            let over = |r0: &&Rule| r0.left <= l && r0.right >= r && r0.right - r0.left <= (r - l) + 3.0 * st.body;
+                            page.rules.iter().filter(over).any(|o| o.top <= t + 2.0 && o.top >= t - 0.6 * st.body) && page.rules.iter().filter(over).any(|u| u.top >= b - 4.0 && u.top <= b + 0.6 * st.body)
+                        };
+                        if boxed {
+                            text.push(Inline::Math(format!("\\boxed{{{all}}}")));
+                        } else if number {
+                            text.push(Inline::Text(all.to_string()));
+                        } else if !words && !pieces.is_empty() {
                             let spans: Vec<MSpan> = pieces.iter().flat_map(|l| l.spans.iter()).map(|s| MSpan::new(doc, s)).collect();
                             let bars: Vec<Rule> = pieces.iter().flat_map(|l| l.bars.iter().copied()).collect();
                             text.push(Inline::Math(mathtex::fix_double_scripts(&mathtex::build_with(&spans, &bars))));
