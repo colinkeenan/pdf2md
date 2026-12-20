@@ -184,6 +184,11 @@ pub struct Page {
 pub struct Grid {
     pub xs: Vec<f32>,
     pub ys: Vec<f32>,
+    /// The rules across it that are drawn, where its lines are not (a table
+    /// of numbers between rules, see `ruled_number_table`: its columns and
+    /// rows are read from where its numbers stand); empty for a grid drawn
+    /// in lines.
+    pub across: Vec<Rule>,
 }
 
 /// A picture on a page: a drawing or an embedded image together with the
@@ -3886,7 +3891,7 @@ fn ruled_number_table(page: &Page, body: f32) -> Option<(Grid, Vec<Rule>)> {
     let mut all = vec![left];
     all.extend(xs);
     all.push(right);
-    Some((Grid { xs: all, ys }, across))
+    Some((Grid { xs: all, ys, across: across.clone() }, across))
 }
 
 pub(crate) fn split_span_words(s: &Span) -> Vec<Span> {
@@ -4239,7 +4244,7 @@ fn find_grids(segments: &[(f32, f32, f32, f32)]) -> Vec<Grid> {
         if ys.len() < 2 || (ys[0] - top).abs() > 3.0 || (ys[ys.len() - 1] - bottom).abs() > 3.0 {
             continue;
         }
-        let grid = Grid { xs, ys };
+        let grid = Grid { xs, ys, across: Vec::new() };
         if !grids.contains(&grid) {
             grids.push(grid);
         }

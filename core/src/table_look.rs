@@ -197,7 +197,11 @@ fn look(doc: &Doc, page: &Page, area: Rule, rows: &[Vec<Cell>], title: bool, not
     });
     let mut td = vec!["border: none".to_string(), "padding: 0.15em 0.4em".to_string()];
     let mut ruled_rows: Vec<f32> = Vec::new();
-    if let Some(g) = grid {
+    // (a table of numbers between rules: only its rules are drawn)
+    let mut ruled: Vec<Rule> = Vec::new();
+    if let Some(g) = grid.filter(|g| !g.across.is_empty()) {
+        ruled = g.across.clone();
+    } else if let Some(g) = grid {
         drawn = true;
         table.push("border: 1px solid".into());
         match (g.xs.len() > 2, g.ys.len() > 2) {
@@ -210,7 +214,7 @@ fn look(doc: &Doc, page: &Page, area: Rule, rows: &[Vec<Cell>], title: bool, not
     }
     // Rules across it: drawn as lines, or as dark bars.
     let near = |r: &Rule| r.right.min(area.right) - r.left.max(area.left) >= 0.6 * width && r.top >= area.top - 1.2 * size && r.bottom <= area.bottom + 1.2 * size;
-    let mut rules: Vec<(f32, f32, String)> = joined(&page.rules).iter().filter(|r| near(r)).map(|r| ((r.top + r.bottom) / 2.0, (r.bottom - r.top).max(0.5), "CanvasText".to_string())).collect();
+    let mut rules: Vec<(f32, f32, String)> = joined(&[page.rules.as_slice(), ruled.as_slice()].concat()).iter().filter(|r| near(r)).map(|r| ((r.top + r.bottom) / 2.0, (r.bottom - r.top).max(0.5), "CanvasText".to_string())).collect();
     rules.extend(page.shades.iter().filter(|(r, light)| *light < 0.7 && r.bottom - r.top <= 0.4 * size && near(r)).map(|(r, light)| ((r.top + r.bottom) / 2.0, r.bottom - r.top, grey(*light))));
     rules.extend(ruled_rows.iter().map(|y| (*y, 0.5, "CanvasText".to_string())));
     rules.sort_by(|a, b| a.0.total_cmp(&b.0));
