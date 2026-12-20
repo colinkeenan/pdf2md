@@ -640,6 +640,22 @@ static DOUBTS: std::sync::Mutex<Vec<(String, String, String)>> = std::sync::Mute
 /// number of pages: the course is set in the type of most pages.
 static FONTS: std::sync::Mutex<Vec<(String, usize)>> = std::sync::Mutex::new(Vec::new());
 
+/// How the prose lines of each PDF of the course come out at each width of
+/// line (see [`crate::prose_width`]), with the type it is set in: the
+/// course's measure is taken from the PDFs in the course's type.
+static LINES: std::sync::Mutex<Vec<(String, crate::prose_width::Tally)>> = std::sync::Mutex::new(Vec::new());
+
+/// The lines of the course's PDFs in the course's type `font`, all told.
+fn course_lines(font: &str) -> crate::prose_width::Tally {
+    let mut all = crate::prose_width::Tally::default();
+    for (f, t) in LINES.lock().map(|l| l.clone()).unwrap_or_default() {
+        if f == font {
+            all.add(&t);
+        }
+    }
+    all
+}
+
 /// The type of most pages of the course's PDFs (empty without PDFs).
 fn course_font() -> String {
     let mut pages: Vec<(String, usize)> = Vec::new();
@@ -692,7 +708,12 @@ fn pdf_text(pdf: &Path, stem: &str, out: &Path) -> Result<(String, Option<String
     if let Ok(mut f) = FONTS.lock() {
         let font = if written_by_hand { "handwriting".to_string() } else { book.font.clone() };
         if !font.is_empty() {
-            f.push((font, book.labels.len().max(1)));
+            f.push((font.clone(), book.labels.len().max(1)));
+            if !written_by_hand {
+                if let Ok(mut l) = LINES.lock() {
+                    l.push((font, book.lines.clone()));
+                }
+            }
         }
     }
     // the pictures, named after the PDF
@@ -1053,6 +1074,9 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     if let Ok(mut f) = FONTS.lock() {
         f.clear();
     }
+    if let Ok(mut l) = LINES.lock() {
+        l.clear();
+    }
     crate::userdata::backup(&user, out);
 
     // the PDFs of each folder, by the name a page's link has for them
@@ -1411,7 +1435,8 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     let p = out.join("book.md");
     // (the school, where the course's name opens with it: "MIT …")
     let school = title.split_whitespace().next().filter(|w| w.len() >= 2 && w.chars().all(char::is_uppercase)).unwrap_or("");
-    let all = emit::by_line(out, school) + &emit::font_line(out, &course_font()) + &all;
+    let font = course_font();
+    let all = emit::by_line(out, school) + &emit::font_line(out, &font) + &emit::measure_line(&course_lines(&font)) + &all;
     emit::write_changed(&p, all).map_err(|e| format!("{}: {e}", p.display()))?;
     written.push(p);
     // what the files hold of the reader's, to know later what was taken away

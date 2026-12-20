@@ -16,6 +16,33 @@ fn main() {
     // in their names) are put into the book, each entry as a note at its
     // place (see pdf2md_core::errata)
     let errata = args.iter().position(|a| a == "--errata").map(|i| args.remove(i)).is_some();
+    // --measure PDF…: how wide a reader's lines should be for the prose to
+    // break where the PDF's lines break (see pdf2md_core::prose_width)
+    if args.first().map(String::as_str) == Some("--measure") {
+        let mut all = pdf2md_core::prose_width::Tally::default();
+        for pdf in &args[1..] {
+            let doc = match pdf2md_core::layout::read_text(Path::new(pdf), None) {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("{pdf}: {e}");
+                    continue;
+                }
+            };
+            let kind = pdf2md_core::book_font(&doc);
+            let t = pdf2md_core::prose_width::tally(&doc, kind);
+            match t.best() {
+                Some((em, share)) => println!("{pdf}: {kind}, {em:.2}em, {share:.1}% of {} lines", t.lines),
+                None => println!("{pdf}: {kind}, nothing to tell ({} lines)", t.lines),
+            }
+            all.add(&t);
+        }
+        if args.len() > 2 {
+            if let Some((em, share)) = all.best() {
+                println!("all: {em:.2}em, {share:.1}% of {} lines", all.lines);
+            }
+        }
+        return;
+    }
     if args.first().map(String::as_str) == Some("--dump") {
         dump(&args[1..]);
         return;

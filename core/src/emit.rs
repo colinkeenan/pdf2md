@@ -1534,6 +1534,16 @@ pub(crate) fn font_line(dir: &Path, found: &str) -> String {
     if font.is_empty() { String::new() } else { format!("{OPEN}{font} -->\n\n") }
 }
 
+/// The line of book.md that tells how wide a reader's lines should be for
+/// the prose to break where the PDF's lines do (see [`crate::prose_width`]):
+/// `<!-- pdf2md:measure 31.48em -->`, under the line of the book's type. As
+/// measured each time (not kept from an earlier book.md: it is no choice of
+/// the reader's, and it follows the rules). Empty where nothing tells.
+pub(crate) fn measure_line(lines: &crate::prose_width::Tally) -> String {
+    let m = lines.mark();
+    if m.is_empty() { String::new() } else { format!("<!-- pdf2md:measure {m} -->\n\n") }
+}
+
 /// How the ids and the link targets of files read once the files are one
 /// text (see [`join_bodies`]): `names` (without .md) and what each holds.
 pub(crate) struct Joined<'a> {
@@ -3115,7 +3125,7 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     }
     if book.chapters.len() > 1 {
         let p = dir.join("book.md");
-        let by = by_line(dir, &book.by) + &font_line(dir, &book.font);
+        let by = by_line(dir, &book.by) + &font_line(dir, &book.font) + &measure_line(&book.lines);
         let bodies: Vec<String> = (0..book.chapters.len()).map(|i| chapter_body_marked(book, i)).collect();
         let slugs: Vec<&str> = book.chapters.iter().map(|c| c.slug.as_str()).collect();
         let mut s = join_bodies(&book.title, &slugs, &bodies, true);
@@ -3277,6 +3287,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pdf2md-font-line-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        let mut lines = crate::prose_width::Tally { lines: 50, ..Default::default() };
+        lines.same[825] = 40;
+        assert_eq!(measure_line(&lines), "<!-- pdf2md:measure 31.50em -->\n\n");
+        assert_eq!(measure_line(&crate::prose_width::Tally::default()), "");
         assert_eq!(font_line(&dir, "times"), "<!-- pdf2md:font times -->\n\n");
         assert_eq!(font_line(&dir, ""), "");
         // (the line the reader has set in book.md stays, under the line of whom it is by)

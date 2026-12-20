@@ -34,6 +34,7 @@ pub mod notes;
 pub mod ocr;
 pub mod pages;
 pub mod progress;
+pub mod prose_width;
 pub mod scan;
 pub mod structure;
 mod textmath;
@@ -403,6 +404,10 @@ pub struct Book {
     /// like it (see [`book_font`]): "times", "computer-modern", "serif",
     /// "scan" or "handwriting"; empty where nothing tells.
     pub font: String,
+    /// How the PDF's prose lines come out in a reader's type at each width
+    /// of line (see [`prose_width`]): the width at which most break where the
+    /// PDF's do is written into book.md.
+    pub lines: prose_width::Tally,
 }
 
 /// The equation numbers of a displayed equation: its tag, and the \tag{…}
@@ -567,6 +572,7 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
     let scanned = pictures || scan::looks_scanned(&doc, path, pages);
     // (what the text is set in, while the PDF's own text is at hand)
     let font = if scanned { "scan" } else { book_font(&doc) };
+    let lines = prose_width::tally(&doc, font);
     let mut book = if scanned {
         // pictures of pages: read by the page reader
         let (first, last) = pages.unwrap_or((1, doc.pages.len() as u32));
@@ -593,6 +599,7 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
     book.title = book_title(original, &doc);
     book.by = book_by(original, &doc, &book.title);
     book.font = font.to_string();
+    book.lines = lines;
     structure::half_titles_lead(&mut book.chapters, &book.title);
     book.source = Some(original.to_path_buf());
     book.upright = turned;
