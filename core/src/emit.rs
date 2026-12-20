@@ -2954,6 +2954,104 @@ pub(crate) fn relative(dir: &Path, file: &Path) -> PathBuf {
     p
 }
 
+/// An equation a hand fix gives the book: the reader of a scan took it for
+/// words or left it out ("of the form" with nothing after it, Carroll
+/// (3.109); Zettili's line of orbitals (8.72)), and the fix that writes it
+/// in ends in its number. The fix gets the anchor of that number, unless the
+/// book has one, and every reference "(3.109)" in the text outside a fix or
+/// a formula links to it, as the references to the equations the rules
+/// found do. `texts`: the files after the fixes went in, with how each
+/// links to an anchor in it (its file's name, or "" in book.md).
+fn anchor_fixed_equations(texts: &mut [(String, String)]) {
+    const FIX: &str = "<span class=\"fix\"";
+    let have: HashSet<String> = texts
+        .iter()
+        .flat_map(|(_, t)| t.match_indices("<a id=\"eq-").map(move |(at, _)| t[at + 10..].split('"').next().unwrap_or("").to_string()))
+        .collect();
+    // (the number of each fix that ends in one, and where it is)
+    let mut home: HashMap<String, String> = HashMap::new();
+    for (slug, text) in texts.iter_mut() {
+        let mut out = String::with_capacity(text.len() + 64);
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(FIX) {
+            let Some(open) = rest[at..].find('>').map(|o| at + o + 1) else { break };
+            let Some(close) = rest[open..].find("</span>").map(|c| open + c) else { break };
+            out.push_str(&rest[..open]);
+            let inner = &rest[open..close];
+            let tail = inner.trim_end();
+            let number = tail.ends_with(')').then(|| tail.rfind('(').map(|o| &tail[o..])).flatten().and_then(crate::blocks::equation_ref).filter(|n| n.contains('.'));
+            if let Some(n) = number {
+                let id = crate::equation_id(n);
+                if inner.contains(&format!("<a id=\"{id}\"></a>")) {
+                    home.entry(n.to_string()).or_insert_with(|| slug.clone());
+                } else if !have.contains(&id[3..]) {
+                    out.push_str(&format!("<a id=\"{id}\"></a>"));
+                    home.entry(n.to_string()).or_insert_with(|| slug.clone());
+                }
+            }
+            out.push_str(inner);
+            rest = &rest[close..];
+        }
+        out.push_str(rest);
+        *text = out;
+    }
+    if home.is_empty() {
+        return;
+    }
+    for (_, text) in texts.iter_mut() {
+        *text = link_fixed_numbers(text, &home);
+    }
+}
+
+/// "(3.109)" in the text, outside code, formulas, tags, links and fixes,
+/// as a link to the equation of that number in `home` (number -> the file
+/// it is in, "" for the same file of the whole book).
+fn link_fixed_numbers(text: &str, home: &HashMap<String, String>) -> String {
+    let mut out = String::with_capacity(text.len() + 256);
+    let mut fence = false;
+    for line in text.split_inclusive('\n') {
+        if line.trim_start().starts_with("```") {
+            fence = !fence;
+        }
+        if fence || line.trim_start().starts_with("```") || !line.contains('(') {
+            out.push_str(line);
+            continue;
+        }
+        let b = line.as_bytes();
+        let (mut k, mut from) = (0, 0);
+        while k < b.len() {
+            match b[k] {
+                // a formula, a tag, a fix (its own number), a link's text
+                b'$' => k = line[k + 1..].find('$').map_or(b.len(), |e| k + 1 + e + 1),
+                b'<' if line[k..].starts_with("<span class=\"fix\"") => k = line[k..].find("</span>").map_or(b.len(), |e| k + e + 7),
+                b'<' => k = line[k..].find('>').map_or(b.len(), |e| k + e + 1),
+                b'[' => k = line[k..].find(')').map_or(b.len(), |e| k + e + 1),
+                b'(' => {
+                    let end = line[k..].find(')').map(|e| k + e);
+                    let n = end.map(|e| &line[k + 1..e]).filter(|n| home.contains_key(*n));
+                    // (not "Problem (3.1)", "Figure (3.1)")
+                    let before = line[..k].trim_end();
+                    let named = ["Problem", "Problems", "Section", "Figure", "Fig.", "Table", "Chapter", "Appendix", "Example", "Exercise"].iter().any(|w| before.ends_with(w));
+                    match (n, end) {
+                        (Some(n), Some(e)) if !named => {
+                            let slug = &home[n];
+                            let file = if slug.is_empty() { String::new() } else { format!("{slug}.md") };
+                            out.push_str(&line[from..k + 1]);
+                            out.push_str(&format!("[{n}]({file}#{})", crate::equation_id(n)));
+                            from = e;
+                            k = e;
+                        }
+                        _ => k += 1,
+                    }
+                }
+                _ => k += 1,
+            }
+        }
+        out.push_str(&line[from..]);
+    }
+    out
+}
+
 pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     set_fixed(&book.user);
@@ -2989,13 +3087,18 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         user.notes.extend(notes);
         errata_now = prints;
     }
+    let mut applied: Vec<(String, String)> = Vec::new();
     for (ch, text) in book.chapters.iter().zip(&texts) {
-        let p = dir.join(format!("{}.md", ch.slug));
         let mut s = text.clone();
         // the reader's notes and fixes from the earlier conversion
         let lost = crate::userdata::apply(&mut s, &user, Some(&ch.slug));
         s.push_str(&lost_notes(&lost));
-        let s = bulleted(&s);
+        applied.push((ch.slug.clone(), s));
+    }
+    anchor_fixed_equations(&mut applied);
+    for (slug, s) in &applied {
+        let p = dir.join(format!("{slug}.md"));
+        let s = bulleted(s);
         write_changed(&p, &s)?;
         written.push(s);
         out.push(p);
@@ -3018,6 +3121,9 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
         let mut s = join_bodies(&book.title, &slugs, &bodies, true);
         let lost = crate::userdata::apply(&mut s, &Joined::new(&slugs, &bodies).user(&user), None);
         s.push_str(&lost_notes(&lost));
+        let mut whole = [(String::new(), s)];
+        anchor_fixed_equations(&mut whole);
+        let [(_, s)] = whole;
         write_changed(&p, by + &bulleted(&s))?;
         out.push(p);
     }
@@ -3044,6 +3150,24 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_equation_a_fix_writes_in_gets_its_anchor_and_its_references() {
+        let fix = "should be <span class=\"fix\" data-was=\"of the form\" data-by=\"Claude\">of the form $`\\delta V = R V`$ (3.109)</span>\n\nIf (3.109) is taken as a definition, see ([3.113](03-curvature.md#eq-3.113)), Problem (3.109) and $`(3.109)`$.\n";
+        let mut texts = [("03-curvature".to_string(), fix.to_string()), ("04-gravitation".to_string(), "As in (3.109).\n```math\n(3.109)\n```\n".to_string())];
+        anchor_fixed_equations(&mut texts);
+        assert!(texts[0].1.starts_with("should be <span class=\"fix\" data-was=\"of the form\" data-by=\"Claude\"><a id=\"eq-3.109\"></a>of the form"));
+        assert!(texts[0].1.contains("If ([3.109](03-curvature.md#eq-3.109)) is taken") && texts[0].1.contains("Problem (3.109) and $`(3.109)`$"));
+        assert_eq!(texts[1].1, "As in ([3.109](03-curvature.md#eq-3.109)).\n```math\n(3.109)\n```\n");
+        // (a second time: the anchor is in the fix, nothing is added)
+        let again = texts[0].1.clone();
+        anchor_fixed_equations(&mut texts);
+        assert_eq!(texts[0].1, again);
+        // (a number the book has an equation for is not taken)
+        let mut book = [(String::new(), "<a id=\"eq-2.1\"></a>\n\n<span class=\"fix\" data-was=\"x\">y (2.1)</span>\n".to_string())];
+        anchor_fixed_equations(&mut book);
+        assert!(!book[0].1.contains("fix\" data-was=\"x\"><a"));
+    }
 
     #[test]
     fn a_number_counted_anew_in_a_chapter_gets_anchors_of_its_own() {
