@@ -1716,7 +1716,8 @@ fn outlined(text: &str) -> String {
     let mut chars = text.char_indices().peekable();
     let mut line_start = true;
     while let Some((at, c)) = chars.next() {
-        let heading = line_start && c == '#';
+        // (a rule drawn across the text ends the items as a heading does)
+        let heading = line_start && (c == '#' || text[at..].starts_with("---\n"));
         if heading || matches!(c, HANG_OPEN | HANG_CLOSE | PANEL_OPEN | PANEL_CLOSE | BAR_OPEN) {
             while open.pop().is_some() {
                 close(&mut out);
@@ -3083,6 +3084,8 @@ mod tests {
         );
         // (an item open at a heading ends there)
         assert!(outlined(&format!("{}1. One.\n\n## Next\n", open(1, 1.5, false))).ends_with("One.\n\n</div>\n\n## Next\n"));
+        // (and at a rule drawn across the text, Lucid's end of an Example)
+        assert!(outlined(&format!("{}5. Plug in.\n\n---\n\n### Example 4.4.1\n", open(1, 1.5, false))).ends_with("Plug in.\n\n</div>\n\n---\n\n### Example 4.4.1\n"));
     }
 
     #[test]

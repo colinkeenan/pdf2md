@@ -1623,6 +1623,79 @@ fn on_panel(p: &Rule, l: &Line) -> bool {
 /// follows it, as far as the bar goes): what stands right beside the bar
 /// is the box, if a line of the text is there and no line of the page
 /// crosses the bar. Each box is given with whether it is of this kind.
+/// Rules drawn across the text to set a part of it apart (Lucid's
+/// Examples: a rule runs from the end of the heading "Example 2.2.1" to
+/// the right margin, another across the text where the Example ends), as
+/// the height on the page each stands at. A rule beside a heading stands
+/// over the heading. Rules of a table, a box, a picture, a fraction or a
+/// page's notes are none of these: the rule must reach both edges of the
+/// text (from a heading's end, for one beside it), cross no line, stand
+/// alone at its height, have text above or below it on the page and not
+/// stand where a rule stands on page after page (a running head's).
+fn drawn_rules(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[(usize, usize, Vec<f32>)], boxes: &[(Rule, bool)], panels: &[Figure]) -> Vec<f32> {
+    let body: Vec<&Line> = lines.iter().filter(|l| l.size >= 0.85 * st.body && l.size <= 1.15 * st.body && l.col == 0).collect();
+    if body.len() < 3 {
+        return Vec::new();
+    }
+    let left = body.iter().map(|l| l.left).fold(f32::MAX, f32::min);
+    // (the right edge most lines end at: a line may run past it)
+    let right = body.iter().map(|l| l.right).max_by_key(|&r| body.iter().filter(|o| (o.right - r).abs() <= 1.5).count()).unwrap_or(0.0);
+    let bot = |l: &Line| l.spans.iter().map(|s| s.bottom()).fold(l.top + l.size, f32::max);
+    let crosses = |r: &Rule, l: &Line| r.top >= l.top - 1.0 && r.top <= bot(l) + 1.0;
+    let inside = |r: &Rule, top: f32, bottom: f32| r.top >= top - 4.0 && r.top <= bottom + 4.0;
+    let mut out = Vec::new();
+    for r in &page.rules {
+        if r.bottom - r.top > 3.0 || r.right < right - 0.5 * st.body || r.right > right + 2.0 * st.body {
+            continue;
+        }
+        // alone at its height, not in a table, box, panel or picture
+        // (nor one of a pair around a table's head: a rule of its length
+        // a line or two away)
+        if page.rules.iter().any(|o| !std::ptr::eq(o, r) && (o.top - r.top).abs() < 0.5 * st.body)
+            || page.rules.iter().any(|o| !std::ptr::eq(o, r) && (o.top - r.top).abs() <= 3.0 * st.body && (o.left - r.left).abs() <= 2.0 && (o.right - r.right).abs() <= 2.0)
+            || tables.iter().any(|(a, b, _)| inside(r, lines[*a].top, bot(&lines[b - 1])))
+            || boxes.iter().any(|(p, _)| inside(r, p.top, p.bottom) && r.left >= p.left - 4.0)
+            || panels.iter().chain(&page.figures).any(|p| inside(r, p.top, p.bottom))
+            || page.shades.iter().any(|(p, _)| inside(r, p.top, p.bottom))
+            || !lines.iter().any(|l| l.top > r.bottom) && !lines.iter().any(|l| bot(l) < r.top)
+        {
+            continue;
+        }
+        let beside = lines.iter().find(|l| crosses(r, l));
+        // (the rule under a running head stands right under it, at its
+        // height on page after page: Lucid's rules close Examples at the
+        // foot of five pages of 529, one at the head of a page well under
+        // its running head)
+        let under_head = !lines.iter().any(|l| bot(l) < r.top) && page.lines.iter().any(|h| h.top < r.top && r.top - (h.top + h.size) <= st.body);
+        let furniture = || under_head || doc.pages.iter().filter(|p| p.rules.iter().any(|o| (o.top - r.top).abs() < 1.0 && ((o.right - o.left) - (r.right - r.left)).abs() < 2.0)).count() >= (doc.pages.len() / 10).max(3);
+        match beside {
+            // (with room above and below it: a rule right under a line is
+            // a table head's)
+            None if r.left <= left + 0.5 * st.body
+                && !lines.iter().any(|l| bot(l) <= r.top && r.top - bot(l) < 0.5 * st.body || l.top >= r.top && l.top - r.bottom < 0.5 * st.body)
+                && !furniture() =>
+            {
+                out.push(r.top)
+            }
+            // the rule beside a title: the line holds only the title's words,
+            // in large type, set at the margin, and the rule begins behind it
+            Some(l) if l.size >= 1.12 * st.body
+                && l.left <= left + 0.5 * st.body
+                && r.left >= l.right
+                && r.left <= l.right + 2.0 * st.body
+                && big_text_line(doc, l, st.body) =>
+            {
+                out.push(l.top - 1.0)
+            }
+            _ => {}
+        }
+    }
+    if std::env::var_os("PDF2MD_RULEDEBUG").is_some() && !out.is_empty() {
+        eprintln!("RULES p{} {:?}", page.number, out);
+    }
+    out
+}
+
 fn text_boxes(doc: &Doc, page: &crate::layout::Page, lines: &[Line], st: &Stats, tables: &[Figure]) -> Vec<(Rule, bool)> {
     let sentence = |p: &Rule, l: &Line| on_panel(p, l) && l.size >= 0.85 * st.body && l.size <= 1.15 * st.body && math_info(doc, l, st).1 >= 2;
     let barred = page.side_bars.iter().filter_map(|bar| {
@@ -4024,7 +4097,9 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
         let number = doc.pages[page.index].number;
         let mut fi = 0;
         let mut i = 0;
-        let codes = &doc.pages[page.index].codes;
+        let mut codes = doc.pages[page.index].codes.clone();
+        codes.extend(drawn_rules(doc, &doc.pages[page.index], &lines[..end], st, &tables, &boxes, &panels.iter().map(|p| p.3).collect::<Vec<_>>()).into_iter().map(|y| (y, Block::Rule)));
+        codes.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut ci = 0;
         // (0: the page is not in columns; else the column being written)
         let mut col = 0;
@@ -4048,6 +4123,10 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
             // program code or a rule (read from an image) above this line
             while ci < codes.len() && codes[ci].0 <= l.top {
                 b.flush();
+                // (a rule drawn across the text ends a bulleted item)
+                if matches!(codes[ci].1, Block::Rule) {
+                    b.close_item();
+                }
                 b.anchor_block();
                 b.push(codes[ci].1.clone());
                 ci += 1;
@@ -4539,6 +4618,9 @@ pub fn build_with_looks(doc: &Doc, pages: &[PageInfo], st: &Stats) -> (Vec<Blk>,
         // code or a rule below the last line of text
         while ci < codes.len() {
             b.flush();
+            if matches!(codes[ci].1, Block::Rule) {
+                b.close_item();
+            }
             b.anchor_block();
             b.push(codes[ci].1.clone());
             ci += 1;

@@ -1073,7 +1073,7 @@ pub fn hanging_items(chapters: &mut [Chapter]) {
         let (mut in_problem, mut in_box) = (false, false);
         for (bi, b) in ch.blocks.iter_mut().enumerate() {
             match &b.block {
-                Block::Heading { .. } => {
+                Block::Heading { .. } | Block::Rule => {
                     open.clear();
                     in_problem = false;
                 }
