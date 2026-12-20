@@ -1003,10 +1003,13 @@ pub(crate) fn book_indent(book: &Book) -> Option<f32> {
 
 /// Is a paragraph set in by the book's indent `indent` in the PDF: its first
 /// line, not the others (a block set in, an item of a list), and not one
-/// whose label hangs (see `outlined`, `hung`)?
+/// whose label hangs (see `outlined`, `hung`), nor one that opens with a
+/// label ("(a)", "2."): a part of a problem is set as one (see `parted`),
+/// by its label at the paragraph's head.
 fn set_in(b: &crate::Blk, indent: Option<f32>) -> bool {
-    let (Some(indent), crate::Block::Para(_), Some(i)) = (indent, &b.block, b.indent) else { return false };
-    (i.first - indent).abs() <= crate::prose_width::IN_NEAR && i.rest.is_none_or(|r| r < 0.5) && !b.hangs && !b.centered && i.opens == 0 && i.closes == 0
+    let (Some(indent), crate::Block::Para(inl), Some(i)) = (indent, &b.block, b.indent) else { return false };
+    let labelled = crate::plain(inl).split_whitespace().next().is_some_and(crate::is_label);
+    (i.first - indent).abs() <= crate::prose_width::IN_NEAR && i.rest.is_none_or(|r| r < 0.5) && !b.hangs && !b.centered && i.opens == 0 && i.closes == 0 && !labelled
 }
 
 /// The bar of the page marker written into a paragraph (see `page_mark_span`).
@@ -1954,7 +1957,8 @@ fn chunks(text: &str) -> Vec<String> {
 /// where the mark begins, its letter, whether it is in brackets, and its
 /// length without the space after it.
 fn part_mark(chunk: &str) -> Option<(usize, char, bool, usize)> {
-    let mut at = 0;
+    // (behind the mark of a paragraph set in, see `INDENT_MARK`)
+    let mut at = if chunk.starts_with(INDENT_MARK) { INDENT_MARK.len() } else { 0 };
     loop {
         let rest = &chunk[at..];
         let anchor = rest.strip_prefix("<a id=\"").and_then(|r| r.find("\"></a>").filter(|&e| !r[..e].contains(['>', ' '])).map(|e| 7 + e + 6));
@@ -1982,7 +1986,8 @@ fn part_mark(chunk: &str) -> Option<(usize, char, bool, usize)> {
 /// A block that opens a worked solution ("**Solution:**"): the parts
 /// after it are counted anew, from "a".
 fn opens_solution(chunk: &str) -> bool {
-    let mut c = chunk;
+    // (behind the mark of a paragraph set in, see `INDENT_MARK`)
+    let mut c = chunk.strip_prefix(INDENT_MARK).unwrap_or(chunk);
     while let Some(r) = c.strip_prefix("<a id=\"").and_then(|r| r.find("\"></a>").map(|e| &r[e + 6..])) {
         c = r;
     }
@@ -3763,7 +3768,7 @@ mod tests {
         let plain = |block: Block| crate::Blk { block, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
         let mut blocks = vec![para("Flat.", 0.0)];
         blocks.extend((0..10).map(|k| para(&format!("In {k}."), 1.5)));
-        blocks.extend([plain(Block::Bullet), para("Item.", 1.5), plain(Block::BulletEnd), para("Far.", 3.0)]);
+        blocks.extend([plain(Block::Bullet), para("Item.", 1.5), plain(Block::BulletEnd), para("Far.", 3.0), para("(a) Show it.", 1.5)]);
         let book = Book { chapters: vec![crate::Chapter { title: "T".into(), slug: "t".into(), blocks, ..Default::default() }], ..Default::default() };
         assert_eq!(book_indent(&book), Some(1.5));
         let out = chapter_body(&book, 0);
@@ -3771,6 +3776,12 @@ mod tests {
         assert!(out.contains(&format!("{INDENT_MARK}In 3.")), "{out}");
         // (not an item's words, nor a paragraph set in by another indent)
         assert!(!out.contains(&format!("{INDENT_MARK}Item.")) && !out.contains(&format!("{INDENT_MARK}Far.")), "{out}");
+        // (nor a part of a problem, set by its label)
+        assert!(!out.contains(&format!("{INDENT_MARK}(a)")), "{out}");
+        // (a solution set in still opens the parts anew)
+        let l = lettered(&format!("**Example 1** Find it.\n\n(a) One.\n\n(b) Two.\n\n{INDENT_MARK}**Solution:**\n\n(a) First.\n\n(b) Second.\n"));
+        assert_eq!(l.matches("class=\"part\"").count(), 4, "{l}");
+        assert!(l.contains(&format!("</div>\n\n{INDENT_MARK}**Solution:**")), "{l}");
         assert_eq!(indent_line(Some(1.5)), "<!-- pdf2md:indent 1.50em -->\n\n");
         // (a book that sets few of its paragraphs in sets none)
         let mut few = book;
