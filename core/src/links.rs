@@ -850,6 +850,22 @@ fn text_runs(ch: &mut Chapter) -> Vec<&mut Vec<Inline>> {
         .collect()
 }
 
+/// The runs of text of a chapter, and the cells of its tables: where a
+/// reference to an equation may stand (Sakurai's Table 2.1, "Moving: (2.5),
+/// (2.27)").
+fn text_runs_and_cells(ch: &mut Chapter) -> Vec<&mut Vec<Inline>> {
+    let blocks = ch.blocks.iter_mut().map(|b| &mut b.block);
+    let notes = ch.notes.iter_mut().chain(ch.refs.iter_mut()).flat_map(|n| n.blocks.iter_mut());
+    blocks
+        .chain(notes)
+        .flat_map(|b| match b {
+            Block::Para(inl) | Block::Item { text: inl, .. } | Block::PageNote { text: inl, .. } => vec![inl],
+            Block::Table { title, note, rows, .. } => [title, note].into_iter().filter(|i| !i.is_empty()).chain(rows.iter_mut().flat_map(|r| r.iter_mut().map(|c| &mut c.text))).collect(),
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
 /// A problem number: "6.8", "B.2", "6.8a" (chapter or appendix, dot, number).
 fn problem_number(t: &str) -> Option<&str> {
     let t = t.trim().trim_end_matches([',', ';', ':', '.', ')']);
@@ -2018,7 +2034,7 @@ pub fn link_equations(chapters: &mut [Chapter]) {
         return;
     }
     for ch in chapters.iter_mut() {
-        for inl in text_runs(ch) {
+        for inl in text_runs_and_cells(ch) {
             if !inl.iter().any(|x| matches!(x, Inline::PageLink(_))) {
                 continue;
             }
@@ -2068,7 +2084,7 @@ pub fn link_equations(chapters: &mut [Chapter]) {
     // equation exists (a dotted number in parentheses is an equation
     // reference in such books; headings are left alone)
     for ch in chapters.iter_mut() {
-        for inl in text_runs(ch) {
+        for inl in text_runs_and_cells(ch) {
             if !inl.iter().any(|x| matches!(x, Inline::Text(t) | Inline::Emph(t) if t.contains('('))) {
                 continue;
             }
@@ -2501,6 +2517,25 @@ mod problem_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn equations_linked_in_table_cells() {
+        let blk = |block: Block| crate::Blk { block, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
+        let cell = |t: &str| crate::Cell { text: vec![Inline::Text(t.into())], align: crate::Align::Left, heading: 0, span: 1 };
+        let mut chapters = vec![Chapter {
+            slug: "02-dynamics".into(),
+            blocks: vec![
+                blk(Block::Equation { latex: "x".into(), tag: Some("2.5".into()), source: None, place: None }),
+                blk(Block::Table { rows: vec![vec![cell("State ket"), cell("Moving: (2.5), (2.6)")]], widths: Vec::new(), key: "k".into(), title: Vec::new(), note: Vec::new() }),
+            ],
+            ..Default::default()
+        }];
+        link_equations(&mut chapters);
+        let Block::Table { rows, .. } = &chapters[0].blocks[1].block else { panic!() };
+        // (2.5) is an equation of the book, (2.6) is not
+        assert_eq!(rows[0][1].text, vec![Inline::Text("Moving: (".into()), Inline::Link { text: "2.5".into(), href: "02-dynamics.md#eq-2.5".into() }, Inline::Text("), (2.6)".into())]);
+        assert_eq!(rows[0][0].text, vec![Inline::Text("State ket".into())]);
+    }
+
     use super::*;
 
     #[test]
