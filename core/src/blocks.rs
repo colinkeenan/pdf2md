@@ -1381,6 +1381,9 @@ struct Carried {
     columns: Option<Vec<f32>>,
     /// The left and right of the panel that table stands on.
     panel: (f32, f32),
+    /// Whether its columns were read from how its cells stand (the head's
+    /// words, the room between them), not from rules drawn.
+    read: bool,
     /// The lines of a head that starts at the foot of its page.
     head: Vec<Line>,
     /// Set on the page after: its table took those lines into its head.
@@ -1805,6 +1808,9 @@ fn panel_tables(
         }
         let tall = panel.bottom - panel.top >= 2.0 * st.body;
         let mut goes_on = false;
+        // (columns read from how the cells stand, not from rules: see
+        // `table_rows` and the cells' lines below)
+        let mut read = false;
         // the lines on the panel: they must be a run of the page's lines
         let inside = |l: &Line| l.top >= panel.top - 3.0 && l.top < panel.bottom && l.left >= panel.left - 3.0 && l.right <= panel.right + 3.0;
         let area = Figure { left: panel.left, right: panel.right, top: panel.top, bottom: panel.bottom };
@@ -1859,6 +1865,28 @@ fn panel_tables(
                 if starts.len() >= 2 && starts.len() <= 6 && body.len() >= 2 && !across && (1..starts.len()).all(flush) {
                     let (first, last) = (edges[0], edges[1]);
                     edges = std::iter::once(first).chain(starts[1..].iter().map(|x| x - 0.3 * st.body)).chain(std::iter::once(last)).collect();
+                    read = true;
+                } else if starts.len() >= 2 && body.len() >= 2 {
+                    // (or, for columns set in the middle or to the right,
+                    // where no piece of the panel's lines stands, head and
+                    // body alike: a gap of a letter at least between the
+                    // pieces, every column with some of the body in it)
+                    let mut spans: Vec<(f32, f32)> = lines.iter().filter(|l| inside(l)).flat_map(|l| &l.spans).filter(|s| !s.text.trim().is_empty() || s.tex.is_some()).map(|s| (s.left, s.right())).collect();
+                    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let mut gaps: Vec<f32> = Vec::new();
+                    let mut end = f32::MIN;
+                    for (left, right) in &spans {
+                        if end > f32::MIN && left - end >= 0.8 * st.body {
+                            gaps.push((left + end) / 2.0);
+                        }
+                        end = end.max(*right);
+                    }
+                    let cols: Vec<(f32, f32)> = std::iter::once(edges[0]).chain(gaps.iter().copied()).zip(gaps.iter().copied().chain(std::iter::once(edges[1]))).collect();
+                    let filled = cols.iter().all(|(a, b)| body.iter().filter(|l| l.spans.iter().any(|s| !s.text.trim().is_empty() && s.left >= *a && s.right() <= *b)).count() >= 1);
+                    if !gaps.is_empty() && gaps.len() + 1 >= starts.len() && gaps.len() < 8 && filled {
+                        edges = std::iter::once(edges[0]).chain(gaps).chain(std::iter::once(edges[1])).collect();
+                        read = true;
+                    }
                 }
             }
         }
@@ -1874,6 +1902,7 @@ fn panel_tables(
                 Some(before) if tall && panel.top < 0.15 * page.height && ((panel.left - before[0]).abs() < 6.0 || moved) => {
                     edges = if moved && (panel.left - before[0]).abs() >= 6.0 { before.iter().map(|x| x + shift).collect() } else { before.clone() };
                     goes_on = true;
+                    read = from_before.read;
                 }
                 _ => {
                     // (or, at the foot of the page, the first lines of the
@@ -1910,7 +1939,7 @@ fn panel_tables(
                 panel.bottom
             );
             for l in lines.iter().filter(|l| l.top >= panel.top - 3.0 && l.top < panel.bottom) {
-                eprintln!("   line top {:.0} left {:.0} right {:.0} inside {}", l.top, l.left, l.right, inside(l));
+                eprintln!("   line top {:.0} left {:.0} right {:.0} inside {} bars {:?} spans {:?}", l.top, l.left, l.right, inside(l), l.bars.iter().map(|b| (b.left as i32, b.right as i32, b.top as i32)).collect::<Vec<_>>(), l.spans.iter().map(|s| (s.text.as_str(), s.left as i32, s.top as i32)).collect::<Vec<_>>());
             }
             for r in &rules {
                 eprintln!("   rule top {:.0} left {:.0} right {:.0}", r.top, r.left, r.right);
@@ -1977,7 +2006,11 @@ fn panel_tables(
             for (c, of_column) in parts.iter_mut().enumerate() {
                 let spans: Vec<crate::layout::Span> = pieces.iter().filter(|s| column_of((s.left + s.right()) / 2.0) == c).cloned().collect();
                 if spans.iter().any(|s| !s.text.trim().is_empty() || s.tex.is_some()) {
-                    of_column.push(crate::layout::make_line(spans, &size_of));
+                    // (with the bars that stand in the column: a fraction's
+                    // bar, a root's)
+                    let mut part = crate::layout::make_line(spans, &size_of);
+                    part.bars = l.bars.iter().filter(|b| column_of((b.left + b.right) / 2.0) == c).copied().collect();
+                    of_column.push(part);
                 }
             }
         }
@@ -2022,16 +2055,45 @@ fn panel_tables(
             }
             // the head is one row; the body's rows are found (the rest of
             // a table from the page before has no head)
-            let dealt = if k == 0 && bounds.len() > 2 && !goes_on { deal_rows(&of_band, &[0.0], st) } else { table_rows(&of_band, st) };
+            let dealt = if k == 0 && bounds.len() > 2 && !goes_on { deal_rows(&of_band, &[0.0], st) } else { table_rows(&of_band, st, read) };
             for of_row in &dealt {
                 let mut row = Vec::new();
-                for mine in of_row {
+                for (c, mine) in of_row.iter().enumerate() {
                     let mut text: Vec<Inline> = Vec::new();
-                    for l in mine.iter().copied() {
-                        if !text.is_empty() {
-                            push_text(&mut text, " ");
+                    // (a cell that holds a fraction and no words is one
+                    // formula, built from all its pieces and bars, as a
+                    // displayed equation is: "3 over 20 (6π)^{2/3} ≈ 1.06",
+                    // the power of 9π² a line of its own over it)
+                    let spans: Vec<&crate::layout::Span> = mine.iter().flat_map(|l| &l.spans).collect();
+                    let bars: Vec<Rule> = mine.iter().flat_map(|l| l.bars.iter().copied()).collect();
+                    let words = spans.iter().any(|s| !doc.is_math(s) && s.text.split_whitespace().any(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3));
+                    let fraction = bars.iter().any(|b| {
+                        let over = |s: &&&crate::layout::Span| s.left + s.width / 2.0 >= b.left && s.left + s.width / 2.0 <= b.right;
+                        spans.iter().filter(over).any(|s| s.top + s.height <= b.top + 2.0) && spans.iter().filter(over).any(|s| s.top >= b.top - 2.0)
+                    });
+                    let lines_of_own = mine.iter().filter(|l| l.spans.iter().map(|s| s.text.trim().chars().count()).sum::<usize>() > 2).count();
+                    if fraction && !words && lines_of_own <= 1 {
+                        let ms: Vec<MSpan> = spans.iter().map(|s| MSpan::new(doc, s)).collect();
+                        text.push(Inline::Math(mathtex::fix_double_scripts(&mathtex::build_with(&ms, &bars))));
+                    } else {
+                        for (k, l) in mine.iter().copied().enumerate() {
+                            if k > 0 && !read {
+                                push_text(&mut text, " ");
+                            } else if k > 0 {
+                                // (in a table whose columns are read from
+                                // how its cells stand: the lines of a cell
+                                // one under the other, as set; words wrapped
+                                // at the column's edge go on with a space)
+                                let word = |s: &crate::layout::Span| !doc.is_math(s) && s.text.chars().any(char::is_alphabetic);
+                                let wrapped = mine[k - 1].right >= edges[c + 1] - 3.0 * st.body && mine[k - 1].spans.last().is_some_and(word) && l.spans.first().is_some_and(|s| word(s) && s.text.trim_start().starts_with(|ch: char| ch.is_lowercase()));
+                                if wrapped {
+                                    push_text(&mut text, " ");
+                                } else {
+                                    text.push(Inline::Break);
+                                }
+                            }
+                            text.extend(line_inlines(doc, l, st));
                         }
-                        text.extend(line_inlines(doc, l, st));
                     }
                     // (mended as a paragraph is: the pieces of one formula,
                     // or one number, set in two fonts, put together)
@@ -2048,6 +2110,7 @@ fn panel_tables(
             if panel.bottom > 0.85 * page.height {
                 carried.columns = Some(edges.clone());
                 carried.panel = (panel.left, panel.right);
+                carried.read = read;
             }
         }
     }
@@ -2061,8 +2124,8 @@ fn panel_tables(
 /// in the one of two ways that fits the table better: its cells are set
 /// in the middle of their row's height, or at its top. If no column
 /// shows the rows (every column is one group), each line is a row.
-fn table_rows<'a>(columns: &[Vec<&'a Line>], st: &Stats) -> Vec<Vec<Vec<&'a Line>>> {
-    if let Some(rows) = keyed_rows(columns) {
+fn table_rows<'a>(columns: &[Vec<&'a Line>], st: &Stats, read: bool) -> Vec<Vec<Vec<&'a Line>>> {
+    if let Some(rows) = keyed_rows(columns, if read { 2 } else { 3 }) {
         return rows;
     }
     let middle = |l: &Line| l.top + l.size / 2.0;
@@ -2116,25 +2179,37 @@ fn table_rows<'a>(columns: &[Vec<&'a Line>], st: &Stats) -> Vec<Vec<Vec<&'a Line
 /// The rows of a table whose first column gives each row one line, the
 /// other cells beginning level with it and going on line under line
 /// (a value of three lines beside "Hubble expansion rate, today"): for
-/// each row, the lines of each column. None where a line of another column
-/// stands neither level with a line of the first nor right under a line
-/// of its own cell (cells set in the middle of their rows), or where the
-/// first column has fewer than three lines.
-fn keyed_rows<'a>(columns: &[Vec<&'a Line>]) -> Option<Vec<Vec<Vec<&'a Line>>>> {
+/// each row, the lines of each column. A line of no more than two signs
+/// over a line of its column, the power of a numerator set as a line of
+/// its own (9π² over 16), goes with that line. None where a line of another
+/// column stands neither level with a line of the first nor right under a
+/// line of its own cell (cells set in the middle of their rows), where a
+/// line of the first column has nothing level with it, or where the first
+/// column has fewer than `least` lines (two where the columns are read
+/// from how the cells stand, three where rules draw them).
+fn keyed_rows<'a>(columns: &[Vec<&'a Line>], least: usize) -> Option<Vec<Vec<Vec<&'a Line>>>> {
     let keys: Vec<&Line> = columns.first()?.clone();
-    if keys.len() < 3 || columns.len() < 2 {
+    if keys.len() < least || columns.len() < 2 {
         return None;
     }
-    // (level by their baselines: the foot of their pieces that are no
-    // scripts — a line with a tall sign, Σm_ν, has its top higher)
-    let base = |l: &Line| l.spans.iter().filter(|s| s.script == crate::layout::Script::Normal && !s.text.trim().is_empty()).map(|s| s.top + s.height).fold(f32::MIN, f32::max);
+    // (level by their baselines: the foot that most of their pieces that
+    // are no scripts share, the lower of two as common — a line with a
+    // tall sign, Σm_ν, has its top higher, a line with a fraction its
+    // denominator lower)
+    let base = |l: &Line| {
+        let feet: Vec<f32> = l.spans.iter().filter(|s| s.script == crate::layout::Script::Normal && !s.text.trim().is_empty()).map(|s| s.top + s.height).collect();
+        let shared = |f: f32| feet.iter().filter(|g| (**g - f).abs() <= 1.5).count();
+        feet.iter().copied().max_by(|a, b| shared(*a).cmp(&shared(*b)).then(a.total_cmp(b))).unwrap_or(l.top + l.size)
+    };
     let beside = |k: &Line, l: &Line| (base(k) - base(l)).abs() < 0.4 * k.size.min(l.size);
     let level = |l: &Line| keys.iter().position(|k| beside(k, l));
     // (every line of the first column must be its own row's: one that has
-    // nothing level with it in the other columns is no row's key)
-    if keys.iter().any(|k| !columns[1..].iter().flatten().any(|l| beside(k, l))) {
+    // nothing level with it in the column beside it is no row's key — a
+    // name wrapped over two lines, "Weak" over "B")
+    if keys.iter().any(|k| !columns[1].iter().any(|l| beside(k, l))) {
         return None;
     }
+    let small = |l: &Line, n: &Line| l.spans.iter().map(|s| s.text.trim().chars().count()).sum::<usize>() <= 2 && l.spans.iter().all(|s| s.height <= 0.8 * n.size);
     let mut rows: Vec<Vec<Vec<&Line>>> = keys.iter().map(|k| {
         let mut row = vec![Vec::new(); columns.len()];
         row[0].push(*k);
@@ -2143,9 +2218,14 @@ fn keyed_rows<'a>(columns: &[Vec<&'a Line>]) -> Option<Vec<Vec<Vec<&'a Line>>>> 
     let mut under = false;
     for (c, column) in columns.iter().enumerate().skip(1) {
         let mut last: Option<(usize, &Line)> = None;
-        for l in column {
+        for (i, l) in column.iter().enumerate() {
             let r = match (level(l), last) {
                 (Some(r), _) => r,
+                // (a power over the line below it, standing above the row)
+                (None, _) if column.get(i + 1).is_some_and(|n| small(l, n) && level(n).is_some() && n.top - l.top <= 1.2 * n.size.max(l.size)) => {
+                    under = true;
+                    level(column[i + 1])?
+                }
                 // (the next line of the cell above: right under it, and
                 // above the next row's line of the first column)
                 (None, Some((r, above))) if l.top - above.top <= 1.6 * above.size.max(l.size) && keys.get(r + 1).is_none_or(|k| l.top < k.top) => {
@@ -5026,16 +5106,25 @@ mod table_tests {
         let names = [line("ket", 838.0), line("observable", 906.0), line("base", 998.0)];
         let texts = [line("a1", 826.0), line("a2", 852.0), line("b1", 880.0), line("b2", 906.0), line("b3", 932.0), line("c1", 960.0), line("c2", 986.0), line("c3", 1012.0), line("c4", 1037.0)];
         let columns = vec![names.iter().collect::<Vec<_>>(), texts.iter().collect()];
-        assert_eq!(shown(&table_rows(&columns, &st)), [["ket", "a1 a2"], ["observable", "b1 b2 b3"], ["base", "c1 c2 c3 c4"]]);
+        assert_eq!(shown(&table_rows(&columns, &st, false)), [["ket", "a1 a2"], ["observable", "b1 b2 b3"], ["base", "c1 c2 c3 c4"]]);
         // cells at the top of their rows: the short cell stands beside the first line
         let names = [line("weak", 400.0), line("strong", 478.0)];
         let texts = [line("a1", 400.0), line("a2", 426.0), line("a3", 452.0), line("b1", 478.0), line("b2", 504.0)];
         let columns = vec![names.iter().collect::<Vec<_>>(), texts.iter().collect()];
-        assert_eq!(shown(&table_rows(&columns, &st)), [["weak", "a1 a2 a3"], ["strong", "b1 b2"]]);
+        assert_eq!(shown(&table_rows(&columns, &st, false)), [["weak", "a1 a2 a3"], ["strong", "b1 b2"]]);
+        // two rows, the power of a numerator a line of its own over the
+        // first (Baumann's Table 5.1: 9π² over 16)
+        let names = [line("Turn-around", 400.0), line("Virialization", 478.0)];
+        let mut power = line("2", 390.0);
+        power.spans[0].height = 15.0;
+        power.size = 15.0;
+        let values = [power, line("9pi/16", 400.0), line("9/2", 478.0)];
+        let columns = vec![names.iter().collect::<Vec<_>>(), values.iter().collect()];
+        assert_eq!(shown(&table_rows(&columns, &st, true)), [["Turn-around", "2 9pi/16"], ["Virialization", "9/2"]]);
         // rows of one line each: a line a row
         let n = [line("1", 100.0), line("2", 128.0), line("3", 156.0)];
         let v = [line("2.320", 100.0), line("4.082", 128.0), line("5.517", 156.0)];
         let columns = vec![n.iter().collect::<Vec<_>>(), v.iter().collect()];
-        assert_eq!(shown(&table_rows(&columns, &st)), [["1", "2.320"], ["2", "4.082"], ["3", "5.517"]]);
+        assert_eq!(shown(&table_rows(&columns, &st, false)), [["1", "2.320"], ["2", "4.082"], ["3", "5.517"]]);
     }
 }

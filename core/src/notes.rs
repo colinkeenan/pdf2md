@@ -547,8 +547,15 @@ pub fn attach(chapters: &mut Vec<Chapter>, book: &mut Book, article: bool) -> Ve
             }
         };
         for b in ch.blocks.iter_mut() {
-            if let Block::Para(inl) | Block::Item { text: inl, .. } = &mut b.block {
-                cite(inl);
+            match &mut b.block {
+                Block::Para(inl) | Block::Item { text: inl, .. } => cite(inl),
+                // (a table's title and its note cite works too: "Table 2.1
+                // Key parameters … [5]"; its cells are left as they are)
+                Block::Table { title, note, .. } => {
+                    cite(title);
+                    cite(note);
+                }
+                _ => {}
             }
         }
         for n in ch.notes.iter_mut() {
