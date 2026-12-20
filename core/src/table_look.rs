@@ -366,7 +366,11 @@ fn look(doc: &Doc, page: &Page, area: Rule, rows: &[Vec<Cell>], title: bool, not
         }
     }
     // How wide it is, and where it stands: across the text, or in its middle.
-    if let Some((left, right)) = text_edges(page, size) {
+    let book = text_edges(doc.pages.iter().flat_map(|p| &p.lines), size);
+    // (the page's own left edge, by its lines of prose: as long as most of the book's)
+    let long = |l: &&Line| book.is_some_and(|(bl, br)| l.right - l.left >= 0.7 * (br - bl));
+    let own = text_edges(page.lines.iter().filter(long), size);
+    if let Some((left, right)) = own.zip(book).map(|((l, _), (bl, br))| (l, l + br - bl)).or(book) {
         let text = right - left;
         if width >= 0.9 * text {
             table.push("width: 100%".into());
@@ -377,6 +381,10 @@ fn look(doc: &Doc, page: &Page, area: Rule, rows: &[Vec<Cell>], title: bool, not
             if ((area.left + area.right) / 2.0 - (left + right) / 2.0).abs() < 0.1 * text {
                 table.push("margin-left: auto".into());
                 table.push("margin-right: auto".into());
+            } else if area.left > left + 0.02 * text {
+                // (set in from the text's left edge, as far: Sakurai sets
+                // every table in by the same)
+                table.push(format!("margin-left: {}%", (((area.left - left) / text) * 100.0).round() as i32));
             }
         }
     }
@@ -409,12 +417,14 @@ fn joined(rules: &[Rule]) -> Vec<Rule> {
     out
 }
 
-/// The left and right edges of the text of a page: where most of its lines
-/// of the text's size begin and end.
-fn text_edges(page: &Page, size: f32) -> Option<(f32, f32)> {
+/// The left and right edges of some lines of text: where most of those of
+/// the text's size begin and end. (The text's width is the book's:
+/// a page that is mostly a table would give the table's; its left edge is
+/// the page's own, which the pages on one side of the paper may have apart.)
+fn text_edges<'a>(lines: impl Iterator<Item = &'a Line>, size: f32) -> Option<(f32, f32)> {
     let mut lefts: HashMap<i32, usize> = HashMap::new();
     let mut rights: HashMap<i32, usize> = HashMap::new();
-    for l in page.lines.iter().filter(|l| (l.size - size).abs() < 0.5) {
+    for l in lines.filter(|l| (l.size - size).abs() < 0.5) {
         *lefts.entry(l.left.round() as i32).or_default() += 1;
         *rights.entry(l.right.round() as i32).or_default() += 1;
     }
