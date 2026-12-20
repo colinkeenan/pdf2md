@@ -655,6 +655,22 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
                 }
             }
         }
+        // (a point alone in the formula's font between figures of the text:
+        // "since 139" + "." + "6 MeV" is the text's 139.6 — unless the figures
+        // behind it go on into a formula, "4" + "." + "4" + "× 10⁴")
+        if k > 0 && k + 1 < v.len() {
+            if let (Inline::Text(a), Inline::Math(m), Inline::Text(b)) = (&v[k - 1], &v[k], &v[k + 1]) {
+                let digit = |c: char| c.is_ascii_digit();
+                let tail = b.trim_start_matches(digit);
+                let goes_on = tail.trim().is_empty() && matches!(v.get(k + 2), Some(Inline::Math(_)));
+                if m.trim() == "." && a.ends_with(digit) && figure_last(a).is_some() && b.starts_with(digit) && !tail.starts_with(|c: char| c.is_alphanumeric()) && !goes_on {
+                    let whole = format!("{a}.{b}");
+                    v.splice(k - 1..=k + 1, [Inline::Text(whole)]);
+                    k -= 1;
+                    continue;
+                }
+            }
+        }
         // (the text before a formula; also the whole part of a number whose
         // point is set in the formula's font, right against it: "like 4" +
         // ". 4 × 10⁴")
@@ -820,6 +836,7 @@ mod tests {
         assert_eq!(sides(vec![t("notation like 4"), m(". 4 \\times 1 0^{4}"), t(" and")]), vec![t("notation like "), m("4 . 4 \\times 1 0^{4}"), t(" and")]);
         assert_eq!(sides(vec![t("page 4 "), m(". 4")]), vec![t("page 4 "), m(". 4")]);
         assert_eq!(sides(vec![t("x4"), m(".5")]), vec![t("x4"), m(".5")]);
+        assert_eq!(sides(vec![t("since 139"), m("."), t("6 MeV = 109"), m("."), t("8 MeV")]), vec![t("since 139.6 MeV = 109.8 MeV")]);
         assert_eq!(sides(vec![t("for "), m("i = 1"), t(", 2, . . . "), m("n"), t(" we")]), vec![t("for "), m("i = 1 , 2 , \\ldots n"), t(" we")]);
         assert_eq!(sides(vec![m("m =- j , - j +"), t(" 1, . . . , "), m("j - 1 , j")]), vec![m("m =- j , - j + 1 , \\ldots , j - 1 , j")]);
         assert_eq!(sides(vec![m("S(P) ="), t(" Re "), m("\\operatorname{tr} U")]), vec![m("S(P) = \\operatorname{Re} \\operatorname{tr} U")]);
