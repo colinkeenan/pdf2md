@@ -1436,7 +1436,8 @@ pub fn write_course(folder: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
     // (the school, where the course's name opens with it: "MIT …")
     let school = title.split_whitespace().next().filter(|w| w.len() >= 2 && w.chars().all(char::is_uppercase)).unwrap_or("");
     let font = course_font();
-    let all = emit::by_line(out, school) + &emit::font_line(out, &font) + &emit::measure_line(&course_lines(&font)) + &all;
+    let lines = course_lines(&font);
+    let all = emit::by_line(out, school) + &emit::font_line(out, &font) + &emit::measure_line(&lines) + &emit::indent_line(lines.indent()) + &all;
     emit::write_changed(&p, all).map_err(|e| format!("{}: {e}", p.display()))?;
     written.push(p);
     // what the files hold of the reader's, to know later what was taken away

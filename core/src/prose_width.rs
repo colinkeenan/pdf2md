@@ -10,6 +10,10 @@
 //! to 60 ems; a reader puts on a line all the words that fit, as a browser
 //! does. The measure taken is the one at which the most lines begin and end
 //! with the words the PDF's lines begin and end with.
+//!
+//! A paragraph whose first line the PDF sets in by the book's indent (the
+//! one most paragraphs are set in by) is set in by as many ems: the reader
+//! is told to indent it (`<!-- pdf2md:indent -->` above it, see `emit`).
 
 use crate::layout::{Doc, Line, Span};
 
@@ -17,6 +21,12 @@ use crate::layout::{Doc, Line, Span};
 const FIRST: f32 = 15.0;
 const STEP: f32 = 0.02;
 const STEPS: usize = 2251;
+/// The indents of first lines counted: up to 4 ems in steps of 0.05.
+const IN_STEP: f32 = 0.05;
+const IN_STEPS: usize = 80;
+/// How far a first line's indent may be from the book's for the line to
+/// be set in by it (ems).
+pub const IN_NEAR: f32 = 0.4;
 
 /// How many lines come out as the PDF has them at each measure tried.
 #[derive(Debug, Clone)]
@@ -24,11 +34,13 @@ pub struct Tally {
     pub same: Vec<u32>,
     /// the lines set again
     pub lines: u32,
+    /// How many paragraphs' first lines are set in by each indent.
+    pub indents: Vec<u32>,
 }
 
 impl Default for Tally {
     fn default() -> Self {
-        Tally { same: vec![0; STEPS], lines: 0 }
+        Tally { same: vec![0; STEPS], lines: 0, indents: vec![0; IN_STEPS] }
     }
 }
 
@@ -37,7 +49,26 @@ impl Tally {
         for (a, b) in self.same.iter_mut().zip(&other.same) {
             *a += b;
         }
+        for (a, b) in self.indents.iter_mut().zip(&other.indents) {
+            *a += b;
+        }
         self.lines += other.lines;
+    }
+
+    /// The indent the PDF sets most paragraphs' first lines in by, in ems
+    /// of the text's type: the most common of them (with those a step
+    /// beside it). None where fewer than ten paragraphs are set in so.
+    pub fn indent(&self) -> Option<f32> {
+        let near = |k: usize| self.indents[k.saturating_sub(1)..(k + 2).min(IN_STEPS)].iter().sum::<u32>();
+        let k = (1..IN_STEPS).max_by_key(|&k| (near(k), self.indents[k]))?;
+        if near(k) < 10 {
+            return None;
+        }
+        // (the mean of the three steps, to a hundredth)
+        let lo = k.saturating_sub(1);
+        let hi = (k + 2).min(IN_STEPS);
+        let sum: f32 = (lo..hi).map(|j| j as f32 * IN_STEP * self.indents[j] as f32).sum();
+        Some((sum / near(k) as f32 * 100.0).round() / 100.0)
     }
 
     /// The measure at which the most lines come out as the PDF has them (the
@@ -116,22 +147,34 @@ struct Word {
 /// in the type `kind`. Empty where the reader has no type of its own for it.
 pub fn tally(doc: &Doc, kind: &str) -> Tally {
     let mut t = Tally::default();
+    let paras = paragraphs(doc);
+    // (the indents of paragraphs of two lines at least: a line alone that
+    // is set in may stand in the middle, or in a list)
+    for para in paras.iter().filter(|p| p.lines.len() >= 2 && p.first > 0.0) {
+        let k = (para.first / IN_STEP).round() as usize;
+        if k < IN_STEPS {
+            t.indents[k] += 1;
+        }
+    }
+    let indent = t.indent();
     let Some(face) = faces(kind) else { return t };
     let space = width(&face, ' ', false, false);
-    for para in paragraphs(doc) {
+    for para in &paras {
         // (a line alone, a title or a line between formulas, fits at any
         // measure wider than itself: it tells nothing)
         if para.lines.len() < 2 {
             continue;
         }
-        let words = words(&face, &para);
+        // (a paragraph set in by the book's indent is set in by the reader)
+        let first = indent.filter(|i| para.first > 0.0 && (para.first - i).abs() <= IN_NEAR).unwrap_or(0.0);
+        let words = words(&face, para);
         if words.len() < 2 {
             continue;
         }
         // (a line that goes on where it cannot be seen is not counted)
         t.lines += (para.lines.len() - para.cut as usize) as u32;
         for (k, same) in t.same.iter_mut().enumerate() {
-            *same += set(&words, space, FIRST + k as f32 * STEP);
+            *same += set(&words, space, FIRST + k as f32 * STEP, first);
         }
     }
     t
@@ -139,14 +182,14 @@ pub fn tally(doc: &Doc, kind: &str) -> Tally {
 
 /// How many lines come out as the PDF has them when `words` are set at the
 /// measure `measure`: lines that begin where a line of the PDF begins and
-/// end where it ends, with no end of the PDF's lines inside them. (A
-/// reader does not set a paragraph's first line in.)
-fn set(words: &[Word], space: f32, measure: f32) -> u32 {
+/// end where it ends, with no end of the PDF's lines inside them. The
+/// first line is set in by `first` ems.
+fn set(words: &[Word], space: f32, measure: f32, first: f32) -> u32 {
     let mut same = 0;
     // (does the line being set begin where one of the PDF's does, and
     // has no line of the PDF ended in it yet?)
     let mut begun = true;
-    let mut run = words[0].width;
+    let mut run = first + words[0].width;
     for k in 0..words.len() {
         let last = k + 1 == words.len();
         let breaks = last || run + space + words[k + 1].width > measure;
@@ -167,10 +210,12 @@ fn set(words: &[Word], space: f32, measure: f32) -> u32 {
     same
 }
 
-/// A run of lines of a paragraph, one under the other; `cut`: its last line
+/// A run of lines of a paragraph, one under the other; `first`: how far its
+/// first line is set in, in ems (0: at the edge); `cut`: its last line
 /// goes on in a line that is not among them (a formula, the next page).
 struct Para<'a> {
     lines: Vec<&'a Line>,
+    first: f32,
     cut: bool,
 }
 
@@ -228,7 +273,7 @@ fn paragraphs(doc: &Doc) -> Vec<Para<'_>> {
                     out.extend(run.take());
                 }
                 if good && (at_left(l) || set_in(l)) {
-                    run = Some(Para { lines: vec![l], cut: false });
+                    run = Some(Para { lines: vec![l], first: if set_in(l) { (l.left - left) / size } else { 0.0 }, cut: false });
                 }
             }
             if let Some(mut r) = run {
@@ -419,20 +464,40 @@ mod tests {
         // two lines of the PDF: "aa bb | cc", each word 2 ems, a space 0.5
         let words = [word(2.0, false), word(2.0, true), word(2.0, true)];
         // 4.5 ems hold "aa bb": both lines come out as the PDF's
-        assert_eq!(set(&words, 0.5, 4.5), 2);
+        assert_eq!(set(&words, 0.5, 4.5, 0.0), 2);
         // 7 ems hold all three on one line: neither does
-        assert_eq!(set(&words, 0.5, 7.0), 0);
+        assert_eq!(set(&words, 0.5, 7.0, 0.0), 0);
         // 3 ems hold one word a line: "aa" ends where no line of the PDF
         // ends, and "bb" begins where none begins; "cc" is a line of its own
-        assert_eq!(set(&words, 0.5, 3.0), 1);
+        assert_eq!(set(&words, 0.5, 3.0, 0.0), 1);
+    }
+
+    #[test]
+    fn a_first_line_set_in() {
+        // "aa bb | cc" with the first line set in by 1 em: 5.5 ems hold it
+        let words = [word(2.0, false), word(2.0, true), word(2.0, true)];
+        assert_eq!(set(&words, 0.5, 5.5, 1.0), 2);
+        assert_eq!(set(&words, 0.5, 5.0, 1.0), 0);
+    }
+
+    #[test]
+    fn the_books_indent() {
+        let mut t = Tally::default();
+        // 1.45 ems 8 times, 1.5 ems 4 times, 2.5 ems 5 times
+        t.indents[29] = 8;
+        t.indents[30] = 4;
+        t.indents[50] = 5;
+        assert_eq!(t.indent(), Some(1.47));
+        t.indents[30] = 1;
+        assert_eq!(t.indent(), None);
     }
 
     #[test]
     fn a_broken_word_ends_no_line() {
         // "aa bb-|cc dd": the PDF's first line ends inside "bbcc"
         let words = [word(2.0, false), Word { split: true, ..word(4.0, false) }, word(2.0, true)];
-        assert_eq!(set(&words, 0.5, 6.5), 0);
-        assert_eq!(set(&words, 0.5, 9.5), 0);
+        assert_eq!(set(&words, 0.5, 6.5, 0.0), 0);
+        assert_eq!(set(&words, 0.5, 9.5, 0.0), 0);
     }
 
     #[test]

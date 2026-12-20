@@ -31,7 +31,7 @@ fn main() {
             let kind = pdf2md_core::book_font(&doc);
             let t = pdf2md_core::prose_width::tally(&doc, kind);
             match t.best() {
-                Some((em, share)) => println!("{pdf}: {kind}, {em:.2}em, {share:.1}% of {} lines", t.lines),
+                Some((em, share)) => println!("{pdf}: {kind}, {em:.2}em, {share:.1}% of {} lines, indent {:?}", t.lines, t.indent()),
                 None => println!("{pdf}: {kind}, nothing to tell ({} lines)", t.lines),
             }
             all.add(&t);

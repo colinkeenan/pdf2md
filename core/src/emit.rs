@@ -957,6 +957,58 @@ const OVER_END: &str = "<div style=\"clear:both\"></div>\n</div>\n\n";
 /// next paragraph. (At 1.0 the letters of one line touch the next.)
 const CAPTION: &str = "<div style=\"line-height:1.1\">\n\n";
 
+/// The line right above a paragraph whose first line the PDF sets in by
+/// the book's indent: a reader that knows it sets the line in as far (mdBun
+/// gives the paragraph `class="indent"`); to any other it is a comment.
+pub const INDENT_MARK: &str = "<!-- pdf2md:indent -->\n";
+
+thread_local! {
+    /// The next paragraph written is set in (see `INDENT_MARK`): told so to
+    /// the writing of the paragraph's words, which a page's mark may stand
+    /// before.
+    static INDENT_NEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The indent most of the book's paragraphs are set in by, in ems of its
+/// text's type: as the PDF's lines tell it (see [`crate::prose_width`]),
+/// else as the book's paragraphs do (a scan's), the most common of their
+/// first lines' indents from half an em to four, where ten at least are so.
+/// None for a book that does not set its paragraphs in: where fewer than
+/// one in five of its paragraphs of two lines or more, the lines after the
+/// first at the margin, are set in by it (UCSD's notes set in only blocks
+/// of their own, an answer under its question).
+pub(crate) fn book_indent(book: &Book) -> Option<f32> {
+    let paras: Vec<(&crate::Blk, crate::Indent)> = book
+        .chapters
+        .iter()
+        .flat_map(|c| &c.blocks)
+        .filter_map(|b| match (&b.block, b.indent) {
+            (crate::Block::Para(_), Some(i)) if i.rest.is_none_or(|r| r < 0.5) && !b.hangs && !b.centered && i.opens == 0 => Some((b, i)),
+            _ => None,
+        })
+        .collect();
+    let indent = book.lines.indent().or_else(|| {
+        let mut count: HashMap<i32, usize> = HashMap::new();
+        for (_, i) in paras.iter().filter(|(_, i)| (0.5..=4.0).contains(&i.first)) {
+            *count.entry((i.first * 10.0).round() as i32).or_default() += 1;
+        }
+        let near = |k: i32| (k - 1..=k + 1).map(|j| count.get(&j).copied().unwrap_or(0)).sum::<usize>();
+        let k = count.keys().copied().max_by_key(|&k| (near(k), k))?;
+        (near(k) >= 10).then_some(k as f32 / 10.0)
+    })?;
+    let long: Vec<f32> = paras.iter().filter(|(_, i)| i.rest.is_some()).map(|(_, i)| i.first).collect();
+    let set_in = long.iter().filter(|f| (**f - indent).abs() <= crate::prose_width::IN_NEAR).count();
+    (set_in * 5 >= long.len()).then_some(indent)
+}
+
+/// Is a paragraph set in by the book's indent `indent` in the PDF: its first
+/// line, not the others (a block set in, an item of a list), and not one
+/// whose label hangs (see `outlined`, `hung`)?
+fn set_in(b: &crate::Blk, indent: Option<f32>) -> bool {
+    let (Some(indent), crate::Block::Para(_), Some(i)) = (indent, &b.block, b.indent) else { return false };
+    (i.first - indent).abs() <= crate::prose_width::IN_NEAR && i.rest.is_none_or(|r| r < 0.5) && !b.hangs && !b.centered && i.opens == 0 && i.closes == 0
+}
+
 /// The bar of the page marker written into a paragraph (see `page_mark_span`).
 const BAR_SPAN: &str = "<span style=\"display:block;height:2px;background:currentColor;opacity:0.25\"></span>";
 
@@ -1123,6 +1175,9 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
         Block::Para(inl) => {
             let t = render_inlines(inl);
             if !t.trim().is_empty() {
+                if INDENT_NEXT.take() {
+                    out.push_str(INDENT_MARK);
+                }
                 out.push_str(t.trim());
                 out.push_str("\n\n");
             }
@@ -1542,6 +1597,17 @@ pub(crate) fn font_line(dir: &Path, found: &str) -> String {
 pub(crate) fn measure_line(lines: &crate::prose_width::Tally) -> String {
     let m = lines.mark();
     if m.is_empty() { String::new() } else { format!("<!-- pdf2md:measure {m} -->\n\n") }
+}
+
+/// The line of book.md that tells how far a reader sets in the first line
+/// of a paragraph marked so (see `INDENT_MARK`): the book's indent,
+/// `<!-- pdf2md:indent 1.47em -->`, under the line of its measure. As
+/// measured each time. Empty where the book has none.
+pub(crate) fn indent_line(indent: Option<f32>) -> String {
+    match indent {
+        Some(i) => format!("<!-- pdf2md:indent {i:.2}em -->\n\n"),
+        None => String::new(),
+    }
 }
 
 /// How the ids and the link targets of files read once the files are one
@@ -2369,6 +2435,7 @@ pub(crate) fn chapter_body(book: &Book, i: usize) -> String {
 
 fn chapter_body_marked(book: &Book, i: usize) -> String {
     let ch = &book.chapters[i];
+    let indent = book_indent(book);
     // (a title set centered, or in lines of its own: as it is set)
     let title = if ch.heading.is_empty() { ch.title.clone() } else { render_inlines(&crate::no_emph(ch.heading.clone())).replace("<br>\n", "<br>") };
     // (what stands above the title: the book's title above "Contents")
@@ -2428,7 +2495,15 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
     let breaks: HashSet<usize> = (0..ch.blocks.len()).filter(|c| ch.blocks[*c].goes_on).filter_map(|c| crate::before_floats(&ch.blocks, c)).filter(|p| *p >= opening).collect();
     // (such a block is open: what is written goes into its float)
     let mut over = false;
+    // (how many bulleted items the block at hand stands in: their
+    // paragraphs begin where the item's words do, and are not set in)
+    let mut bullets = 0usize;
     for (bi, b) in ch.blocks.iter().enumerate().skip(opening) {
+        match b.block {
+            crate::Block::Bullet => bullets += 1,
+            crate::Block::BulletEnd => bullets = bullets.saturating_sub(1),
+            _ => {}
+        }
         // (what stands on a later page: the notes of the pages before it first)
         let mut ending: Vec<&Note> = Vec::new();
         while foot.front().is_some_and(|n| n.page.is_some_and(|p| p < b.page)) {
@@ -2558,6 +2633,7 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
         if b.hangs && para.is_some() {
             s.push(HANG_OPEN);
         }
+        INDENT_NEXT.set(!resumes && !stops && !caption && bullets == 0 && set_in(b, indent));
         let mut written = false;
         // A paragraph that goes on over a page: the notes of the page
         // that ends in it go into the bar's block, above the bar. (Only
@@ -2602,6 +2678,7 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
         if !written {
             render_block(&b.block, &mut s, &mut in_list);
         }
+        INDENT_NEXT.set(false);
         if stops {
             s.push_str(OVER_FLOAT);
             over = true;
@@ -3125,7 +3202,7 @@ pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     }
     if book.chapters.len() > 1 {
         let p = dir.join("book.md");
-        let by = by_line(dir, &book.by) + &font_line(dir, &book.font) + &measure_line(&book.lines);
+        let by = by_line(dir, &book.by) + &font_line(dir, &book.font) + &measure_line(&book.lines) + &indent_line(book_indent(book));
         let bodies: Vec<String> = (0..book.chapters.len()).map(|i| chapter_body_marked(book, i)).collect();
         let slugs: Vec<&str> = book.chapters.iter().map(|c| c.slug.as_str()).collect();
         let mut s = join_bodies(&book.title, &slugs, &bodies, true);
@@ -3672,4 +3749,33 @@ mod tests {
         assert!(out.contains("<div align=\"right\"><sup>© The Author</sup> <sup>[p. 11]</sup></div>\n<hr class=\"page\""), "{out}");
         assert!(out.contains("<a id=\"p12\"><sup>[p. 12]</sup></a> <sup>CHAPTER 2. A &amp; B</sup>\n\nWords of page 12."), "{out}");
     }
+
+    #[test]
+    fn paragraphs_set_in_as_the_pdf_sets_them() {
+        let para = |t: &str, first: f32| crate::Blk {
+            block: Block::Para(vec![Inline::Text(t.into())]),
+            page: 0,
+            centered: false,
+            goes_on: false,
+            hangs: false,
+            indent: Some(crate::Indent { first, rest: Some(0.0), words: None, opens: 0, hang: 0.0, right: false, closes: 0 }),
+        };
+        let plain = |block: Block| crate::Blk { block, page: 0, centered: false, goes_on: false, hangs: false, indent: None };
+        let mut blocks = vec![para("Flat.", 0.0)];
+        blocks.extend((0..10).map(|k| para(&format!("In {k}."), 1.5)));
+        blocks.extend([plain(Block::Bullet), para("Item.", 1.5), plain(Block::BulletEnd), para("Far.", 3.0)]);
+        let book = Book { chapters: vec![crate::Chapter { title: "T".into(), slug: "t".into(), blocks, ..Default::default() }], ..Default::default() };
+        assert_eq!(book_indent(&book), Some(1.5));
+        let out = chapter_body(&book, 0);
+        assert!(out.contains("Flat.") && !out.contains(&format!("{INDENT_MARK}Flat.")), "{out}");
+        assert!(out.contains(&format!("{INDENT_MARK}In 3.")), "{out}");
+        // (not an item's words, nor a paragraph set in by another indent)
+        assert!(!out.contains(&format!("{INDENT_MARK}Item.")) && !out.contains(&format!("{INDENT_MARK}Far.")), "{out}");
+        assert_eq!(indent_line(Some(1.5)), "<!-- pdf2md:indent 1.50em -->\n\n");
+        // (a book that sets few of its paragraphs in sets none)
+        let mut few = book;
+        few.chapters[0].blocks.extend((0..50).map(|_| para("Flat.", 0.0)));
+        assert_eq!(book_indent(&few), None);
+    }
+
 }
