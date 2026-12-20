@@ -88,11 +88,22 @@ fn mode(values: impl Iterator<Item = f32>) -> Option<f32> {
 /// A line set in a larger font whose large text is real words (not a big
 /// bracket or summation sign from a displayed equation).
 fn big_text_line(doc: &Doc, l: &Line, body: f32) -> bool {
+    // (a title may hold a formula in its own size, "1.3.1 Functions of r
+    // and |r|", "6.6.4 The Limit κ → ∞": it opens with its words, two of
+    // them at least, and has no big sign of a displayed formula)
+    let big = |s: &&crate::layout::Span| doc.size_of(s) >= l.size - 0.5;
+    let words = |s: &crate::layout::Span| s.text.split_whitespace().filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 3).count();
+    // (or one word behind a section's number: "1.3.2 Functions of r − r′")
+    let numbered = l.spans.first().and_then(|s| s.text.split_whitespace().next()).is_some_and(|w| w.contains('.') && w.trim_end_matches('.').split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())));
+    let titled = l.spans.first().is_some_and(|s| big(&s) && !doc.is_math(s))
+        && l.spans.iter().filter(big).filter(|s| !doc.is_math(s)).map(words).sum::<usize>() >= if numbered { 1 } else { 2 }
+        && !l.spans.iter().any(|s| doc.family(s).starts_with("CMEX") || doc.family(s).contains("MTEX"));
     l.size >= 1.12 * body
-        && l.spans
-            .iter()
-            .filter(|s| doc.size_of(s) >= l.size - 0.5)
-            .all(|s| !doc.is_math(s))
+        && (titled
+            || l.spans
+                .iter()
+                .filter(|s| doc.size_of(s) >= l.size - 0.5)
+                .all(|s| !doc.is_math(s)))
         && l.spans.iter().any(|s| {
             // at least one real word (diagram labels like "x₁ x₂" are not titles),
             // in the line's size or, beside a larger number ("I.1"), smaller
@@ -551,6 +562,34 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         }
         k += 1;
     }
+    // A piece of the text font that begins under a root's bar and runs on
+    // past its end is cut where the bar ends: "1) and" behind
+    // √(4π/(2ℓ + 1)), whose "1)" is the root's and "and" the sentence's.
+    for b in &l.bars {
+        let radical = |s: &crate::layout::Span| s.text.trim() == "√" || (doc.family(s).starts_with("CMEX") && matches!(s.text.trim(), "p" | "q" | "r" | "s"));
+        if !pieces.iter().any(|s| radical(s) && (b.left - s.right()).abs() <= 3.0 && s.top <= b.bottom + 2.0 && s.bottom() >= b.top) {
+            continue;
+        }
+        let Some(k) = pieces.iter().position(|s| !doc.is_math(s) && s.script == Script::Normal && s.left >= b.left - 2.0 && s.left < b.right - 2.0 && s.right() > b.right + 3.0 && s.top >= b.bottom - 2.0 && s.top <= b.bottom + l.size) else { continue };
+        let s = &pieces[k];
+        let chars: Vec<char> = s.text.chars().collect();
+        let total: f32 = chars.iter().map(|&c| crate::layout::char_width(c)).sum::<f32>().max(0.01);
+        let ends: Vec<f32> = chars.iter().scan(s.left, |x, &c| {
+            *x += s.width * crate::layout::char_width(c) / total;
+            Some(*x)
+        }).collect();
+        // (after the letter that ends nearest the bar's end, and only
+        // before a blank or a comma or stop: a word is not cut in two,
+        // the comma of "1), where" is the sentence's)
+        let Some(cut) = (1..chars.len()).filter(|&a| chars[a - 1] != ' ' && matches!(chars[a], ' ' | ',' | '.' | ';' | ':')).min_by(|&a, &c| (ends[a - 1] - b.right).abs().total_cmp(&(ends[c - 1] - b.right).abs())) else { continue };
+        if (ends[cut - 1] - b.right).abs() > 0.5 * l.size {
+            continue;
+        }
+        let (mut under, mut behind) = (s.clone(), s.clone());
+        (under.text, under.width) = (chars[..cut].iter().collect(), ends[cut - 1] - s.left);
+        (behind.text, behind.left, behind.width) = (chars[cut..].iter().collect(), ends[cut - 1], s.right() - ends[cut - 1]);
+        pieces.splice(k..=k, [under, behind]);
+    }
     // The name of a function before its formula ("is log" and (Λ/m), "lim"
     // and a lowered K→∞) is the formula's first word: it is cut off the
     // words before it, and joins the formula.
@@ -761,6 +800,26 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
         let s = &spans[i];
         if kinds[i] == K::Text && kinds[i + 1] == K::Math && FUNCTION_NAMES.contains(&s.text.trim()) && !s.bold && !s.italic && gap(i, i + 1) < 0.5 * st.body {
             kinds[i] = K::Math;
+        }
+    }
+    // What stands under the bar of a root sign of the line is the root's:
+    // the "1)" of √(4π/(2ℓ + 1)) in a sentence, upright figures a little
+    // off the "+" before them, all under the bar.
+    for b in &l.bars {
+        let radical = |s: &crate::layout::Span| s.text.trim() == "√" || (doc.family(s).starts_with("CMEX") && matches!(s.text.trim(), "p" | "q" | "r" | "s"));
+        let Some(sign) = (0..n).find(|&k| radical(&spans[k]) && kinds[k] == K::Math && (b.left - spans[k].right()).abs() <= 3.0 && spans[k].top <= b.bottom + 2.0 && spans[k].bottom() >= b.top) else { continue };
+        for k in sign + 1..n {
+            let s = &spans[k];
+            // (by its middle: a plus sign's box reaches up past the bar)
+            let under = s.left >= b.left - 2.0 && s.left + s.width / 2.0 <= b.right + 0.5 && s.top + s.height / 2.0 > b.bottom && s.top <= b.bottom + l.size;
+            if !under {
+                break;
+            }
+            // (a raised figure there is a power, no note's mark: the 2
+            // of sin² under the bar of √(n² sin²α − 1))
+            if !reference(k) {
+                kinds[k] = K::Math;
+            }
         }
     }
     // Digits/operators touching math belong to the formula.
@@ -2926,6 +2985,27 @@ fn attach_fraction_rows(doc: &Doc, lines: &[Line], bars: &[Rule]) -> Vec<Line> {
             }
             moved.extend(more);
         }
+        // (the root sign over what was taken goes with it, though it
+        // reaches up past this bar: the √ of E₀(x̂ + ẑ)/√2 in a sentence,
+        // whose 2 went into the denominator; a root left on a line of its
+        // own, the denominator of a display, stays with it there)
+        for (o, _) in bars.iter().zip(&root_bars).filter(|(o, root)| **root && o.top >= b.bottom - 2.0 && o.top - b.bottom <= 0.8 * size) {
+            let taken = moved.iter().any(|m| {
+                let c = m.left + m.width / 2.0;
+                c >= o.left - 2.0 && c <= o.right + 2.0 && m.top >= o.bottom - 2.0
+            });
+            if !taken {
+                continue;
+            }
+            for (k, l) in lines.iter_mut().enumerate() {
+                if k == home {
+                    continue;
+                }
+                if let Some(at) = l.spans.iter().position(|s| s.text.trim() == "√" && (o.left - s.right()).abs() <= 3.0 && s.top <= o.bottom + 2.0 && s.bottom() >= o.top) {
+                    moved.push(l.spans.remove(at));
+                }
+            }
+        }
         if !moved.is_empty() {
             let mut spans = std::mem::take(&mut lines[home].spans);
             spans.extend(moved);
@@ -2937,6 +3017,10 @@ fn attach_fraction_rows(doc: &Doc, lines: &[Line], bars: &[Rule]) -> Vec<Line> {
         } else {
             lines[home].bars.push(*b);
         }
+        // (a line all taken keeps no bars of its own: they go with its
+        // pieces, the bar of the root sign taken into the denominator)
+        let left: Vec<Rule> = lines.iter_mut().filter(|l| l.spans.is_empty()).flat_map(|l| std::mem::take(&mut l.bars)).collect();
+        lines[home].bars.extend(left);
         lines.retain(|l| !l.spans.is_empty());
     }
     // (a larger root sign left alone on its line, with its bar, is of the
