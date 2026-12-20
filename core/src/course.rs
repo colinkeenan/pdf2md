@@ -734,6 +734,7 @@ fn pdf_text(pdf: &Path, stem: &str, out: &Path) -> Result<(String, Option<String
             let front = book.chapters[i].title == "Front Matter";
             let mut text = String::new();
             let mut fenced = false;
+            crate::table_look::use_looks(&book.table_looks);
             for line in emit::chapter_body(&book, i).lines() {
                 if line.starts_with("```") {
                     fenced = !fenced;

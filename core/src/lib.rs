@@ -35,6 +35,7 @@ pub mod ocr;
 pub mod pages;
 pub mod progress;
 pub mod prose_width;
+pub mod table_look;
 pub mod scan;
 pub mod structure;
 mod textmath;
@@ -408,6 +409,9 @@ pub struct Book {
     /// of line (see [`prose_width`]): the width at which most break where the
     /// PDF's do is written into book.md.
     pub lines: prose_width::Tally,
+    /// How each table that carries a key looks on its page, as a style for
+    /// a reader to set it so (see [`table_look`]), by its key.
+    pub table_looks: std::collections::HashMap<String, String>,
 }
 
 /// The equation numbers of a displayed equation: its tag, and the \tag{…}
@@ -594,6 +598,8 @@ pub fn convert_pdf_as(path: &Path, pages: Option<(u32, u32)>, pictures: bool) ->
         ocr::script_letters(&mut book);
         // the equations built from the pages' letters, read a second time
         second::read(&mut book, path);
+        // (how its tables look on their pages)
+        book.table_looks = table_look::looks(&doc, &book);
         book
     };
     book.title = book_title(original, &doc);

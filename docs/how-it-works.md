@@ -734,6 +734,33 @@ Such a book sets a table on a grey panel, with a short rule under each cell of t
 
 A table that the book holds as a picture is read cell by cell. The picture is cut from the page again at higher resolution. Its rows are the lines of text on it, and its columns end where no row has ink. Each cell is then read on its own, as words, as a whole number or as a formula. A picture that does not split into rows and columns this way keeps the model's reading of it as one array. Each cell is set as it is in the picture: at the left of its column, in its middle or at its right, by where its ink stands between the column's edges (a cell that fills the column is set as most of the others are). Where the book sets the caption centered on a panel on top of such a table, the caption is the table's title: one cell across all its columns, above the rows. Such a table needs no caption: every large picture that was read as a formula is looked at once, and is a table if two or more rules run unbroken across it and it parts into rows and columns. (A table picture with neither a caption nor rules cannot be told from a formula of several lines.)
 
+**How a table looks.** A table that carries a key, over its picture, gets a style: how it looks on its page, as CSS on the lines between its key and `<table>`:
+
+```
+<!-- pdf2md:table 6efbdd0375edd274 -->
+<!-- pdf2md:style
+table { background: color-mix(in srgb, CanvasText 13%, transparent); width: 47%; margin-left: auto; margin-right: auto; }
+td { border: none; padding: 0.1em 0.4em; line-height: 1.20; }
+tr.title td { background: color-mix(in srgb, CanvasText 49%, transparent); font-size: 0.75em; }
+tr:nth-child(2) td { border-bottom: 1px solid CanvasText; }
+-->
+<table>
+```
+
+`table` is the table itself; every other selector is of what is in it, and a reader sets the style for that table only (mdBun does; to other programs it is a comment). It is read from the PDF's own drawing (text PDFs; a scan's tables have none yet):
+* the panel the table stands on, and the one its title stands on;
+* the rules over, under and between its rows (a rule drawn in pieces under its columns is one rule);
+* its frame, or the grid its cells stand in;
+* the size of its type and of its title's, where smaller than the text's;
+* light words on a dark band (in the colour of the page's ground);
+* a header row in bold;
+* how close its lines stand, and the room above and below a row;
+* how wide it is, as a part of the text, and whether it stands in the middle.
+
+The table's rows are found among the page's lines by their words: a line whose words, most of them, belong to the row above goes on with it (a cell of several lines); a table that goes on overleaf is found as far as its page holds it. Greys are the colour of the page's text, thinned (`color-mix` of `CanvasText`), so that they are as dark on a white page as the PDF's and stay readable on a dark one.
+
+A style the reader changes (mdBun's table dialog, under **Styling**) says whose it is on its first line, and what it replaced: `<!-- pdf2md:style by="Ann" was="…"`. It is kept as `KEY.style` in the book's corrections folder, and written in place of the conversion's own the next time the book is converted. A style that no longer says whose it is (put back with **Undo the styling**) is the conversion's again, and the kept one goes.
+
 ## eBooks
 
 *Worked out on EPUBs made here (pandoc, from chapters of the UCSD notes, with and without the LaTeX kept beside the MathML) and on calibre's guide. No bought eBook has been through it yet: how publishers' files differ will show there.*

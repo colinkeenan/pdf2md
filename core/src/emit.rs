@@ -957,6 +957,11 @@ const OVER_END: &str = "<div style=\"clear:both\"></div>\n</div>\n\n";
 /// next paragraph. (At 1.0 the letters of one line touch the next.)
 const CAPTION: &str = "<div style=\"line-height:1.1\">\n\n";
 
+/// The opening of a table's style (see [`crate::table_look`]), on the line
+/// under the table's key; a reader's own style says whose it is in it:
+/// `<!-- pdf2md:style by="Ann"`.
+pub const STYLE_OPEN: &str = "<!-- pdf2md:style";
+
 /// The line right above a paragraph whose first line the PDF sets in by
 /// the book's indent: a reader that knows it sets the line in as far (mdBun
 /// gives the paragraph `class="indent"`); to any other it is a comment.
@@ -1271,6 +1276,12 @@ fn render_block(b: &Block, out: &mut String, in_list: &mut bool) {
             // is kept for the next conversion)
             if !key.is_empty() {
                 out.push_str(&format!("<!-- pdf2md:table {key} -->\n"));
+                // (how it looks in the PDF, or as the reader set it: see `table_look`)
+                if let Some(style) = crate::ocr::read_table_style(key) {
+                    out.push_str(&format!("{style}\n"));
+                } else if let Some(css) = crate::table_look::look_of(key) {
+                    out.push_str(&format!("{STYLE_OPEN}\n{css}-->\n"));
+                }
                 // (its reading kept beside its corrected cells, or those of
                 // an earlier reading of it carried over)
                 let read: Vec<Vec<String>> = rows.iter().map(|row| row.iter().map(|cell| render_inlines(&cell.text).replace("<br>\n", "<br>")).collect()).collect();
@@ -3147,6 +3158,7 @@ fn link_fixed_numbers(text: &str, home: &HashMap<String, String>) -> String {
 pub fn write_book(book: &Book, dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     set_fixed(&book.user);
+    crate::table_look::use_looks(&book.table_looks);
     if let Some(pdf) = &book.source {
         link_pdf(pdf, dir);
     }

@@ -449,6 +449,37 @@ fn keyed_tables(text: &str) -> Vec<(String, String, Option<String>)> {
     out
 }
 
+/// The style of each table that carries a key, as a Markdown text has it
+/// on the line under the key (see [`crate::table_look`]): key, and the
+/// style from `<!-- pdf2md:style` to `-->` where it is the reader's (it says
+/// whose: `by="…"` on its first line), None where it is the conversion's.
+pub fn marked_table_styles(text: &str) -> Vec<(String, Option<String>)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("<!-- pdf2md:table ") {
+        rest = &rest[i + 18..];
+        let Some(k) = rest.get(..16).filter(|k| k.chars().all(|c| c.is_ascii_hexdigit())) else { continue };
+        let after = rest[16..].strip_prefix(" -->").and_then(|r| r.strip_prefix("\r\n").or_else(|| r.strip_prefix('\n')));
+        // (in a list item or a quotation, behind the blanks or ">" its lines are set in by)
+        let Some(style) = after.map(|r| r.trim_start_matches([' ', '\t', '>'])).filter(|r| r.starts_with(crate::emit::STYLE_OPEN)) else { continue };
+        let Some(end) = style.find("-->") else { break };
+        let whole = &style[..end + 3];
+        let first = whole.lines().next().unwrap_or("");
+        // (its lines without what they are set in by: written in again with the table)
+        let bare: Vec<&str> = whole.lines().map(|l| l.trim_start_matches([' ', '\t', '>'])).collect();
+        out.push((k.to_string(), first.contains(" by=\"").then(|| bare.join("\n"))));
+    }
+    out
+}
+
+/// The reader's own style of a table (`KEY.style` among the corrections),
+/// as it stands in the text.
+pub(crate) fn read_table_style(k: &str) -> Option<String> {
+    let t = std::fs::read_to_string(correction_file(&format!("{k}.style"))?).ok()?;
+    let t = t.trim_end();
+    (t.starts_with(crate::emit::STYLE_OPEN) && t.ends_with("-->") && t.lines().next().is_some_and(|l| l.contains(" by=\""))).then(|| t.to_string())
+}
+
 /// The reader's table, changed as a whole (`KEY.whole` among the
 /// corrections: the table, and mdBun's mark on its last line).
 pub(crate) fn read_whole_table(k: &str) -> Option<(String, String)> {
@@ -658,6 +689,8 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
     let mut pictures: HashMap<String, (std::time::SystemTime, String)> = HashMap::new();
     // table -> (time of the file, the table changed as a whole and its mark; none: given back)
     let mut wholes: HashMap<String, (std::time::SystemTime, Option<(String, String)>)> = HashMap::new();
+    // table -> (time of the file, the reader's style of it; none: the conversion's)
+    let mut styles: HashMap<String, (std::time::SystemTime, Option<String>)> = HashMap::new();
     if let (Some(written), Ok(entries)) = (&written_then, std::fs::read_dir(dir)) {
         for e in entries.flatten() {
             let p = e.path();
@@ -699,6 +732,15 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
                     }
                 }
             }
+            // (and the style of a table: the reader's, or the conversion's again)
+            for (k, style) in marked_table_styles(&text) {
+                match styles.get(&k) {
+                    Some((t, _)) if *t >= time => {}
+                    _ => {
+                        styles.insert(k, (time, style));
+                    }
+                }
+            }
             // (and the picture under a table: folded away, taken out, or shown again)
             for (id, state) in marked_table_pictures(&text) {
                 if written.get(&id).is_none_or(|w| *w == state) {
@@ -713,10 +755,22 @@ pub fn collect_corrections(dir: &std::path::Path) -> usize {
             }
         }
     }
-    if (found.is_empty() && cells.is_empty() && pictures.is_empty() && improved.is_empty() && codes.is_empty() && wholes.is_empty()) || std::fs::create_dir_all(&cdir).is_err() {
+    // (a style the reader gave back to the conversion: its file goes)
+    for (k, (_, style)) in &styles {
+        if style.is_none() {
+            let _ = std::fs::remove_file(cdir.join(format!("{k}.style")));
+        }
+    }
+    styles.retain(|_, (_, s)| s.is_some());
+    if (found.is_empty() && cells.is_empty() && pictures.is_empty() && improved.is_empty() && codes.is_empty() && wholes.is_empty() && styles.is_empty()) || std::fs::create_dir_all(&cdir).is_err() {
         return 0;
     }
     let mut kept = 0;
+    for (k, (_, style)) in &styles {
+        if let Some(style) = style {
+            kept += usize::from(std::fs::write(cdir.join(format!("{k}.style")), format!("{style}\n")).is_ok());
+        }
+    }
     for (k, (_, now)) in &wholes {
         let file = cdir.join(format!("{k}.whole"));
         kept += usize::from(match now {
@@ -2309,6 +2363,15 @@ fn unframed(t: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_readers_table_style() {
+        let text = "<!-- pdf2md:table 0123456789abcdef -->\n<!-- pdf2md:style\ntd { border: none; }\n-->\n<table>\n</table>\n\n  <!-- pdf2md:table fedcba9876543210 -->\n  <!-- pdf2md:style by=\"Ann\" was=\"td { }\"\n  td { color: red; }\n  -->\n  <table>\n  </table>\n";
+        assert_eq!(
+            marked_table_styles(text),
+            vec![("0123456789abcdef".to_string(), None), ("fedcba9876543210".to_string(), Some("<!-- pdf2md:style by=\"Ann\" was=\"td { }\"\ntd { color: red; }\n-->".to_string()))]
+        );
+    }
+
     #[test]
     fn readings_in_the_books_style() {
         assert_eq!(house_style("Tr(AB) = Tr (BA), \\quad det(A) = 2"), "\\mathrm{Tr}(AB) = \\mathrm{Tr} (BA), \\quad \\det(A) = 2");
