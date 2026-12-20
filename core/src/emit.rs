@@ -89,24 +89,26 @@ pub fn set_math_form(form: MathForm) {
     FORM.store(form as u8, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The LaTeX, as converted, of the equations the reader has corrected by
-/// hand (the `was` of each `pdf2md:fix` and `pdf2md:gone` mark), for the
-/// book being written: see [`rule_stays`].
-static FIXED: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+// (one list for each thread: a book is written by the thread that read
+// it, and tests that write books side by side keep their own)
+thread_local! {
+    /// The LaTeX, as converted, of the equations the reader has corrected
+    /// by hand (the `was` of each `pdf2md:fix` and `pdf2md:gone` mark), for
+    /// the book being written: see [`rule_stays`].
+    static FIXED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 
 /// Tell which equations of the book that is written next were corrected
 /// by hand.
 pub(crate) fn set_fixed(user: &crate::userdata::UserData) {
-    if let Ok(mut f) = FIXED.write() {
-        *f = user.eqs.iter().map(|e| e.was.clone()).collect();
-    }
+    FIXED.with_borrow_mut(|f| *f = user.eqs.iter().map(|e| e.was.clone()).collect());
 }
 
 /// Is this block, written from what the rules built, one the reader has
 /// corrected? Then it is written so again, though a second reading would
 /// take its place: the correction is of that LaTeX and finds it by it.
 fn rule_stays(block: &str) -> bool {
-    FIXED.read().is_ok_and(|f| f.iter().any(|was| [(DISPLAY_OPEN, DISPLAY_CLOSE), ("$$\n", "\n$$")].iter().any(|(open, close)| block.contains(&format!("{open}{was}{close}")))))
+    FIXED.with_borrow(|f| f.iter().any(|was| [(DISPLAY_OPEN, DISPLAY_CLOSE), ("$$\n", "\n$$")].iter().any(|(open, close)| block.contains(&format!("{open}{was}{close}")))))
 }
 
 pub fn math_form() -> MathForm {
@@ -1457,6 +1459,37 @@ fn chapter_markdown_marked(book: &Book, i: usize) -> String {
     s
 }
 
+/// An equation's number that comes again in one chapter (a solutions
+/// manual counts "(1)", "(2)" anew in each solution) gets an anchor of its
+/// own each time: "eq-1", then "eq-1--2", "eq-1--3". A reference to the
+/// number goes to the first.
+fn distinct_equation_ids(text: &str) -> String {
+    const OPEN: &str = "<a id=\"eq-";
+    const CLOSE: &str = "\"></a>";
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(a) = rest.find(OPEN) {
+        let after = &rest[a + OPEN.len()..];
+        let Some(b) = after.find(CLOSE).filter(|&b| !after[..b].contains(['"', '<', '>', '\n'])) else {
+            out.push_str(&rest[..a + OPEN.len()]);
+            rest = after;
+            continue;
+        };
+        let number = &after[..b];
+        let n = seen.entry(number.to_string()).or_insert(0);
+        *n += 1;
+        out.push_str(&rest[..a + OPEN.len()]);
+        out.push_str(number);
+        if *n > 1 {
+            out.push_str(&format!("--{n}"));
+        }
+        rest = &after[b..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The whole book in one file (`book.md`), so a browser's Ctrl+F searches
 /// all of it. Links to chapter files become links inside the page (each
 /// chapter starts with an anchor named after its file); an id used in
@@ -1931,6 +1964,16 @@ fn run_in(cs: &[String]) -> Option<(char, bool, usize, usize)> {
     None
 }
 
+/// Formulas labelled by capitals read into a display, "( A ) ∇ × L = …",
+/// where the label that comes next heads the line after it, "(B) …" and
+/// its formula: the lines of one list, the first a line too (Zangwill's
+/// two identities of Application 1.1). The small letters of a problem's
+/// parts follow `parted_problem`'s count.
+fn capitals_go_on(parts: &[(char, String)], after: Option<&String>) -> bool {
+    let Some(&(last, _)) = parts.last() else { return false };
+    parts[0].0 == 'A' && last.is_ascii_uppercase() && after.is_some_and(|a| a.starts_with(&format!("({}) $`", (last as u8 + 1) as char)))
+}
+
 /// A part's letter at the head of a formula, "( a ) …", "(a) …" or
 /// "\text{(a)} \quad …": the letter and the rest.
 fn tex_mark(tex: &str) -> Option<(char, &str)> {
@@ -1945,7 +1988,7 @@ fn tex_mark(tex: &str) -> Option<(char, &str)> {
         let l = ch.next()?;
         (l, ch.as_str().trim_start().strip_prefix(')')?)
     };
-    if !('a'..='h').contains(&letter) {
+    if !('a'..='h').contains(&letter) && !('A'..='H').contains(&letter) {
         return None;
     }
     let rest = rest.trim_start();
@@ -2057,6 +2100,7 @@ fn parted_problem(body: &str) -> String {
     // (parts read into a displayed formula, each where the letters before
     // it lead up to it: a line "(b) formula" of their own)
     let mut next = b'a';
+    let mut capitals = false;
     let mut i = 0;
     while i < cs.len() {
         if opens_solution(&cs[i]) {
@@ -2065,9 +2109,13 @@ fn parted_problem(body: &str) -> String {
             if l as u8 == next {
                 next += 1;
             }
-        } else if let Some(parts) = math_parts(&cs[i]).filter(|p| p[0].0 as u8 == next) {
+        } else if let Some(parts) = math_parts(&cs[i]).filter(|p| p[0].0 as u8 == next || capitals_go_on(p, cs.get(i + 1))) {
             let mut lines: Vec<String> = parts.iter().map(|(l, t)| format!("({l}) $`{t}`$")).collect();
-            next += lines.len() as u8;
+            if parts[0].0.is_ascii_lowercase() {
+                next += lines.len() as u8;
+            } else {
+                capitals = true;
+            }
             let n = lines.len();
             cs.splice(i..=i, lines.drain(..));
             // (the formula's own anchor, a block of its own above it, goes
@@ -2106,7 +2154,7 @@ fn parted_problem(body: &str) -> String {
         cs.insert(k + 1, tail);
     }
     if part_spans(&cs).is_empty() {
-        return body.to_string();
+        return if capitals { format!("{}{}{}", &body[..lead], cs.join("\n\n"), &body[body.len() - tail..]) } else { body.to_string() };
     }
     // (a line of a part's sentence apart: back into its paragraph)
     'join: loop {
@@ -2579,7 +2627,7 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
             render_note(n, &n.label, &mut s);
         }
     }
-    parted(&page_ends(&link_pages(&s, book), book))
+    distinct_equation_ids(&parted(&page_ends(&link_pages(&s, book), book)))
 }
 
 /// Write one `<slug>.md` per chapter into `dir` (plus `unplaced-notes.md`
@@ -2991,6 +3039,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_number_counted_anew_in_a_chapter_gets_anchors_of_its_own() {
+        let t = "<a id=\"eq-1\"></a>\n\nA\n\n<a id=\"eq-2\"></a>\n\n<a id=\"eq-1\"></a>\n\nB <a id=\"eq-1\"></a>\n\n<a id=\"eq-1.1\"></a>\n";
+        assert_eq!(distinct_equation_ids(t), "<a id=\"eq-1\"></a>\n\nA\n\n<a id=\"eq-2\"></a>\n\n<a id=\"eq-1--2\"></a>\n\nB <a id=\"eq-1--3\"></a>\n\n<a id=\"eq-1.1\"></a>\n");
+    }
+
+    #[test]
     fn a_problem_whose_number_hangs_out_is_set_in_from_it() {
         let marked = format!("# Problems\n\n{HANG_OPEN}<a id=\"problem-1.1\"></a>**1.1** A beam.\n\n```math\nx\n```\n\n{HANG_OPEN}<a id=\"problem-1.2\"></a>**1.2** Prove it.\n\n{HANG_CLOSE}<div class=\"footnote\">\n\nnote\n\n</div>\n\n# Next\n");
         let number = |n: &str| format!("<b style=\"display:inline-block;width:{HANG};margin-left:-{HANG}\">{n}</b>");
@@ -3069,6 +3123,12 @@ mod tests {
         let ex = format!("{PANEL_OPEN}**Example 20.1** A solenoid.\n\n(a) Find A.\n\n(b) Find E.\n\n**Solution:**\n\n(a) The current.\n\n```math\nx\n```\n\n(b) Then.\n\n{PANEL_CLOSE}after\n");
         let h = panelled(&parted(&ex));
         assert!(h.contains(&format!("{open}{}Find E.\n\n</div>\n\n**Solution:**\n\n{open}{}The current.\n\n```math\nx\n```\n\n</div>\n\n{open}{}Then.\n\n</div>\n\n</div>", part("(b)"), part("(a)"), part("(b)"))), "{h}");
+        // (lines labelled by capitals in a box, the first read into a
+        // display: a line too, where the next label heads the line after)
+        let ids = format!("{PANEL_OPEN}#### Application 1.1\n\nidentities:\n\n<!-- pdf2md:fix ( A ) \\quad x = y -->\n\n```math\n( A ) \\quad x = y\n```\n\n(B) $`z = w`$.\n\n{PANEL_CLOSE}");
+        assert!(parted(&ids).contains("identities:\n\n(A) $`x = y`$\n\n(B) $`z = w`$."), "{}", parted(&ids));
+        let alone = format!("{PANEL_OPEN}Then\n\n```math\n( A ) \\quad x = y\n```\n\nwhere z.\n\n{PANEL_CLOSE}");
+        assert_eq!(parted(&alone), alone);
         // (one part only, or letters out of turn: as it was)
         let one = format!("{HANG_OPEN}**3.1** Show it.\n\na. Only.\n");
         assert_eq!(parted(&one), one);
