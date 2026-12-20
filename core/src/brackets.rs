@@ -655,11 +655,14 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
                 }
             }
         }
-        // (the text before a formula)
+        // (the text before a formula; also the whole part of a number whose
+        // point is set in the formula's font, right against it: "like 4" +
+        // ". 4 × 10⁴")
         if k > 0 {
             let (a, b) = v.split_at_mut(k);
             if let (Inline::Text(t), Inline::Math(m)) = (&mut a[k - 1], &mut b[0]) {
-                if let (true, Some(at)) = (begins_open(m), figure_last(t)) {
+                let point = m.strip_prefix('.').is_some_and(|r| r.trim_start().starts_with(|c: char| c.is_ascii_digit())) && t.ends_with(|c: char| c.is_ascii_digit());
+                if let (true, Some(at)) = (begins_open(m) || point, figure_last(t)) {
                     *m = joined(t[at..].trim(), m);
                     t.truncate(at);
                 }
@@ -813,6 +816,10 @@ mod tests {
         assert_eq!(sides(vec![m("D + Ek^{2} +"), t(" . . . . The")]), vec![m("D + Ek^{2} + \\cdots"), t(" . The")]);
         assert_eq!(sides(vec![m("D + Ek^{2} +"), t(" · · · . The")]), vec![m("D + Ek^{2} + \\cdots"), t(" . The")]);
         assert_eq!(sides(vec![m("m_{G} \\ll"), t(" "), m("( 1 0^{2 4} )^{- 1}")]), vec![m("m_{G} \\ll ( 1 0^{2 4} )^{- 1}")]);
+        // (a number's point set in the formula's font: Lucid p. 486)
+        assert_eq!(sides(vec![t("notation like 4"), m(". 4 \\times 1 0^{4}"), t(" and")]), vec![t("notation like "), m("4 . 4 \\times 1 0^{4}"), t(" and")]);
+        assert_eq!(sides(vec![t("page 4 "), m(". 4")]), vec![t("page 4 "), m(". 4")]);
+        assert_eq!(sides(vec![t("x4"), m(".5")]), vec![t("x4"), m(".5")]);
         assert_eq!(sides(vec![t("for "), m("i = 1"), t(", 2, . . . "), m("n"), t(" we")]), vec![t("for "), m("i = 1 , 2 , \\ldots n"), t(" we")]);
         assert_eq!(sides(vec![m("m =- j , - j +"), t(" 1, . . . , "), m("j - 1 , j")]), vec![m("m =- j , - j + 1 , \\ldots , j - 1 , j")]);
         assert_eq!(sides(vec![m("S(P) ="), t(" Re "), m("\\operatorname{tr} U")]), vec![m("S(P) = \\operatorname{Re} \\operatorname{tr} U")]);
