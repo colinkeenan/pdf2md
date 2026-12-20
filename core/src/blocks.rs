@@ -854,6 +854,28 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             break;
         }
     }
+    // A formula in a title that ends on an operator takes the bold letter
+    // right behind it, set in the title's type: its operand, a vector ("∇ ×" and a
+    // bold "L" in the type of Zangwill's title of Application 1.1). (Not a
+    // plain letter: Baumann's upright "d" of "+ d z₁" is set so on purpose.)
+    for i in 1..n {
+        let t = spans[i].text.trim();
+        let before = spans[i - 1].text.trim_end();
+        if kinds[i] == K::Text
+            && (spans[i].bold || crate::layout::is_bold_font(doc.family(&spans[i])))
+            // (in a title's type, larger than the text's: in a sentence the
+            // bold letters of "(A × B)·(C × D)" stand outside alike)
+            && doc.size_of(&spans[i]) >= 1.05 * st.body
+            && kinds[i - 1] == K::Math
+            && t.chars().count() == 1
+            && t.chars().all(char::is_alphabetic)
+            && before.ends_with(['×', '·', '+', '−', '=', '∇'])
+            && gap(i - 1, i) < 0.5 * st.body
+            && (i + 1 == n || kinds[i + 1] != K::Text || spans[i + 1].text.starts_with(char::is_whitespace))
+        {
+            kinds[i] = K::Math;
+        }
+    }
     // Trailing punctuation stays outside the formula; so does the comma
     // before it, a piece of its own behind a word in bold.
     for i in 0..n {

@@ -4436,6 +4436,13 @@ fn roots_to_radicands(doc: &mut Doc) {
         t == "√" || (family.starts_with("CMEX") && matches!(t, "p" | "q" | "r" | "s")) || (family.starts_with("CMSY") && t == "p")
     };
     for page in doc.pages.iter_mut() {
+        // (a root sign given in one piece with the sign before it, "≡ √" in
+        // MIT QFT II's lecture 16, a ≡ mr/√(x(1−x)): each sign a piece)
+        for line in page.lines.iter_mut() {
+            if line.spans.iter().any(|s| s.text.contains('√') && s.text.trim().contains(char::is_whitespace)) {
+                line.spans = line.spans.iter().flat_map(|s| if s.text.contains('√') && s.text.trim().contains(char::is_whitespace) { split_span_words(s) } else { vec![s.clone()] }).collect();
+            }
+        }
         loop {
             let mut step: Option<(usize, usize, usize)> = None;
             'find: for (li, line) in page.lines.iter().enumerate() {
@@ -4577,12 +4584,21 @@ fn mark_overlines(doc: &mut Doc) {
                     // opening "⟨" or "{" has its bar begin there too)
                     let root = all.iter().any(|a| {
                         let sign = a.4.trim();
-                        let brackets = sign.is_empty() || (sign.chars().count() == 1 && "()[]{}⟨⟩|fghij".contains(sign));
-                        ((a.5.starts_with("CMEX") && !brackets) || (a.5.starts_with("CMSY") && !brackets) || a.4.contains('√'))
+                        // (… nor a sum, an integral, a product: TeX sets
+                        // those in capitals of its font of signs, "X" Σ,
+                        // "Z" ∫ — Dyson's Σ_λ ψ̄(x) in (555), (583))
+                        let brackets = sign.is_empty() || (sign.chars().count() == 1 && ("()[]{}⟨⟩|fghij".contains(sign) || (a.5.starts_with("CMEX") && sign.chars().all(|c| c.is_ascii_uppercase()))));
+                        // (in TeX's font of signs the root is "p" alone: the
+                        // minus before ψ̄ in Dyson's (500), the ℛ of δ_ℛ ψ̄
+                        // in (294) are none)
+                        ((a.5.starts_with("CMEX") && !brackets) || (a.5.starts_with("CMSY") && !brackets && sign == "p") || a.4.contains('√'))
                             && (r.left - a.1).abs() < 3.0
                             && a.2 < s.bottom()
                             && a.3 > r.top - 2.0
                     });
+                    if std::env::var_os("PDF2MD_OVERLINEDEBUG").is_some() {
+                        eprintln!("OVL bar {:.1}..{:.1}@{:.1} span {:?} {:.1}..{:.1} numerator {numerator} root {root} above {:?}", r.left, r.right, r.top, s.text, s.left, s.right(), above.iter().map(|a| a.4.clone()).collect::<Vec<_>>());
+                    }
                     if !numerator && !root {
                         marks.push((li, si, r.left, r.right));
                         overline_bars.push(ri);
@@ -4598,9 +4614,18 @@ fn mark_overlines(doc: &mut Doc) {
             let s = page.lines[li].spans[si].clone();
             let chars: Vec<char> = s.text.chars().collect();
             let n = chars.len().max(1);
-            let w = s.width / n as f32;
-            let first = (((bl - s.left) / w).round().max(0.0) as usize).min(n - 1);
-            let mut last = (((br - s.left) / w).round().max(first as f32 + 1.0) as usize).min(n);
+            // (where each glyph begins, by rough widths: commas, dots and
+            // spaces are narrow — the ψ̄ of ", . . . , ψ̄" in Dyson's (488)
+            // came out a bar over the space before it)
+            let weight = |c: char| if c.is_whitespace() { 0.35 } else { crate::mathtex::rough_width(c) };
+            let total: f32 = chars.iter().map(|&c| weight(c)).sum::<f32>().max(0.001);
+            let mut at = vec![s.left];
+            for &c in &chars {
+                at.push(at[at.len() - 1] + s.width * weight(c) / total);
+            }
+            let middle = |k: usize| (at[k] + at[k + 1]) / 2.0;
+            let first = (0..chars.len()).find(|&k| middle(k) >= bl).unwrap_or(n - 1).min(n - 1);
+            let mut last = (0..chars.len()).rfind(|&k| middle(k) <= br).map_or(first + 1, |k| k + 1).max(first + 1).min(n);
             // punctuation is never under a bar (",ψ̄")
             let mut first = first;
             let punct = |c: char| c.is_whitespace() || ",;.:()[]".contains(c);
@@ -4617,8 +4642,8 @@ fn mark_overlines(doc: &mut Doc) {
             let piece = |a: usize, b: usize, over: bool| {
                 let mut p = s.clone();
                 p.text = chars[a..b].iter().collect();
-                p.left = s.left + w * a as f32;
-                p.width = w * (b - a) as f32;
+                p.left = at[a];
+                p.width = at[b] - at[a];
                 p.overline = over;
                 p
             };

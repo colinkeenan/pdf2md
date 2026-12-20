@@ -2592,7 +2592,7 @@ fn sign_middle(sign: &MSpan, size: f32) -> f32 {
 
 /// The width of a letter, roughly, in letters of the common width: to
 /// tell where in a piece of text one of its letters ends.
-fn rough_width(c: char) -> f32 {
+pub(crate) fn rough_width(c: char) -> f32 {
     match c {
         '(' | ')' | '[' | ']' | '|' | ',' | '.' | ';' | ':' | '!' | '\'' | '′' | 'i' | 'j' | 'l' => 0.45,
         'f' | 't' | 'r' | 'I' | 'J' | '1' => 0.6,
