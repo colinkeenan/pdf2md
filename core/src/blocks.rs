@@ -1939,7 +1939,7 @@ fn panel_tables(
                 panel.bottom
             );
             for l in lines.iter().filter(|l| l.top >= panel.top - 3.0 && l.top < panel.bottom) {
-                eprintln!("   line top {:.0} left {:.0} right {:.0} inside {} bars {:?} spans {:?}", l.top, l.left, l.right, inside(l), l.bars.iter().map(|b| (b.left as i32, b.right as i32, b.top as i32)).collect::<Vec<_>>(), l.spans.iter().map(|s| (s.text.as_str(), s.left as i32, s.top as i32)).collect::<Vec<_>>());
+                eprintln!("   line top {:.0} left {:.0} right {:.0} inside {} bars {:?} spans {:?}", l.top, l.left, l.right, inside(l), l.bars.iter().map(|b| (b.left as i32, b.right as i32, b.top as i32)).collect::<Vec<_>>(), l.spans.iter().map(|s| (s.text.as_str(), s.left as i32, s.top as i32, s.script)).collect::<Vec<_>>());
             }
             for r in &rules {
                 eprintln!("   rule top {:.0} left {:.0} right {:.0}", r.top, r.left, r.right);
@@ -2008,7 +2008,29 @@ fn panel_tables(
                 if spans.iter().any(|s| !s.text.trim().is_empty() || s.tex.is_some()) {
                     // (with the bars that stand in the column: a fraction's
                     // bar, a root's)
+                    // (a piece lowered in the whole line beside a letter of
+                    // the line's own row stays lowered in its cell, and
+                    // stands so: "eq" of t_eq stands low beside the line's
+                    // words, hardly beside the t alone, and the formula is
+                    // built from where its pieces stand)
+                    let lowered: Vec<(f32, f32)> = spans.iter().filter(|s| s.script == crate::layout::Script::Sub).map(|s| (s.left, s.top)).collect();
                     let mut part = crate::layout::make_line(spans, &size_of);
+                    for k in 1..part.spans.len() {
+                        let (before, rest) = part.spans.split_at_mut(k);
+                        let s = &mut rest[0];
+                        if s.script != crate::layout::Script::Normal || !lowered.iter().any(|(x, y)| *x == s.left && *y == s.top) {
+                            continue;
+                        }
+                        let Some(b) = before.iter().rev().find(|b| b.script == crate::layout::Script::Normal) else { continue };
+                        let on_row = (b.top - l.top).abs() <= 0.35 * l.size;
+                        let (mid, b_mid, room) = (s.top + s.height / 2.0, b.top + b.height / 2.0, 0.2 * b.height);
+                        if on_row && s.left - b.right() < 0.3 * b.height && mid >= b_mid && s.height < 0.85 * b.height {
+                            s.script = crate::layout::Script::Sub;
+                            if mid < b_mid + room {
+                                s.top += b_mid + room - mid;
+                            }
+                        }
+                    }
                     part.bars = l.bars.iter().filter(|b| column_of((b.left + b.right) / 2.0) == c).copied().collect();
                     of_column.push(part);
                 }
@@ -2206,7 +2228,10 @@ fn keyed_rows<'a>(columns: &[Vec<&'a Line>], least: usize) -> Option<Vec<Vec<Vec
     // (every line of the first column must be its own row's: one that has
     // nothing level with it in the column beside it is no row's key — a
     // name wrapped over two lines, "Weak" over "B")
-    if keys.iter().any(|k| !columns[1].iter().any(|l| beside(k, l))) {
+    if let Some(k) = keys.iter().find(|k| !columns[1].iter().any(|l| beside(k, l))) {
+        if std::env::var_os("PDF2MD_TABLEDEBUG").is_some() {
+            eprintln!("KEYED key {:?} at {:.0} base {:.0}: nothing level beside it; column 1 bases {:?}", k.spans.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), k.top, base(k), columns[1].iter().map(|l| base(l) as i32).collect::<Vec<_>>());
+        }
         return None;
     }
     let small = |l: &Line, n: &Line| l.spans.iter().map(|s| s.text.trim().chars().count()).sum::<usize>() <= 2 && l.spans.iter().all(|s| s.height <= 0.8 * n.size);
@@ -2218,6 +2243,22 @@ fn keyed_rows<'a>(columns: &[Vec<&'a Line>], least: usize) -> Option<Vec<Vec<Vec
     let mut under = false;
     for (c, column) in columns.iter().enumerate().skip(1) {
         let mut last: Option<(usize, &Line)> = None;
+        // (a cell of lines set round its row's line: a run of lines one
+        // right under the other, none level with a row, whose middle is the
+        // middle of a row — "← ω_m, ω_b" over "← Ω_Λ, ω_m" beside "(1) Peak
+        // locations")
+        let centred = |i: usize| {
+            let mut end = i + 1;
+            while column.get(end).is_some_and(|n| level(n).is_none() && n.top - column[end - 1].top <= 1.6 * n.size.max(column[end - 1].size)) {
+                end += 1;
+            }
+            let run = &column[i..end];
+            let centre = (run[0].top + run[run.len() - 1].top + run[run.len() - 1].size) / 2.0;
+            if run.len() < 2 {
+                return None;
+            }
+            keys.iter().position(|k| (k.top + k.size / 2.0 - centre).abs() <= 0.5 * k.size)
+        };
         for (i, l) in column.iter().enumerate() {
             let r = match (level(l), last) {
                 (Some(r), _) => r,
@@ -2226,13 +2267,24 @@ fn keyed_rows<'a>(columns: &[Vec<&'a Line>], least: usize) -> Option<Vec<Vec<Vec
                     under = true;
                     level(column[i + 1])?
                 }
+                // (the first line of a cell set round its row; the lines
+                // after it go with it as lines right under it)
+                (None, prev) if prev.is_none_or(|(r, _)| centred(i).is_some_and(|c| c != r)) && centred(i).is_some() => {
+                    under = true;
+                    centred(i)?
+                }
                 // (the next line of the cell above: right under it, and
                 // above the next row's line of the first column)
                 (None, Some((r, above))) if l.top - above.top <= 1.6 * above.size.max(l.size) && keys.get(r + 1).is_none_or(|k| l.top < k.top) => {
                     under = true;
                     r
                 }
-                _ => return None,
+                _ => {
+                    if std::env::var_os("PDF2MD_TABLEDEBUG").is_some() {
+                        eprintln!("KEYED column {c} line {:?} at {:.0}: no row", l.spans.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), l.top);
+                    }
+                    return None;
+                }
             };
             rows[r][c].push(*l);
             last = Some((r, *l));

@@ -516,6 +516,19 @@ fn groups_last(t: &str) -> Option<usize> {
     }
 }
 
+/// The first group of a number set in groups of three that a text ends
+/// with, a space behind it, where the formula behind it begins with the
+/// number's last group, three figures, and a sign ("51 " + "100 ± 800"):
+/// where that group begins in the text.
+fn group_before(t: &str, m: &str) -> Option<usize> {
+    let body = t.strip_suffix(' ')?;
+    let n = body.len() - body.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let before = &body[..body.len() - n];
+    let lead = m.len() - m.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let alone = before.is_empty() || before.ends_with([' ', '(', '[']);
+    ((1..=3).contains(&n) && alone && lead == 3 && m[lead..].starts_with(' ') && begins_open(&m[lead..])).then_some(body.len() - n)
+}
+
 /// Dots of "and so on" at the head of a text (". . .", "..."): their length.
 /// (Dots drawn at the middle of the line, "· · ·" or "⋯", count with
 /// `centred_first`.)
@@ -795,13 +808,19 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
             let (a, b) = v.split_at_mut(k);
             if let (Inline::Text(t), Inline::Math(m)) = (&mut a[k - 1], &mut b[0]) {
                 let point = m.strip_prefix('.').is_some_and(|r| r.trim_start().starts_with(|c: char| c.is_ascii_digit())) && t.ends_with(|c: char| c.is_ascii_digit());
-                if let (true, Some(at)) = (point, groups_last(t)) {
-                    // (the whole part set in groups of three: "31 558 149" + ". 8")
+                if let (true, Some(at)) = (point || begins_open(m), groups_last(t)) {
+                    // (the whole part set in groups of three: "31 558 149" +
+                    // ". 8"; a number so set before a sign, "51 100" + "± 800")
                     let groups: Vec<&str> = t[at..].split_whitespace().collect();
                     *m = joined(&groups.join(" \\, "), m);
                     t.truncate(at);
                 } else if let (true, Some(at)) = (begins_open(m) || point, figure_last(t)) {
                     *m = joined(t[at..].trim(), m);
+                    t.truncate(at);
+                } else if let Some(at) = group_before(t, m) {
+                    // (a number set in groups of three whose last group went
+                    // into the formula behind it: "51 " + "100 ± 800")
+                    *m = format!("{} \\, {}", t[at..].trim(), m.trim_start());
                     t.truncate(at);
                 }
             }
@@ -970,6 +989,9 @@ mod tests {
         assert_eq!(sides(vec![m("0 ."), t("1179(10)")]), vec![m("0 . 1179(10)")]);
         assert_eq!(sides(vec![t("year yr 31 558 149"), m(". 8"), t(" s")]), vec![t("year yr "), m("31 \\, 558 \\, 149 . 8"), t(" s")]);
         assert_eq!(sides(vec![t("page 12 34"), m(". 5"), t(" s")]), vec![t("page 12 "), m("34 . 5"), t(" s")]);
+        assert_eq!(sides(vec![t("51 100"), m("\\pm 8 0 0"), t(" yrs")]), vec![m("51 \\, 100 \\pm 8 0 0"), t(" yrs")]);
+        assert_eq!(sides(vec![t("equality 51 "), m("100 \\pm 8 0 0"), t(" yrs")]), vec![t("equality "), m("51 \\, 100 \\pm 8 0 0"), t(" yrs")]);
+        assert_eq!(sides(vec![t("for 5 "), m("1 0 0 \\pm 8")]), vec![t("for 5 "), m("1 0 0 \\pm 8")]);
         assert_eq!(sides(vec![t("since 139"), m("."), t("6 MeV = 109"), m("."), t("8 MeV")]), vec![t("since 139.6 MeV = 109.8 MeV")]);
         assert_eq!(sides(vec![t("for "), m("i = 1"), t(", 2, . . . "), m("n"), t(" we")]), vec![t("for "), m("i = 1 , 2 , \\ldots n"), t(" we")]);
         assert_eq!(sides(vec![m("m =- j , - j +"), t(" 1, . . . , "), m("j - 1 , j")]), vec![m("m =- j , - j + 1 , \\ldots , j - 1 , j")]);
