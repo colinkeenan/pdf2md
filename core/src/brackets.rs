@@ -440,6 +440,82 @@ fn figure_last(t: &str) -> Option<usize> {
     (n > 0 && (before.is_empty() || before.ends_with([' ', '(', '[']))).then_some(body.len() - n)
 }
 
+/// The group of figures a formula ends with, if it is a group of a
+/// number set in groups of three: the figures behind its point
+/// ("0 . 510") or behind a thin space ("\\, 581"). Their count.
+fn last_group(m: &str) -> Option<usize> {
+    let m = m.trim_end();
+    let figures = m.len() - m.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let before = m[..m.len() - figures].trim_end();
+    let after_point = before.strip_suffix('.').is_some_and(|b| b.trim_end().ends_with(|c: char| c.is_ascii_digit()));
+    (figures > 0 && (after_point || before.ends_with("\\,"))).then_some(figures)
+}
+
+/// The groups of figures a text goes on with behind a number set in
+/// groups of three: behind its point ("0 ." + "510 998 950 00(15) MeV",
+/// the first group as long as it is), or behind its last group of three
+/// with a space between (" 998 950 00(15) MeV" behind "0 . 510"). Each
+/// group but the last has three figures; the last may have fewer and the
+/// uncertainty in brackets right behind it. Their length in the text, and
+/// whether they end with that uncertainty, and how many groups there are.
+fn more_groups(t: &str, behind_point: bool) -> Option<(usize, bool, usize)> {
+    let b = t.as_bytes();
+    let mut at = usize::from(!behind_point);
+    if !behind_point && b.first() != Some(&b' ') {
+        return None;
+    }
+    let mut count = 0;
+    loop {
+        let n = b[at..].iter().take_while(|c| c.is_ascii_digit()).count();
+        if n == 0 || (n > 3 && !(behind_point && count == 0)) {
+            return None;
+        }
+        at += n;
+        count += 1;
+        if n == 3 && b.get(at) == Some(&b' ') && b.get(at + 1).is_some_and(u8::is_ascii_digit) {
+            at += 1;
+            continue;
+        }
+        let mut bracket = false;
+        if b.get(at) == Some(&b'(') {
+            let k = b[at + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if k == 0 || b.get(at + 1 + k) != Some(&b')') {
+                return None;
+            }
+            at += k + 2;
+            bracket = true;
+        }
+        // (what follows is no more of a word or a decimal)
+        let next = t[at..].chars().next();
+        let ok = next.is_none_or(|c| !c.is_alphanumeric() && c != '.' || (c == '.' && !t[at + 1..].starts_with(|c: char| c.is_ascii_digit())));
+        return ok.then_some((at, bracket, count));
+    }
+}
+
+/// The groups of three figures a text ends with, set right against a
+/// number's point in a formula behind it ("31 558 149" + ". 8"): where
+/// they begin. The first may have fewer figures; there are two at least.
+fn groups_last(t: &str) -> Option<usize> {
+    let mut end = t.len();
+    let mut count = 0;
+    loop {
+        let body = &t[..end];
+        let n = body.len() - body.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        if n == 0 || n > 3 {
+            return None;
+        }
+        let start = end - n;
+        count += 1;
+        let before = &t[..start];
+        if n == 3 && before.ends_with(' ') && before[..before.len() - 1].ends_with(|c: char| c.is_ascii_digit()) {
+            end = start - 1;
+            continue;
+        }
+        let alone = before.is_empty() || before.ends_with([' ', '(', '[']);
+        return (count >= 2 && alone).then_some(start);
+    }
+}
+
 /// Dots of "and so on" at the head of a text (". . .", "..."): their length.
 /// (Dots drawn at the middle of the line, "· · ·" or "⋯", count with
 /// `centred_first`.)
@@ -525,6 +601,7 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
             }
         }
         // (the text behind a formula)
+        let math_after = matches!(v.get(k + 2), Some(Inline::Math(_)));
         if k + 1 < v.len() {
             let (a, b) = v.split_at_mut(k + 1);
             if let (Inline::Math(m), Inline::Text(t)) = (&mut a[k], &mut b[0]) {
@@ -537,6 +614,23 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
                 } else if let (true, Some(n)) = (ends_open(m), figure_first(t)) {
                     *m = joined(m, t[..n].trim());
                     t.replace_range(..n, "");
+                } else if let Some((n, _, _)) = more_groups(t, true).filter(|_| m.trim_end().strip_suffix('.').is_some_and(|b| b.trim_end().ends_with(|c: char| c.is_ascii_digit()))) {
+                    // (the figures behind a number's point, set in the
+                    // formula's font: "0 ." + "510 998 950 00(15) MeV")
+                    let groups: Vec<&str> = t[..n].split_whitespace().collect();
+                    *m = format!("{} {}", m.trim_end(), groups.join(" \\, "));
+                    t.replace_range(..n, "");
+                } else if let (Some(3), Some((n, bracket, count))) = (last_group(m), more_groups(t, false)) {
+                    // (a number set in groups of three, its first groups in
+                    // the formula: "0 . 510" + " 998 950 00(15) MeV"; one
+                    // group alone only with its uncertainty or a formula
+                    // right behind it — "1.500" + " 200 times" are two)
+                    let formula_next = t[n..].trim().is_empty() && math_after;
+                    if count >= 2 || bracket || formula_next {
+                        let groups: Vec<&str> = t[..n].split_whitespace().collect();
+                        *m = format!("{} \\, {}", m.trim_end(), groups.join(" \\, "));
+                        t.replace_range(..n, "");
+                    }
                 } else if let (true, Some(n)) = (ends_open(m) || m.trim_end().ends_with(','), dots_first(t)) {
                     *m = joined(m, if m.trim_end().ends_with(',') { "\\ldots" } else { "\\cdots" });
                     t.replace_range(..n, "");
@@ -544,6 +638,29 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
                     *m = joined(m, "\\cdots");
                     t.replace_range(..n, "");
                 }
+            }
+        }
+        // (a number's last groups in a formula of their own: "1 . 380" +
+        // "649 × 10⁻²³", "2 . 817 \\, 940 \\, 326 \\, 2" + "( 1 3 ) × 10⁻¹⁵")
+        let next = match (v.get(k), v.get(k + 1), v.get(k + 2)) {
+            (Some(Inline::Math(_)), Some(Inline::Math(_)), _) => Some(k + 1),
+            (Some(Inline::Math(_)), Some(Inline::Text(t)), Some(Inline::Math(_))) if t.is_empty() || t == " " => Some(k + 2),
+            _ => None,
+        };
+        if let Some(j) = next {
+            let (Inline::Math(a), Inline::Math(b)) = (&v[k], &v[j]) else { unreachable!() };
+            let lead = b.len() - b.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            let group = last_group(a);
+            let whole = if group == Some(3) && (1..=3).contains(&lead) && b[lead..].trim_start().chars().next().is_none_or(|c| !c.is_ascii_digit() && c != '.') && (b.len() == lead || b[lead..].starts_with(' ')) {
+                Some(format!("{} \\, {}", a.trim_end(), b.trim_start()))
+            } else if group.is_some() && a.contains("\\,") && b.trim_start().starts_with('(') && b.trim_start()[1..].trim_start().starts_with(|c: char| c.is_ascii_digit()) {
+                Some(format!("{} {}", a.trim_end(), b.trim_start()))
+            } else {
+                None
+            };
+            if let Some(w) = whole {
+                v.splice(k..=j, [Inline::Math(w)]);
+                continue;
             }
         }
         // (signs and figures behind a formula, set in the text's font: "a"
@@ -678,7 +795,12 @@ pub(crate) fn sides(mut v: Vec<Inline>) -> Vec<Inline> {
             let (a, b) = v.split_at_mut(k);
             if let (Inline::Text(t), Inline::Math(m)) = (&mut a[k - 1], &mut b[0]) {
                 let point = m.strip_prefix('.').is_some_and(|r| r.trim_start().starts_with(|c: char| c.is_ascii_digit())) && t.ends_with(|c: char| c.is_ascii_digit());
-                if let (true, Some(at)) = (begins_open(m) || point, figure_last(t)) {
+                if let (true, Some(at)) = (point, groups_last(t)) {
+                    // (the whole part set in groups of three: "31 558 149" + ". 8")
+                    let groups: Vec<&str> = t[at..].split_whitespace().collect();
+                    *m = joined(&groups.join(" \\, "), m);
+                    t.truncate(at);
+                } else if let (true, Some(at)) = (begins_open(m) || point, figure_last(t)) {
                     *m = joined(t[at..].trim(), m);
                     t.truncate(at);
                 }
@@ -836,6 +958,18 @@ mod tests {
         assert_eq!(sides(vec![t("notation like 4"), m(". 4 \\times 1 0^{4}"), t(" and")]), vec![t("notation like "), m("4 . 4 \\times 1 0^{4}"), t(" and")]);
         assert_eq!(sides(vec![t("page 4 "), m(". 4")]), vec![t("page 4 "), m(". 4")]);
         assert_eq!(sides(vec![t("x4"), m(".5")]), vec![t("x4"), m(".5")]);
+        // (a number set in groups of three: Baumann's tables)
+        assert_eq!(sides(vec![m("0 . 510"), t(" 998 950 00(15) MeV")]), vec![m("0 . 510 \\, 998 \\, 950 \\, 00(15)"), t(" MeV")]);
+        assert_eq!(sides(vec![m("1 . 380"), t(" "), m("649 \\times 1 0^{- 2 3}"), t(" JK")]), vec![m("1 . 380 \\, 649 \\times 1 0^{- 2 3}"), t(" JK")]);
+        assert_eq!(sides(vec![m("2 . 817"), t(" 940 326 2"), m("( 1 3 ) \\times 1 0^{- 1 5}"), t(" m")]), vec![m("2 . 817 \\, 940 \\, 326 \\, 2 ( 1 3 ) \\times 1 0^{- 1 5}"), t(" m")]);
+        assert_eq!(sides(vec![m("3 . 085"), t(" 677 581 "), m("49 \\times 1 0^{1 6}"), t(" m")]), vec![m("3 . 085 \\, 677 \\, 581 \\, 49 \\times 1 0^{1 6}"), t(" m")]);
+        assert_eq!(sides(vec![m("x = 1 . 5"), t(" 200 times")]), vec![m("x = 1 . 5"), t(" 200 times")]);
+        assert_eq!(sides(vec![m("x = 1 . 500"), t(" 200 times")]), vec![m("x = 1 . 500"), t(" 200 times")]);
+        assert_eq!(sides(vec![m("0 ."), t("510 998 950 00(15) MeV")]), vec![m("0 . 510 \\, 998 \\, 950 \\, 00(15)"), t(" MeV")]);
+        assert_eq!(sides(vec![m("1 ."), t("380 649 "), m("\\times 1 0^{- 2 3}"), t(" JK")]), vec![m("1 . 380 \\, 649 \\times 1 0^{- 2 3}"), t(" JK")]);
+        assert_eq!(sides(vec![m("0 ."), t("1179(10)")]), vec![m("0 . 1179(10)")]);
+        assert_eq!(sides(vec![t("year yr 31 558 149"), m(". 8"), t(" s")]), vec![t("year yr "), m("31 \\, 558 \\, 149 . 8"), t(" s")]);
+        assert_eq!(sides(vec![t("page 12 34"), m(". 5"), t(" s")]), vec![t("page 12 "), m("34 . 5"), t(" s")]);
         assert_eq!(sides(vec![t("since 139"), m("."), t("6 MeV = 109"), m("."), t("8 MeV")]), vec![t("since 139.6 MeV = 109.8 MeV")]);
         assert_eq!(sides(vec![t("for "), m("i = 1"), t(", 2, . . . "), m("n"), t(" we")]), vec![t("for "), m("i = 1 , 2 , \\ldots n"), t(" we")]);
         assert_eq!(sides(vec![m("m =- j , - j +"), t(" 1, . . . , "), m("j - 1 , j")]), vec![m("m =- j , - j + 1 , \\ldots , j - 1 , j")]);
