@@ -1566,6 +1566,22 @@ fn restore_epsilons(doc: &mut Doc, path: &Path, parts: &[(usize, String)]) {
     }
 }
 
+thread_local! {
+    /// The pages of each PDF (by its path) whose glyphs could not be
+    /// restored and that hold a glyph of a formula left blank: their
+    /// equations are taken as the second reader reads them (see
+    /// [`blind_pages`] and `second::read`).
+    static BLIND: std::cell::RefCell<HashMap<String, std::collections::HashSet<u32>>> = Default::default();
+}
+
+/// The pages of the PDF at `path` whose formulas have glyphs the PDF does
+/// not name and that could not be restored from its fonts and drawing:
+/// Zangwill's pages 115, 331, 369 and 846, where ε, ≫, ∫ and the primes
+/// came out blank ("4π_0", "r  R", "( )").
+pub fn blind_pages(path: &Path) -> std::collections::HashSet<u32> {
+    BLIND.with_borrow(|b| b.get(&path.to_string_lossy().to_string()).cloned().unwrap_or_default())
+}
+
 /// Write the glyphs pdftohtml left out into the empty pieces of text it
 /// gave for them. What each glyph is, the PDF's fonts say by its name
 /// ([`crate::glyphs`]); where it is, the SVG says: both list the glyphs of
@@ -1589,6 +1605,8 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
     let kept: Vec<bool> = doc.fonts.iter().map(|f| lossy(&f.family, lost).is_some()).collect();
     let same = |base: &str, family: &str| base == family || base.strip_prefix(family).is_some_and(|rest| rest.starts_with('-'));
     let (mut filled, mut missed, mut pages_off) = (0, 0, 0);
+    let fonts = doc.fonts.clone();
+    let mut blind = std::collections::HashSet::new();
     for (page, placed) in doc.pages.iter_mut().zip(uses) {
         let Some(shown) = glyphs.pages.get(&page.number) else { continue };
         // (a space is a glyph that draws nothing: it may not be in the SVG)
@@ -1596,6 +1614,12 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
             pages_off += 1;
             if debug {
                 eprintln!("GLYPHS page {}: {} shown, {} drawn", page.number, shown.len(), placed.len());
+            }
+            // (a page left so with a glyph of a formula blank: its formulas
+            // lack letters the rules cannot know)
+            let blank = |s: &Span| fonts.get(s.font).is_some_and(|f| f.math && !f.family.starts_with("CMEX")) && s.text.chars().all(|c| c.is_whitespace() || c == '\u{fffd}');
+            if page.lines.iter().flat_map(|l| &l.spans).any(blank) {
+                blind.insert(page.number);
             }
             continue;
         };
@@ -1926,8 +1950,9 @@ fn restore_glyphs(doc: &mut Doc, path: &Path, parts: &[(usize, String)], lost: &
         page.lines.retain(|l| !l.spans.is_empty());
     }
     if debug {
-        eprintln!("GLYPHS {filled} written, {missed} without a place, {pages_off} pages not counted alike");
+        eprintln!("GLYPHS {filled} written, {missed} without a place, {pages_off} pages not counted alike; blind {blind:?}");
     }
+    BLIND.with_borrow_mut(|b| b.insert(path.to_string_lossy().to_string(), blind));
 }
 
 /// The pieces of text kept for [`restore_glyphs`] that are still empty

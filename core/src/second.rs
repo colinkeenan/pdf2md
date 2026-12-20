@@ -209,8 +209,20 @@ pub(crate) fn read(book: &mut Book, pdf: &Path) {
             }
         }
     }
+    // (on a page whose formulas lack glyphs the PDF does not name, the
+    // letters the rules have are not all of them: the reading is taken,
+    // whatever the verdict, where the recognizer read the place)
+    let blind = crate::layout::blind_pages(pdf);
     for (i, (latex, place)) in eqs.iter_mut().enumerate() {
         let (key, _, _, stamp) = &jobs[i];
+        if blind.contains(&place.page) {
+            if let Some((_, reading)) = verdict(key, stamp).filter(|(v, r)| v != "unread" && !r.is_empty()) {
+                let reading = reading.replace("\\mathbb{1}", "𝟙").replace("\\mathbb 1", "𝟙").replace("\\mathbbm{1}", "𝟙");
+                let rule = std::mem::replace(*latex, crate::ocr::tidy_reading(&reading));
+                place.second = Some(Second { key: key.clone(), rule: Some(rule), doubt: None });
+                continue;
+            }
+        }
         let mut second = Second { key: key.clone(), ..Default::default() };
         // (the 1 with a doubled stem: the sign itself, which is drawn so
         // where "\mathbb{1}" comes out as a plain 1)
