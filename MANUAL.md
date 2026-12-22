@@ -39,6 +39,8 @@ The models run on your own computer; nothing is sent anywhere. Their readings ar
 
 ## Install
 
+**A package for Arch Linux and its relatives.** `makepkg -si` in the `arch` folder builds a package, `pdf2md-git`, from the newest commit on GitHub and installs it with pacman, with poppler, Qt 6 and Kirigami. It holds the app (in your app launcher as "pdf2md"), the command-line tool as `pdf2md-cli` (where this manual writes `cargo run -p pdf2md-core --bin pdf2md-cli --`, write `pdf2md-cli`), the downloader for MIT OpenCourseWare as `pdf2md-ocw-download`, and this manual in `/usr/share/doc/pdf2md-git`. The models (texify, marker, PaddleOCR-VL) are not in it: set them up as described below, which needs `uv`. Tesseract and `unzip` are optional packages. To update, run `makepkg -si` again. With the package installed, skip to **texify** below.
+
 **poppler** is always needed: Arch `poppler`, Debian/Ubuntu/Fedora `poppler-utils`.
 
 **The app** needs Rust, Qt 6 and KDE Frameworks 6. Rust can come from your distribution's packages (Arch: `sudo pacman -S rust`) or from <https://rustup.rs>.

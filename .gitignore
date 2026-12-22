@@ -4,3 +4,8 @@ __pycache__/
 # neither has a licence that lets it be passed on. See samples/README.md for the sample that has.
 samples/dyson/
 samples/ucsd/
+# what makepkg leaves beside arch/PKGBUILD
+arch/pdf2md-git/
+arch/src/
+arch/pkg/
+arch/*.pkg.tar.*

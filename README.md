@@ -72,7 +72,11 @@ For a book read by a model, each displayed equation is read more than once. Wher
 
 ## Install
 
-pdf2md runs on Linux. **poppler** is always needed: Arch `poppler`, Debian/Ubuntu/Fedora `poppler-utils`.
+pdf2md runs on Linux.
+
+**On Arch Linux and its relatives** there is a package, which brings in everything but the models: run `makepkg -si` in the `arch` folder. It installs the app, and the command-line tool as `pdf2md-cli`.
+
+**Elsewhere**, **poppler** is always needed: Debian/Ubuntu/Fedora `poppler-utils`.
 
 **The app** needs Rust (from your distribution's packages or <https://rustup.rs>), Qt 6 and KDE Frameworks 6:
 
