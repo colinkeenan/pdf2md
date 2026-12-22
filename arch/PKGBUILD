@@ -11,7 +11,9 @@ arch=('x86_64')
 url="https://github.com/colinkeenan/pdf2md"
 # pdf2md itself; the README's pictures of MIT OpenCourseWare's notes.
 license=('GPL-3.0-or-later' 'CC-BY-NC-SA-4.0')
-depends=('poppler' 'qt6-base' 'qt6-declarative' 'kirigami' 'xdg-utils' 'gcc-libs' 'glibc')
+# qqc2-desktop-style is the look the app asks Qt Quick for (org.kde.desktop); without it the
+# app runs with Qt's plain controls.
+depends=('poppler' 'qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'xdg-utils' 'gcc-libs' 'glibc')
 makedepends=('git' 'cargo')
 optdepends=('mdbun-git: to read the converted books'
             'tesseract: program code, table cells and words the models miss'
