@@ -1,6 +1,6 @@
 # Samples
 
-Two courses of MIT OpenCourseWare as pdf2md writes them, each made from the course's pages and PDFs with `tools/ocw-download.py` and `pdf2md-cli --course` (see [A course as a book](../README.md#a-course-as-a-book)).
+Two courses of MIT OpenCourseWare as pdf2md writes them, each made from the course's pages and PDFs with `tools/ocw-download.py` and `pdf2md-cli --course` (see [A course as a book](../MANUAL.md#a-course-as-a-book)).
 
 To read one as intended, clone this repository and open its folder with [mdBun](https://github.com/colinkeenan/mdBun), for instance `md pdf2md/samples/mit-quantum-theory-1`. GitHub shows them less well; there, start at a folder's `00-contents.md`.
 
