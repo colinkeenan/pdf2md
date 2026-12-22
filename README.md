@@ -2,7 +2,7 @@
 
 pdf2md turns a PDF textbook into Markdown you can read, search and annotate: one file per chapter, plus `book.md` with the whole book in one file. Formulas become LaTeX, not pictures. The contents, the index, footnotes and references become links. Every printed page is marked, and the mark opens that page of the PDF, so you can check the text against the book.
 
-It is made for physics and math textbooks and has been used on four: two TeX-made PDFs, a PDF made from an ebook, and a scan. A converted sample is in the repository: MIT OpenCourseWare's course *8.321 Quantum Theory I*, with its lecture notes, problem sets and exams, in [`samples/mit-quantum-theory-1`](samples/mit-quantum-theory-1) ([its source and licence](samples/README.md)). To see it as intended, clone the repository and open that folder with mdBun; GitHub shows it less well (see [below](#math-github-or-standard)).
+It is made for physics and math textbooks and has been used on four: two TeX-made PDFs, a PDF made from an ebook, and a scan. Two converted samples are in the repository, both courses of MIT OpenCourseWare: *8.321 Quantum Theory I*, with its lecture notes, problem sets and exams, in [`samples/mit-quantum-theory-1`](samples/mit-quantum-theory-1), and *8.323 Relativistic Quantum Field Theory I*, with the transcripts of its lectures and lecture notes written from the recordings by Claude, in [`samples/mit-relativistic-quantum-field-theory-1`](samples/mit-relativistic-quantum-field-theory-1) ([their sources and licence](samples/README.md)). To see one as intended, clone the repository and open its folder with mdBun; GitHub shows it less well (see [below](#math-github-or-standard)).
 
 The books are best read with [mdBun](https://github.com/colinkeenan/mdBun), a small Markdown viewer written alongside pdf2md. It typesets the math, sets the text in a type like the book's (pdf2md tells it which), flashes the target of a link, and lets you correct an equation or add a note by clicking.
 
@@ -219,4 +219,4 @@ pdf2md is free software under the GNU General Public License, version 3 or later
 
 The programs it runs have licences of their own: poppler (GPL), [texify](https://github.com/VikParuchuri/texify) (code GPL 3, model weights CC BY-SA 4.0), [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache 2.0) and [marker](https://github.com/datalab-to/marker) (code GPL 3, model weights under a licence that limits who may use them: see [`licenses/marker`](licenses/marker)). None of them is contained in pdf2md; you install them yourself.
 
-The sample in `samples/` is a course of MIT OpenCourseWare and is under its licence, CC BY-NC-SA 4.0, not pdf2md's: see [`samples/README.md`](samples/README.md).
+The samples in `samples/` are courses of MIT OpenCourseWare and are under its licence, CC BY-NC-SA 4.0, not pdf2md's: see [`samples/README.md`](samples/README.md).
