@@ -1,2 +1,6 @@
 target/
 __pycache__/
+# Two converted books kept on this computer only (Dyson is the reference for regressions):
+# neither has a licence that lets it be passed on. See samples/README.md for the sample that has.
+samples/dyson/
+samples/ucsd/
