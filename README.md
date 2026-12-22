@@ -74,7 +74,7 @@ For a book read by a model, each displayed equation is read more than once. Wher
 
 pdf2md runs on Linux.
 
-**On Arch Linux and its relatives** there is a package, which brings in everything but the models: run `makepkg -si` in the `arch` folder. It installs the app, and the command-line tool as `pdf2md-cli`.
+**On Arch Linux and its relatives** there is a package, which brings in everything but the models: [`pdf2md-git`](https://aur.archlinux.org/packages/pdf2md-git) from the AUR, or `makepkg -si` in the `arch` folder. It installs the app, and the command-line tool as `pdf2md-cli`.
 
 **Elsewhere**, **poppler** is always needed: Debian/Ubuntu/Fedora `poppler-utils`.
 
