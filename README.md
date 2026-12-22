@@ -102,6 +102,12 @@ That builds the app and puts it in your app launcher as "pdf2md"; it needs `~/.l
 
 [The manual lists the rest](MANUAL.md#limitations), and [`docs/how-it-works.md`](docs/how-it-works.md) says how each kind of PDF is read.
 
+## History
+
+Colin Keenan began pdf2md in November 2026. He had gone back to studying physics and found that the ebooks of his textbooks showed their equations as small, low-resolution pictures, no easier to read at any zoom. He wanted the books as text whose formulas are typeset, and which he could correct and write notes in. [mdBun](https://github.com/colinkeenan/mdBun), which he had started as a plain Markdown reader, became the reader for them.
+
+pdf2md has been written by Claude in [Claude Code](https://claude.com/claude-code) (Opus 5.5, then Fable 5.2), working from his requests and from his reading of the converted books. Each commit says which model wrote it.
+
 ## Licence
 
 pdf2md is free software under the GNU General Public License, version 3 or later, and comes without any warranty; see [`LICENSE`](LICENSE). Copyright (C) 2026 Colin Keenan.
