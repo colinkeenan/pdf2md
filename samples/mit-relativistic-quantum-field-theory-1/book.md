@@ -8951,7 +8951,7 @@ G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) = - i \lambda + \mathcal{O} ( \
 
 ![Figure 12.6](images/notes-lec12-fig6.svg)
 
-_Figure 12.6: The lowest order diagram for the scattering of two particles into two, and its value. The second diagram, of two separate lines, was added during remark 1 of Section 12.7 (board at ▶ 1:14:14)._
+_Figure 12.6: The lowest order diagram for the scattering of two particles into two, and its value. The second diagram, of two separate lines (the right one with a loop on it, as the board draws it), was added during remark 1 of Section 12.7 (board at ▶ 1:14:14)._
 
 <details>
 <summary>The board (the figure is redrawn from it by Claude)</summary>
