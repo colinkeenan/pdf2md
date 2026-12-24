@@ -35,7 +35,7 @@ Two converted courses of MIT OpenCourseWare are in [`samples`](samples): *8.321 
 * **Math as LaTeX**, in sentences and as displayed equations with their numbers, written the way GitHub shows it or [the standard way](MANUAL.md#math-github-or-standard).
 * **Links**: contents entries go to their chapters and sections, index page numbers to the word on that page, footnote markers to their notes and back, and "Section 3.5", "Figure 1.1" or "(3.422)" to what they name.
 * **Page markers** where each printed page starts. Click one to open that page of the PDF.
-* **Pictures and tables**: pictures cut from the PDF, with their captions; tables as tables, each with a picture of the printed table under it to check against.
+* **Pictures and tables**: pictures cut from the PDF, with their captions, drawings as SVG that stays sharp when enlarged; tables as tables, each with a picture of the printed table under it to check against.
 * **Your corrections and notes are kept** when you convert the book again.
 
 It also converts an EPUB, an article in two columns, and a course's web pages and PDFs as one book, and can put a publisher's errata into the book as notes: see [the manual](MANUAL.md#what-you-get).

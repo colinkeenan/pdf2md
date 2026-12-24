@@ -2836,10 +2836,10 @@ fn page_sizes(pdf: &Path) -> HashMap<u32, (f32, f32)> {
 const DRAWING_MOST: usize = 600_000;
 
 /// Whether figures that the PDF holds as drawings are cut out as drawings
-/// (SVG, sharp at every size) and not as pictures of them: on trial, asked
-/// for with `PDF2MD_SVG=1`.
+/// (SVG, sharp at every size) and not as pictures of them: they are,
+/// unless `PDF2MD_SVG=0` asks for PNGs throughout.
 fn drawings_wanted() -> bool {
-    std::env::var("PDF2MD_SVG").is_ok_and(|v| !v.is_empty() && v != "0")
+    std::env::var("PDF2MD_SVG").map_or(true, |v| v != "0")
 }
 
 /// Cut each picture out of its PDF page with pdftocairo (150 dpi PNG).

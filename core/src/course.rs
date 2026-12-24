@@ -723,7 +723,19 @@ fn pdf_text(pdf: &Path, stem: &str, out: &Path) -> Result<(String, Option<String
     if let Ok(files) = std::fs::read_dir(tmp.join("images")) {
         let _ = std::fs::create_dir_all(out.join("images"));
         for f in files.flatten() {
-            emit::move_changed(&f.path(), &out.join("images").join(format!("{stem}-{}", f.file_name().to_string_lossy())));
+            let name = f.file_name().to_string_lossy().into_owned();
+            emit::move_changed(&f.path(), &out.join("images").join(format!("{stem}-{name}")));
+            // (a figure is a drawing or a picture of one, see
+            // `emit::write_figures`: the file of the other kind, left by
+            // an earlier conversion, goes)
+            let other = match name.rsplit_once('.') {
+                Some((base, "svg")) if base.starts_with("fig-") => Some(format!("{stem}-{base}.png")),
+                Some((base, "png")) if base.starts_with("fig-") => Some(format!("{stem}-{base}.svg")),
+                _ => None,
+            };
+            if let Some(other) = other {
+                let _ = std::fs::remove_file(out.join("images").join(other));
+            }
         }
     }
     let _ = std::fs::remove_dir_all(&tmp);
