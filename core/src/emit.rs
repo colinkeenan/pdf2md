@@ -2744,7 +2744,102 @@ fn chapter_body_marked(book: &Book, i: usize) -> String {
 /// if some notes could not be matched).
 /// Where a picture's image file goes, relative to the chapter files.
 fn figure_file(page: u32, n: usize) -> String {
-    format!("images/fig-p{page:03}-{n}.png")
+    let ext = if DRAWN.lock().unwrap().contains(&(page, n)) { "svg" } else { "png" };
+    format!("images/fig-p{page:03}-{n}.{ext}")
+}
+
+/// The figures of the book being written that were cut out of their pages
+/// as drawings (SVG), by page and number: see [`write_figures`]. Every
+/// other figure is a PNG.
+static DRAWN: std::sync::Mutex<std::collections::BTreeSet<(u32, usize)>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// A figure as a drawing: what `pdftocairo -svg` made of the whole points
+/// around its place on the page, shown as the figure's own box. `view` is
+/// that box within the drawing, in points (left, top, width, height);
+/// `shown` how many pixels the figure's PNG has, so that the drawing takes
+/// the same room in the text. The lettering comes as outlines, no font is
+/// needed to show it; the page's white is put under it, since the PDF
+/// draws on paper and a reader may show the text on a dark ground.
+///
+/// None where the PDF has no drawing to give: a figure that is a bitmap
+/// (a photograph, a scan, a plot stored as pixels: the SVG would only wrap
+/// the same pixels), one that Cairo could draw only by way of a bitmap, an
+/// empty place, or a drawing of so many strokes that the PNG is the
+/// lighter file to show.
+fn drawing(svg: &str, view: (f32, f32, f32, f32), shown: (i64, i64)) -> Option<String> {
+    if svg.contains("<image") || svg.len() > DRAWING_MOST {
+        return None;
+    }
+    let open = svg.find("<svg")?;
+    let end = open + svg[open..].find('>')?;
+    let body = &svg[end + 1..];
+    if !body.contains("<path") {
+        return None;
+    }
+    let (x, y, w, h) = view;
+    let n = |v: f32| {
+        let s = format!("{v:.2}");
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    };
+    Some(format!(
+        "{}<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{}\" height=\"{}\" viewBox=\"{} {} {} {}\">\n<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"#fff\"/>{body}",
+        &svg[..open],
+        shown.0,
+        shown.1,
+        n(x),
+        n(y),
+        n(w),
+        n(h),
+        n(x),
+        n(y),
+        n(w),
+        n(h),
+    ))
+}
+
+/// How wide and high each page of a PDF is, in points, as `pdftocairo`
+/// lays it out (its media box, turned as the page says): from what
+/// `pdfinfo -box` tells of the pages.
+fn media_sizes(told: &str) -> HashMap<u32, (f32, f32)> {
+    let mut turned: HashMap<u32, bool> = HashMap::new();
+    let mut out = HashMap::new();
+    for line in told.lines() {
+        let mut words = line.split_whitespace();
+        if words.next() != Some("Page") {
+            continue;
+        }
+        let Some(page) = words.next().and_then(|n| n.parse::<u32>().ok()) else { continue };
+        match words.next() {
+            Some("rot:") => {
+                let quarter = words.next().and_then(|r| r.parse::<i32>().ok()).is_some_and(|r| r.rem_euclid(180) == 90);
+                turned.insert(page, quarter);
+            }
+            Some("MediaBox:") => {
+                let v: Vec<f32> = words.filter_map(|x| x.parse().ok()).collect();
+                if let [x0, y0, x1, y1] = v[..] {
+                    let (w, h) = (x1 - x0, y1 - y0);
+                    out.insert(page, if turned.get(&page) == Some(&true) { (h, w) } else { (w, h) });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn page_sizes(pdf: &Path) -> HashMap<u32, (f32, f32)> {
+    let told = std::process::Command::new("pdfinfo").args(["-box", "-f", "1", "-l", "100000"]).arg(pdf).output();
+    told.map(|o| media_sizes(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+}
+
+/// The longest drawing kept as one (bytes): see [`drawing`].
+const DRAWING_MOST: usize = 600_000;
+
+/// Whether figures that the PDF holds as drawings are cut out as drawings
+/// (SVG, sharp at every size) and not as pictures of them: on trial, asked
+/// for with `PDF2MD_SVG=1`.
+fn drawings_wanted() -> bool {
+    std::env::var("PDF2MD_SVG").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Cut each picture out of its PDF page with pdftocairo (150 dpi PNG).
@@ -2926,13 +3021,58 @@ pub(crate) fn write_figures(book: &Book, dir: &Path) {
             .status();
         move_changed(&stem.with_extension("png"), &file);
     };
+    // The same place as a drawing, where the PDF has one (see `drawing`).
+    let drawings = drawings_wanted();
+    let sizes = if drawings { page_sizes(pdf) } else { HashMap::new() };
+    let draw = |page: u32, area: &crate::layout::Figure, name: &str, pad: f32| -> bool {
+        let file = dir.join(name);
+        if let Some(parent) = file.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let shift = book.shifts.get(&page).copied().unwrap_or(0.0);
+        let area = &book.unfolds.get(&page).map_or(*area, |s| crate::columns::printed(s, area));
+        // (pdftohtml pixels are 1.5 × points; the PNG has 150/72 px a point)
+        let (left, top) = (((area.left + shift - pad) / 1.5).max(0.0), ((area.top - pad) / 1.5).max(0.0));
+        let (w, h) = ((area.right - area.left + 2.0 * pad) / 1.5, (area.bottom - area.top + 2.0 * pad) / 1.5);
+        // (no further than the page goes, as the PNG is cut)
+        let (w, h) = sizes.get(&page).map_or((w, h), |(pw, ph)| (w.min(pw - left), h.min(ph - top)));
+        if w < 1.0 || h < 1.0 {
+            return false;
+        }
+        let shown = |v: f32| (v * 150.0 / 72.0).round().max(0.0) as i64;
+        // (pdftocairo cuts at whole points: the box of whole points around)
+        let (x, y) = (left.floor(), top.floor());
+        let (bw, bh) = ((left + w - x).ceil(), (top + h - y).ceil());
+        let stem = file.with_file_name(format!(".new-{}.svg", file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()));
+        let cairo = |paper: (f32, f32)| -> Option<String> {
+            let _ = std::process::Command::new("pdftocairo")
+                .args(["-svg", "-f", &page.to_string(), "-l", &page.to_string()])
+                .args(["-x", &format!("{x:.0}"), "-y", &format!("{y:.0}"), "-W", &format!("{bw:.0}"), "-H", &format!("{bh:.0}")])
+                .args(["-paperw", &format!("{:.0}", paper.0), "-paperh", &format!("{:.0}", paper.1)])
+                .arg(pdf)
+                .arg(&stem)
+                .status();
+            let svg = std::fs::read_to_string(&stem).ok();
+            let _ = std::fs::remove_file(&stem);
+            svg
+        };
+        // (a page that lies on its side gets its paper turned: asked for
+        // the other way round then)
+        let sized = |svg: &str, (w, h): (f32, f32)| svg.contains(&format!("viewBox=\"0 0 {w:.0} {h:.0}\""));
+        let svg = cairo((bw, bh)).filter(|s| sized(s, (bw, bh))).or_else(|| cairo((bh, bw)).filter(|s| sized(s, (bw, bh))));
+        let Some(svg) = svg.and_then(|s| drawing(&s, (left - x, top - y, w, h), (shown(w), shown(h)))) else { return false };
+        write_changed(&file, svg).is_ok()
+    };
     // which pictures there are, then one by one (to tell how far it is)
+    DRAWN.lock().unwrap().clear();
     let mut todo: Vec<(u32, &crate::layout::Figure, String, f32)> = Vec::new();
+    // (figures: cut as drawings where they are drawings, see below)
+    let mut figures: Vec<(u32, usize, &crate::layout::Figure)> = Vec::new();
     for ch in &book.chapters {
         let notes = ch.notes.iter().chain(&ch.refs).flat_map(|n| &n.blocks);
         for b in ch.blocks.iter().map(|b| &b.block).chain(notes) {
             match b {
-                crate::Block::Figure { page, n, area, .. } => todo.push((*page, area, figure_file(*page, *n), FIGURE_ROOM)),
+                crate::Block::Figure { page, n, area, .. } => figures.push((*page, *n, area)),
                 crate::Block::Picture { page, area, .. } => todo.push((*page, area, picture_file(*page, area), 4.0)),
                 crate::Block::Para(inl) | crate::Block::Item { text: inl, .. } | crate::Block::PageNote { text: inl, .. } | crate::Block::Heading { text: inl, .. } => {
                     for x in inl {
@@ -2945,11 +3085,26 @@ pub(crate) fn write_figures(book: &Book, dir: &Path) {
             }
         }
     }
+    let all = todo.len() + figures.len();
+    for (k, (page, n, area)) in figures.iter().enumerate() {
+        crate::progress::report(Step::Pictures, k, all);
+        // (the file's name says which it is: as a PNG first, asked of
+        // `figure_file` again once it is known to be a drawing)
+        let png = figure_file(*page, *n);
+        let svg = png.replace(".png", ".svg");
+        if drawings && draw(*page, area, &svg, FIGURE_ROOM) {
+            DRAWN.lock().unwrap().insert((*page, *n));
+            let _ = std::fs::remove_file(dir.join(&png));
+        } else {
+            cut(*page, area, &png, FIGURE_ROOM);
+            let _ = std::fs::remove_file(dir.join(&svg));
+        }
+    }
     for (k, (page, area, name, pad)) in todo.iter().enumerate() {
-        crate::progress::report(Step::Pictures, k, todo.len());
+        crate::progress::report(Step::Pictures, figures.len() + k, all);
         cut(*page, area, name, *pad);
     }
-    crate::progress::report(Step::Pictures, todo.len(), todo.len());
+    crate::progress::report(Step::Pictures, all, all);
 }
 
 /// Write a file of a book, unless it stands there with these very bytes
@@ -3520,6 +3675,32 @@ mod tests {
     fn a_quotation_is_written_as_a_block_quotation() {
         let marked = format!("before\n\n{QUOTE_OPEN}It is rather\ndiscomforting.\n\n{QUOTE_CLOSE}after\n");
         assert_eq!(bulleted(&marked), "before\n\n> It is rather\n> discomforting.\n\nafter\n");
+    }
+
+    #[test]
+    fn a_figure_the_pdf_draws_is_kept_as_a_drawing() {
+        let cairo = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120pt\" height=\"61pt\" viewBox=\"0 0 120 61\">\n<path d=\"M 1 1 L 9 9\"/>\n</svg>\n";
+        // shown as the figure's own box within the whole points cut, as
+        // many pixels wide and high as its PNG, on the page's white
+        let svg = drawing(cairo, (0.4, 0.25, 119.2, 60.0), (248, 125)).unwrap();
+        assert_eq!(
+            svg,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"248\" height=\"125\" viewBox=\"0.4 0.25 119.2 60\">\n<rect x=\"0.4\" y=\"0.25\" width=\"119.2\" height=\"60\" fill=\"#fff\"/>\n<path d=\"M 1 1 L 9 9\"/>\n</svg>\n"
+        );
+        // a bitmap in the figure, or nothing drawn there: the PNG it is
+        assert!(drawing(&cairo.replace("<path d=\"M 1 1 L 9 9\"/>", "<image width=\"603\" height=\"341\" xlink:href=\"data:image/png;base64,AAAA\"/>"), (0.0, 0.0, 120.0, 61.0), (250, 127)).is_none());
+        assert!(drawing(&cairo.replace("<path d=\"M 1 1 L 9 9\"/>", ""), (0.0, 0.0, 120.0, 61.0), (250, 127)).is_none());
+        // … and so is a drawing of very many strokes
+        let strokes = "<path d=\"M 1 1 L 9 9\"/>\n".repeat(DRAWING_MOST / 20);
+        assert!(drawing(&cairo.replace("<path d=\"M 1 1 L 9 9\"/>\n", &strokes), (0.0, 0.0, 120.0, 61.0), (250, 127)).is_none());
+    }
+
+    #[test]
+    fn a_page_is_as_wide_as_its_media_box_turned_as_it_says() {
+        let told = "Pages:           2\nPage    1 size:  612 x 792 pts (letter)\nPage    1 rot:   0\nPage    2 size:  792 x 612 pts (letter)\nPage    2 rot:   90\nPage    1 MediaBox:     79.37    36.85   535.75   759.68\nPage    1 CropBox:      79.37    36.85   535.75   759.68\nPage    2 MediaBox:      0.00     0.00   612.00   792.00\n";
+        let sizes = media_sizes(told);
+        assert!((sizes[&1].0 - 456.38).abs() < 0.01 && (sizes[&1].1 - 722.83).abs() < 0.01, "{sizes:?}");
+        assert_eq!(sizes[&2], (792.0, 612.0));
     }
 
     #[test]
