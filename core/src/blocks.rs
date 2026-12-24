@@ -540,6 +540,7 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
             pieces.push(s.clone());
         }
     }
+    mend_addresses(doc, l, st, &mut pieces);
     // A number at the end of a piece of prose with an exponent or index
     // right after it ("of dimension 5" and a raised ∗, "is 2" and a raised
     // n−1) is the base of that script: it is cut off the words before it,
@@ -893,6 +894,131 @@ pub fn line_inlines(doc: &Doc, l: &Line, st: &Stats) -> Vec<Inline> {
     }
 
     emit_line(doc, l, st, spans, &kinds)
+}
+
+const ADDRESS_OPENS: [&str; 3] = ["http://", "https://", "www."];
+
+/// Where the last word of a text begins (0 where it is one word).
+fn last_word(t: &str) -> usize {
+    t.char_indices().rev().find(|(_, c)| c.is_whitespace()).map_or(0, |(k, c)| k + c.len_utf8())
+}
+
+/// Where the web address begins that a text holds from `from` on.
+fn address_begins(t: &str, from: usize) -> Option<usize> {
+    let k = from + ADDRESS_OPENS.iter().filter_map(|p| t[from..].find(p)).min()?;
+    (!t[..k].ends_with(|c: char| c.is_alphanumeric())).then_some(k)
+}
+
+/// A web address without what stands behind it (the full stop or bracket
+/// there is the sentence's); empty if nothing follows its "http://".
+fn address_only(word: &str) -> &str {
+    let address = word.trim_end_matches(['.', ',', ';', ':', '!', '?', ')', ']', '}', '”', '’', '"', '\'']);
+    let opens = ADDRESS_OPENS.iter().find(|p| address.starts_with(**p)).map_or(0, |p| p.len());
+    if address.len() > opens { address } else { "" }
+}
+
+/// What a link to a printed web address goes to.
+fn address_href(address: &str) -> String {
+    if address.starts_with("www.") { format!("http://{address}") } else { address.to_string() }
+}
+
+/// A web address printed in the text, where the PDF has no link on it:
+/// its "~" is set as the sign ∼ of the math font, and its "_" is a short
+/// line drawn at the letters' feet (TeX draws it; the text has a blank
+/// there). Both are the address's own characters again, and the mended
+/// address is a link: "http://…/∼mcdonald/examples/cap momentum.pdf" had
+/// come out as an address, a formula and three words. (A bare address with
+/// "_" in it would get the underscore escaped, and be no link to a reader
+/// that makes links of the addresses it finds.) An address the PDF links
+/// keeps its link, with its "~" inside it.
+fn mend_addresses(doc: &Doc, l: &Line, st: &Stats, pieces: &mut Vec<crate::layout::Span>) {
+    let begins = address_begins;
+    let plain = |s: &crate::layout::Span| !doc.is_math(s) && s.script == Script::Normal && s.styles.is_empty() && s.tex.is_none() && s.picture.is_none();
+    let body = st.body.min(l.size);
+    // the tilde
+    let mut mended: Vec<usize> = Vec::new();
+    let mut i = 1;
+    while i + 1 < pieces.len() {
+        let (a, t, b) = (&pieces[i - 1], &pieces[i], &pieces[i + 1]);
+        let open = last_word(&a.text);
+        let linked = match (&a.url, &a.url_text, &b.url_text) {
+            (None, ..) => true,
+            (Some(_), Some(x), Some(y)) => a.text.ends_with(x.as_str()) && b.text.starts_with(y.as_str()),
+            _ => false,
+        };
+        let tilde = t.text.trim() == "∼"
+            && t.script == Script::Normal
+            && plain(a)
+            && plain(b)
+            && a.font == b.font
+            && a.url == b.url
+            && linked
+            && begins(&a.text, open).is_some()
+            && b.text.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && (t.left - a.right()).abs() < 0.3 * body
+            && (b.left - t.right()).abs() < 0.3 * body;
+        if !tilde {
+            i += 1;
+            continue;
+        }
+        let mut whole = a.clone();
+        whole.text = format!("{}~{}", a.text, b.text);
+        whole.width = b.right() - a.left;
+        if let (Some(x), Some(y)) = (&a.url_text, &b.url_text) {
+            whole.url_text = Some(format!("{x}~{y}"));
+        }
+        pieces.splice(i - 1..=i + 1, [whole]);
+        if !mended.contains(&(i - 1)) {
+            mended.push(i - 1);
+        }
+    }
+    // (the line ends behind the sign: the address goes on in the next
+    // line, and `Builder::join` puts the two halves together)
+    if let [.., a, t] = pieces.as_mut_slice() {
+        if t.text.trim() == "∼" && t.script == Script::Normal && plain(a) && a.url.is_none() && begins(&a.text, last_word(&a.text)).is_some() && (t.left - a.right()).abs() < 0.3 * body {
+            a.text.push('~');
+            a.width = t.right() - a.left;
+            pieces.pop();
+        }
+    }
+    // the underscore, and the link
+    for (k, s) in pieces.iter_mut().enumerate() {
+        if !plain(s) || s.url.is_some() {
+            continue;
+        }
+        let mut from = 0;
+        while let Some(start) = begins(&s.text, from) {
+            let mut end = start + s.text[start..].find(char::is_whitespace).unwrap_or(s.text.len() - start);
+            let mut found = mended.contains(&k) && s.text[start..end].contains('~') && !s.text[start..end].ends_with('~');
+            // a blank behind it with a short line drawn at the letters' feet
+            loop {
+                let chars: Vec<char> = s.text.chars().collect();
+                let at = s.text[..end].chars().count();
+                if at + 1 >= chars.len() || chars[at] != ' ' || !chars[at + 1].is_ascii_alphanumeric() || !chars[at - 1].is_ascii_alphanumeric() {
+                    break;
+                }
+                let total: f32 = chars.iter().map(|&c| crate::layout::char_width(c)).sum::<f32>().max(0.01);
+                let before: f32 = chars[..at].iter().map(|&c| crate::layout::char_width(c)).sum();
+                let x = s.left + s.width * (before + 0.5 * crate::layout::char_width(' ')) / total;
+                let drawn = l.bars.iter().any(|b| {
+                    b.right - b.left <= 0.6 * l.size && b.top >= s.top + 0.6 * s.height && b.top <= s.bottom() + 0.15 * l.size && ((b.left + b.right) / 2.0 - x).abs() <= l.size
+                });
+                if !drawn {
+                    break;
+                }
+                s.text.replace_range(end..=end, "_");
+                end += 1 + s.text[end + 1..].find(char::is_whitespace).unwrap_or(s.text.len() - end - 1);
+                found = true;
+            }
+            let address = address_only(&s.text[start..end]);
+            if found && !address.is_empty() {
+                s.url = Some(address_href(address));
+                s.url_text = Some(address.to_string());
+                break; // (a piece holds one link)
+            }
+            from = end;
+        }
+    }
 }
 
 /// The spans of a line, each known to be text, math or a note marker, as
@@ -4021,6 +4147,29 @@ impl Builder<'_> {
                 return;
             }
         }
+        // (… an address the PDF does not link, cut behind its "~": see
+        // `mend_addresses`, which leaves "http://…/~" at the line's end)
+        if let (Some(Inline::Text(a)), Some(Inline::Text(b))) = (self.para.last(), inl.first()) {
+            let rest: String = b.chars().take_while(|c| !c.is_whitespace()).collect();
+            let open = address_begins(a, last_word(a)).filter(|_| a.ends_with('~') && rest.starts_with(|c: char| c.is_ascii_alphanumeric()));
+            if let Some(open) = open {
+                let whole = format!("{}{rest}", &a[open..]);
+                let address = address_only(&whole).to_string();
+                if !address.is_empty() {
+                    let (before, after) = (a[..open].to_string(), format!("{}{}", &whole[address.len()..], &b[rest.len()..]));
+                    self.para.pop();
+                    if !before.is_empty() {
+                        push_text(&mut self.para, &before);
+                    }
+                    self.para.push(Inline::Link { text: crate::emit::escape_text(&address), href: address_href(&address) });
+                    if !after.is_empty() {
+                        push_text(&mut self.para, &after);
+                    }
+                    self.para.extend(inl.into_iter().skip(1));
+                    return;
+                }
+            }
+        }
         // (a word cut at the end of a line that holds a linked reference:
         // the link's mark stands behind the line's text, between the two
         // halves of the word. The hyphen goes; the mark stays where it is.)
@@ -5042,6 +5191,57 @@ mod table_tests {
         assert_eq!(typeface("Times-Roman"), typeface("Times-Bold"));
         assert_eq!(typeface("TimesNewRomanPSMT"), typeface("TimesNewRomanPS-ItalicMT"));
         assert_ne!(typeface("Times-Roman"), typeface("Helvetica"));
+    }
+
+    #[test]
+    fn a_printed_web_address_gets_its_tilde_and_underscore_back() {
+        use crate::layout::{char_width, Doc, Font};
+        let doc = Doc {
+            fonts: vec![
+                Font { size: 12.0, family: "Frutiger-Light".into(), math: false, color: [0; 3] },
+                Font { size: 12.0, family: "MTSY".into(), math: true, color: [0; 3] },
+            ],
+            pages: Vec::new(),
+            body_size: 12.0,
+            sideways: Vec::new(),
+            gutter: None,
+            column_offset: 0.0,
+        };
+        let st = Stats { left: 100.0, right: 900.0, body: 12.0, spacing: 16.0, chapter_size: None, section_size: None, toc_pages: Default::default(), hyphenated: Default::default(), words: Default::default(), article: false, indents: false, wide: None };
+        // pieces: (text, font, the address the PDF links it to); `bar`: the
+        // text before a short line drawn at the letters' feet
+        let line = |pieces: &[(&str, usize, Option<&str>)], bar: Option<&str>| {
+            let mut x = 100.0;
+            let mut spans = Vec::new();
+            for &(text, font, url) in pieces {
+                let width: f32 = text.chars().map(char_width).sum::<f32>() * 12.0;
+                spans.push(Span { text: text.into(), left: x, top: 100.0, width, height: 12.0, font, bold: false, italic: false, script: Script::Normal, overline: false, styles: Vec::new(), picture: None, tex: None, link: None, url: url.map(str::to_string), url_text: url.map(|_| text.to_string()), link_top: None, image_key: None });
+                x += width;
+            }
+            let bars = bar.map(|before| {
+                let at = 100.0 + before.chars().map(char_width).sum::<f32>() * 12.0;
+                Rule { left: at, right: at + 3.5, top: 110.3, bottom: 110.9 }
+            });
+            let l = Line { top: 100.0, left: 100.0, right: x, size: 12.0, col: 0, bars: bars.into_iter().collect(), spans };
+            crate::emit::render_inlines(&line_inlines(&doc, &l, &st))
+        };
+        // Zangwill: "∼" of the math font for "~", a drawn line for "_"
+        assert_eq!(
+            line(&[("field”, http://cosmology.princeton.edu/", 0, None), ("∼", 1, None), ("mcdonald/examples/cap momentum.pdf", 0, None)], Some("field”, http://cosmology.princeton.edu/~mcdonald/examples/cap")),
+            "field”, [http://cosmology.princeton.edu/~mcdonald/examples/cap\\_momentum.pdf](http://cosmology.princeton.edu/~mcdonald/examples/cap_momentum.pdf)"
+        );
+        // (the full stop behind it is the sentence's)
+        assert_eq!(line(&[("Available at http://www.ece.rutgers.edu/", 0, None), ("∼", 1, None), ("orfanidi/ewa/. Then", 0, None)], None), "Available at [http://www.ece.rutgers.edu/~orfanidi/ewa/](http://www.ece.rutgers.edu/~orfanidi/ewa/). Then");
+        // (the line ends behind the sign: the address is put together
+        // where the lines are joined)
+        assert_eq!(line(&[("University, http://cosmology.princeton.edu/", 0, None), ("∼", 1, None)], None), "University, http://cosmology.princeton.edu/~");
+        // an address the PDF links (Baumann): one link, the tilde in it
+        let to = "http://background.uchicago.edu/~whu/";
+        assert_eq!(line(&[("website (", 0, None), ("http://background.uchicago.edu/", 0, Some(to)), ("∼", 1, None), ("whu/", 0, Some(to)), (") has", 0, None)], None), "website ([http://background.uchicago.edu/~whu/](http://background.uchicago.edu/~whu/)) has");
+        // no address: the sign is a formula's, the blank a blank
+        assert_eq!(line(&[("of order ", 0, None), ("∼", 1, None), ("10 at www.example.org/cap momentum", 0, None)], None), "of order $`\\sim 10`$ at www.example.org/cap momentum");
+        // (a line drawn elsewhere on the line is not the address's)
+        assert_eq!(line(&[("see www.example.org/cap momentum and more words", 0, None)], Some("see www.example.org/cap momentum and more")), "see www.example.org/cap momentum and more words");
     }
 
     fn line(text: &str, top: f32) -> Line {
