@@ -345,9 +345,16 @@ One can check this explicitly with [(21.22)](#eq-21.22): the first term gives $`
 
 The way to fix this is simple. Remember the picture of the space of all configurations of $`A_{\mu}`$:
 
-![Board at 43:05](images/notes-lec21-fig1.png)
+![Figure 21.1](images/notes-lec21-fig1.svg)
 
 _Figure 21.1: The space of all configurations $`A_{\mu}`$. The configurations along each curve are related by gauge transformations and are equivalent; the line across the curves is a section (board at ▶ 43:05)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 43:05](images/notes-lec21-fig1.png)
+
+</details>
 
 The configurations along each of the trajectories are equivalent, and the physical configurations correspond to a section. $`K_{0}`$ is not invertible on the full space because it has zero eigenvectors along the direction of the trajectories. But if we restrict to a cross-section, this zero eigenvector no longer exists:
 

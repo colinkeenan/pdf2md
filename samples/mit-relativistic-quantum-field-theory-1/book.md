@@ -1701,9 +1701,16 @@ E = \pm \sqrt{\vec{p}^{\, 2} + m^{2}} . \qquad \text{(2.40)}
 
 In contrast, the non-relativistic relation [(2.34)](#eq-2.34) has only positive energy. Classically, one can just ignore the negative branch and throw it away. Quantum mechanically this is not possible: once one has the equation [(2.39)](#eq-2.39), one automatically has the negative-energy solutions. The dispersion relation $`E`$ as a function of $`| \vec{p} |`$ has a positive branch and a negative branch, and in quantum mechanics there are energy levels on both.
 
-![Board at 1:18:20](images/notes-lec02-fig1.png)
+![Figure 2.1](images/notes-lec02-fig1.svg)
 
 _Figure 2.1: the two branches of [(2.40)](#eq-2.40), $`E`$ against $`| \vec{p} |`$, with energy levels on each; the arrow is a transition from a level of the positive branch to a level of the negative branch (board at ▶ 1:18:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:18:20](images/notes-lec02-fig1.png)
+
+</details>
 
 A particle on the upper branch has a higher energy than a particle on the lower branch. Quantum mechanically there is always a non-zero probability for a particle to go from a higher energy level to a lower one, just as an excited hydrogen atom always goes to a lower level. So the negative branch cannot be avoided; one cannot just throw it away. This leads to an **instability**: the energy can be infinitely negative, all the particles would go to infinitely negative energies, and the system would be in big trouble.
 
@@ -4656,9 +4663,16 @@ and write the denominator out explicitly, with $`\omega = k^{0}`$:
 
 The singularities sit where the on-shell condition is satisfied. But these two points are real values of $`\omega`$, and the $`\omega`$ integral in [(6.36)](#eq-6.36) runs along the real axis from $`- \infty`$ to $`+ \infty`$. The singularities lie on the integration contour, the integrand is singular there, and so the integral is not well defined.
 
-![Board at 1:18:25](images/notes-lec06-fig1.png)
+![Figure 6.1](images/notes-lec06-fig1.svg)
 
 _Figure 6.1: The complex_ $`\omega`$ _plane. The integration runs along the real axis, on which the two singularities_ $`\omega = \pm \omega_{\vec{k}}`$ _lie (board at ▶ 1:18:25)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:18:25](images/notes-lec06-fig1.png)
+
+</details>
 
 To define the $`\omega`$ integral we use the standard trick of complex analysis: we go to the complex $`\omega`$ plane and **go around the singularities**. At each of the two singularities the contour can pass either above or below, so there are four different choices, and they give four possible solutions. Three of them are $`G_{R}`$, $`G_{A}`$ and $`G_{F}`$. The fourth is not frequently used and normally has no name; sometimes it is called $`\tilde{G}_{F}`$.
 
@@ -4680,17 +4694,31 @@ e^{i k \cdot ( x - x' )} = e^{- i \omega ( t - t' ) + i \vec{k} \cdot ( \vec{x} 
 
 Its $`\omega`$-dependent piece is $`e^{- i \omega ( t - t' )}`$. For $`t - t' < 0`$ the coefficient $`- i ( t - t' )`$ of $`\omega`$ is $`i`$ times a positive number, so for $`\omega`$ in the upper half plane the exponential decays, and we can do the integral by closing the contour in the upper half plane. For the result to be identically zero, the closed contour must not enclose any singularity. So for the retarded function the contour has to go **above** both singularities (Figure 6.2). Then there is no singularity inside the closed contour, and the integral is identically zero by Cauchy's theorem.
 
-![Board at 1:20:06](images/notes-lec06-fig2.png)
+![Figure 6.2](images/notes-lec06-fig2.svg)
 
 _Figure 6.2: The contour for_ $`G_{R}`$ _passes above both singularities; for_ $`t - t' < 0`$ _it is closed in the upper half plane and encloses nothing (board at ▶ 1:20:06)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:20:06](images/notes-lec06-fig2.png)
+
+</details>
 
 **The advanced function** is proportional to $`\theta ( t' - t )`$, so everything goes in the opposite direction: the contour passes **below** both singularities.
 
 **The Feynman function.** Here the contour goes above one singularity and below the other: it passes **below** the one at $`\omega = - \omega_{\vec{k}}`$ and **above** the one at $`\omega = + \omega_{\vec{k}}`$ (Figure 6.3).
 
-![Board at 1:21:02](images/notes-lec06-fig3.png)
+![Figure 6.3](images/notes-lec06-fig3.svg)
 
 _Figure 6.3: The contours for_ $`G_{A}`$ _(top, below both singularities) and for_ $`G_{F}`$ _(bottom, below the left one and above the right one) (board at ▶ 1:21:02)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:21:02](images/notes-lec06-fig3.png)
+
+</details>
 
 > [!NOTE]
 > **Note by Claude.** The lecture ends here, without a check of the choice for $`G_{F}`$. It can be checked with [(6.29)](#eq-6.29). For $`t > t'`$ the contour is closed in the lower half plane and encloses only $`\omega = + \omega_{\vec{k}}`$; the residue there turns [(6.36)](#eq-6.36) into $`\int \frac{d^{3} \vec{k}}{( 2 \pi )^{3}} \frac{1}{2 \omega_{\vec{k}}} e^{- i \omega_{\vec{k}} ( t - t' ) + i \vec{k} \cdot ( \vec{x} - \vec{x}' )} = G_{+} ( x , x' )`$. For $`t < t'`$ it is closed in the upper half plane and encloses only $`\omega = - \omega_{\vec{k}}`$, which gives the same expression with $`e^{+ i \omega_{\vec{k}} ( t - t' )}`$, and that is $`G_{-} ( x , x' ) = G_{+} ( x' , x )`$. Together this is [(6.16)](#eq-6.16).
@@ -5030,9 +5058,16 @@ G_{R} \propto \theta ( t - t' ) , \qquad G_{A} \propto \theta ( t' - t ) . \qqua
 - $`G_{F}`$ is half and half: it has a $`\theta ( t - t' )`$ part and a $`\theta ( t' - t )`$ part. We do not go through the details here; it is an exercise for yourself. If the contour integration is to give $`G_{+}`$ for $`t > t'`$ and $`G_{-}`$ for $`t < t'`$, the contour has to go **below** the singularity at $`- \omega_{\vec{k}}`$ and **above** the one at $`+ \omega_{\vec{k}}`$.
 - There is one more way, which gives $`\tilde{G}_{F}`$, the opposite of $`G_{F}`$ in terms of time ordering: there the contour goes the opposite way at each singularity.
 
-![Board at 11:46](images/notes-lec07-fig1.png)
+![Figure 7.1](images/notes-lec07-fig1.svg)
 
 _Figure 7.1: Left, the complex_ $`\omega`$ _plane with the two singularities on the real axis. Right, the contours for_ $`G_{R}`$ _(above both),_ $`G_{A}`$ _(below both) and_ $`G_{F}`$ _(below the left one, above the right one); the contour for_ $`\tilde{G}_{F}`$ _is not drawn (board at ▶ 11:46)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 11:46](images/notes-lec07-fig1.png)
+
+</details>
 
 Altogether there are four different ways to go around the singularities, and they give four different functions. If you are not familiar with complex analysis and contour integrals, refresh them a little: complex analysis is a very powerful tool, and it is important to be very familiar with it.
 
@@ -5851,9 +5886,16 @@ The meaning of $`D x ( t )`$ is the following. As mentioned, each particular cho
 
 This has a very simple physical interpretation. Take $`t`$ and $`x`$ as the axes of a diagram and mark the points $`( x' , t' )`$ and $`( x , t )`$. A function $`x ( t )`$ between them is a path, so integrating over all functions between $`t'`$ and $`t`$ with the end points fixed is the same as **integrating over all paths** between the two points.
 
-![Board at 53:35](images/notes-lec08-fig1.png)
+![Figure 8.1](images/notes-lec08-fig1.svg)
 
 _Figure 8.1: The propagator is the integral over all paths between_ $`( x' , t' )`$ _and_ $`( x , t )`$ _(board at ▶ 53:35)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 53:35](images/notes-lec08-fig1.png)
+
+</details>
 
 Each path is weighted by the integrand,
 
@@ -6072,9 +6114,16 @@ This guarantees that the wave function obtained by integrating against this $`K`
 
 **(2) Classical and quantum mechanics in contrast.** In classical mechanics there is one fixed path, determined by the equation of motion. In quantum mechanics we sum over all possible paths, weighted by the action.
 
-![Board at 1:21:55](images/notes-lec08-fig2.png)
+![Figure 8.2](images/notes-lec08-fig2.svg)
 
 _Figure 8.2: The single path of classical mechanics (CM, above) and the sum over all paths of quantum mechanics (QM, below) between_ $`( x' , t' )`$ _and_ $`( x , t )`$ _(board at ▶ 1:21:55)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:21:55](images/notes-lec08-fig2.png)
+
+</details>
 
 Next time we are ready to go to field theory. If one is familiar with everything here, going to field theory is immediate; it is just a change of notation. As we said, a field theory is quantum mechanics with an infinite number of degrees of freedom, and once one understands one degree of freedom, one can generalize to an infinite number of them just by changing the notation. So next time we can immediately write down the path integral for quantum field theory, and then talk about interactions.
 
@@ -6516,9 +6565,16 @@ In the second line we have used that $`\langle x_{1} , t_{1} |`$ is an eigenstat
 
 We know how to compute both of the remaining amplitudes: each of them is a path integral [(9.1)](#eq-9.1). One can plug in these expressions explicitly, but the result is also very intuitive.
 
-![Board at 33:30](images/notes-lec09-fig1.png)
+![Figure 9.1](images/notes-lec09-fig1.svg)
 
 _Figure 9.1: The paths contributing to $`\langle x , t | \hat{x} ( t_{1} ) | x' , t' \rangle`$. Time runs upward. All paths from $`( t' , x' )`$ to a point $`x_{1}`$ at time $`t_{1}`$ are followed by all paths from there to $`( x , t )`$ (board at ▶ 33:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 33:30](images/notes-lec09-fig1.png)
+
+</details>
 
 Previously we summed over all the paths between the two endpoints. Now we first do the path integral from $`( t' , x' )`$ to some location $`x_{1}`$ at time $`t_{1}`$, integrating over all the paths there; we multiply by $`x_{1}`$; then we do the path integral over all the paths from there to $`( x , t )`$; and finally we integrate over $`x_{1}`$. Without the factor $`x_{1}`$ this is trivially equal to the previous path integral: all possible paths up to $`t_{1}`$, all possible paths from $`t_{1}`$ to $`t`$, and an integration over all possible locations at $`t_{1}`$ is the same as an integration over arbitrary paths from the beginning to the end. The only difference is that we now multiply by the value of the path at $`t_{1}`$. So we can immediately write down (in a simplified notation, with the endpoints as the limits of the integral)
 
@@ -7539,9 +7595,16 @@ In the early days of quantum field theory, when there was no path integral, show
 
 **Example: the four-point function.** We draw four dots for the four points and sum over all pairings between them; each pairing gives a product of Feynman propagators. We can pair $`1`$ with $`2`$ and $`3`$ with $`4`$; $`1`$ with $`3`$ and $`2`$ with $`4`$; or $`1`$ with $`4`$ and $`2`$ with $`3`$.
 
-![Board at 56:00](images/notes-lec10-fig1.png)
+![Figure 10.1](images/notes-lec10-fig1.svg)
 
 _Figure 10.1: The three ways of pairing four points, and the four-point function as the sum of the three products of Feynman functions (board at ▶ 56:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 56:00](images/notes-lec10-fig1.png)
+
+</details>
 
 In terms of expressions,
 
@@ -8029,9 +8092,16 @@ G_{F} ( x_{1} - x_{2} ) = G_{F}^{( 0 )} ( x_{12} ) - \frac{i \lambda}{2} \int d^
 
 This procedure can be represented diagrammatically. We introduce a single line between two points $`x`$ and $`y`$ for $`G_{F}^{( 0 )} ( x - y )`$. Then [(11.8)](#eq-11.8) reads as in Figure 11.1.
 
-![Board at 29:05](images/notes-lec11-fig1.png)
+![Figure 11.1](images/notes-lec11-fig1.svg)
 
 _Figure 11.1: The two-point function to first order as diagrams. The two terms with the factor 1/8 cancel and are struck out (board at ▶ 29:05)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 29:05](images/notes-lec11-fig1.png)
+
+</details>
 
 The first term is a line from $`x_{1}`$ to $`x_{2}`$. In the second term, $`3 / 4 ! = 1 / 8`$, so it is $`+ \frac{i \lambda}{8}`$ times the line from $`x_{1}`$ to $`x_{2}`$ times the four $`\phi ( x )`$ contracted with themselves: two propagators that both begin and end at $`x`$, drawn as a figure eight with the point $`x`$ in the middle. The third term is identical, with $`- \frac{i \lambda}{8}`$. In the last term, $`12 / 24 = 1 / 2`$: it is $`- \frac{i \lambda}{2}`$ times a line from $`x_{1}`$ to $`x`$, a line from $`x`$ to $`x_{2}`$, and a line from $`x`$ to itself, a loop attached at $`x`$. The two terms with the figure eight cancel, and the first and the last term remain.
 
@@ -8060,13 +8130,27 @@ The $`\frac{1}{2 !}`$ comes from expanding the exponential to second order, and 
 - **(d)** $`x_{1}`$ connects to $`x_{2}`$; two legs of $`x`$ connect to two legs of $`y`$, and the other two legs of $`x`$, and of $`y`$, connect to themselves: some of the $`\phi ( x )`$ are contracted with $`\phi ( y )`$ and some with themselves.
 - **(e)** $`x_{1}`$ connects to $`x_{2}`$; the legs of $`x`$ only contract with themselves, and so do the legs of $`y`$: a figure eight at $`x`$ and a figure eight at $`y`$.
 
-![Board at 43:25](images/notes-lec11-fig2.png)
+![Figure 11.2](images/notes-lec11-fig2.svg)
 
 _Figure 11.2: The diagrams (a), (b) and (b′) of the second-order term, with the combinatorial factors of (a) and (b) (board at ▶ 43:25)._
 
-![Board at 44:40](images/notes-lec11-fig3.png)
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 43:25](images/notes-lec11-fig2.png)
+
+</details>
+
+![Figure 11.3](images/notes-lec11-fig3.svg)
 
 _Figure 11.3: The diagrams (c), (d) and (e), in which the external points connect to each other, with their combinatorial factors (board at ▶ 44:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 44:40](images/notes-lec11-fig3.png)
+
+</details>
 
 **11.4.4 Combinatorial Factors**
 
@@ -8246,9 +8330,16 @@ This is the way to write down the momentum-space expression for each diagram.
 
 We still have a couple of minutes, so we do diagram (b) of Figure 11.2 as an example. In momentum space the diagram is the same; we just label the lines by momenta (Figure 11.4).
 
-![Board at 1:19:50](images/notes-lec11-fig4.png)
+![Figure 11.4](images/notes-lec11-fig4.svg)
 
 _Figure 11.4: Diagram (b) in coordinate space (top left), with a momentum on each line (below it), and with momentum conservation imposed (top middle), together with its expression in momentum space (board at ▶ 1:19:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:19:50](images/notes-lec11-fig4.png)
+
+</details>
 
 The external line at $`x_{1}`$ has momentum $`p_{1}`$ and the external line at $`x_{2}`$ has momentum $`p_{2}`$. We call the momenta of the three internal lines $`k_{1}`$, $`k_{2}`$, $`k_{3}`$; one can assign the directions of the momenta as one wants. With the directions drawn in the figure, momentum conservation at the vertex $`x`$ and at the vertex $`y`$ (where all the momenta go away from the vertex) gives
 
@@ -8559,9 +8650,16 @@ S_{I} \propto \int d^{4} x \, \phi_{1}^{2} \phi_{2}^{2} , \qquad \text{(12.6)}
 
 we can use a solid line for the propagator of $`\phi_{1}`$ and a dashed line for the propagator of $`\phi_{2}`$. The interaction vertex then has two solid lines and two dashed lines (Figure 12.1). Other than that, the two steps apply as before: we connect the lines in all possible ways, according to the Feynman rules.
 
-![Board at 18:50](images/notes-lec12-fig1.png)
+![Figure 12.1](images/notes-lec12-fig1.svg)
 
 _Figure 12.1: Two fields: a solid line for the propagator of the first field, a dashed line for that of the second, and the vertex with two lines of each kind (board at ▶ 18:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 18:50](images/notes-lec12-fig1.png)
+
+</details>
 
 **12.2.2 Momentum Space**
 
@@ -8593,9 +8691,16 @@ We now have a way to calculate the diagrams both upstairs and downstairs, and th
 
 Each vertex carries a factor of the parameter $`\lambda`$, which is considered to be small. Downstairs we thus have $`1`$ plus a power series in $`\lambda`$, and we can do the Taylor expansion to bring it upstairs, as we did before. To first order in $`\lambda`$ this gives: the line; the line times the figure-eight; the same term again with a minus sign, which comes from bringing the figure-eight of the denominator upstairs, where it multiplies the line; and the line with a loop. Everything else is of order $`\lambda^{2}`$ (for example the figure-eight from the denominator multiplying one of the first-order terms upstairs), and since we have neglected terms of order $`\lambda^{2}`$ both upstairs and downstairs, we do not worry about it. As we discussed before, the second and the third term cancel. In the end, up to order $`\lambda`$, there are just two diagrams: the line, and the line with a loop.
 
-![Board at 24:50](images/notes-lec12-fig2.png)
+![Figure 12.2](images/notes-lec12-fig2.svg)
 
 _Figure 12.2: The two-point function to first order: below left, the ratio of the diagrams upstairs and downstairs; right, its expansion, with the two terms that cancel struck out, and the result. The two lines at the top left belong to (12.7) (board at ▶ 24:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 24:50](images/notes-lec12-fig2.png)
+
+</details>
 
 This is much simpler than what we did the first time, and the calculation is much easier.
 
@@ -8605,9 +8710,16 @@ This is much simpler than what we did the first time, and the calculation is muc
 
 Alternatively, we can take a common factor out of the first two terms upstairs and write them as the line times ($`1`$ plus the figure-eight); then comes the line with a loop, plus $`\mathcal{O} ( \lambda^{2} )`$. Downstairs we have $`1`$ plus the figure-eight, plus $`\mathcal{O} ( \lambda^{2} )`$. Now one sees directly that the two factors "$`1`$ plus figure-eight" cancel (Figure 12.3). We do not have to worry about the line with a loop, because when it is multiplied by the figure-eight it gives a higher order.
 
-![Board at 27:55](images/notes-lec12-fig3.png)
+![Figure 12.3](images/notes-lec12-fig3.svg)
 
 _Figure 12.3: The vacuum diagram cancels as a common factor of numerator and denominator (board at ▶ 27:55)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 27:55](images/notes-lec12-fig3.png)
+
+</details>
 
 The reason for doing this in two different ways is that **this cancellation is not an accident. It happens to all orders.**
 
@@ -8648,9 +8760,16 @@ Let us put this into practice.
 
 The terms up to order $`\lambda`$ we have found already. At order $`\lambda^{2}`$ we drew a bunch of diagrams last time; we only need to keep those that do not include vacuum bubbles (Figure 12.4, top left). They are: the line with a loop that carries a second loop; the line that passes through a circle; and the line with two loops, one after the other (one of the three had been forgotten last time). That is all. Last time we drew many more diagrams, but we do not need to worry about the others.
 
-![Board at 38:25](images/notes-lec12-fig4.png)
+![Figure 12.4](images/notes-lec12-fig4.svg)
 
 _Figure 12.4: Top left, two rows: the two-point function to second order. Bottom left, two rows, continued to the right of the dividing line: diagrams of the four-point function (board at ▶ 38:25)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 38:25](images/notes-lec12-fig4.png)
+
+</details>
 
 **12.4.2 The Four-Point Function**
 
@@ -8811,9 +8930,16 @@ G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) , \qquad p_{1}^{0} , p_{2}^{0} 
 
 (each $`\omega_{\vec{p}}`$ with the spatial momentum of its own particle).
 
-![Board at 1:07:32](images/notes-lec12-fig5.png)
+![Figure 12.5](images/notes-lec12-fig5.svg)
 
 _Figure 12.5: The amplitude for two particles going into two (board at ▶ 1:07:32)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:07:32](images/notes-lec12-fig5.png)
+
+</details>
 
 Look at the leading order. The diagrams of the free theory do not contribute to this process: there is no interaction in them, the particles just propagate. The lowest diagram is the vertex with four legs (Figure 12.6, first diagram). According to the Feynman rules, the vertex gives a factor $`- i \lambda`$. For the Green function we would also have to include the four propagators. But we are told to truncate, and all the propagators here are external, so we do not include them. The answer is simple: the leading contribution to the scattering of these four particles is just $`- i \lambda`$,
 
@@ -8823,9 +8949,16 @@ Look at the leading order. The diagrams of the free theory do not contribute to 
 G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) = - i \lambda + \mathcal{O} ( \lambda^{2} ) . \qquad \text{(12.19)}
 ```
 
-![Board at 1:14:14](images/notes-lec12-fig6.png)
+![Figure 12.6](images/notes-lec12-fig6.svg)
 
 _Figure 12.6: The lowest order diagram for the scattering of two particles into two, and its value. The second diagram, of two separate lines, was added during remark 1 of Section 12.7 (board at ▶ 1:14:14)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:14:14](images/notes-lec12-fig6.png)
+
+</details>
 
 From the questions: the diagram in which one particle just propagates and the other line has a loop is not considered, because it does not correspond to scattering. There is no interaction between the two particles; the diagram factorizes, and each particle goes straight into another one, which by definition has to be the same as the one that came in. In the vertex diagram, two particles interact and go into two other particles. This point is taken up in [Section 12.7](#s-12-7).
 
@@ -8849,9 +8982,16 @@ The leading nontrivial term is again the vertex, now with $`- p_{1}`$ coming in 
 G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) = - i \lambda + \cdots . \qquad \text{(12.21)}
 ```
 
-![Board at 1:11:30](images/notes-lec12-fig7.png)
+![Figure 12.7](images/notes-lec12-fig7.svg)
 
 _Figure 12.7: A single particle going into three: the blob, the roots chosen, and the lowest order diagram (board at ▶ 1:11:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:11:30](images/notes-lec12-fig7.png)
+
+</details>
 
 > [!NOTE]
 > **Note by Claude.** A student asked whether any conservation law of the $`\phi^{4}`$ theory prevents this process, and the answer given was no. That is so for the diagram and its value $`- i \lambda`$. But with all four particles of the same mass $`m > 0`$ the process cannot actually take place: in the rest frame of the initial particle the energy is $`m`$, while three final particles have at least $`3 m`$, so the delta function of [(12.15)](#eq-12.15) is never satisfied. The example shows how the rule works when one momentum is given the negative root. A decay that can happen needs a heavier particle, as $`\chi \to \phi + \bar{\phi}`$ in [problem set 7](#51-problem-set-7), problem 2(d).
@@ -8866,9 +9006,16 @@ _Figure 12.7: A single particle going into three: the blob, the roots chosen, an
 
 In general, consider a scattering with some number of initial particles and some number of final particles. A disconnected diagram means a situation in which one sub-diagram takes some subset of the particles into some subset, and another takes the rest into the rest. For example, a scattering of three particles into three factorizes into a scattering of two into two, times one particle that just goes into another particle (Figure 12.8).
 
-![Board at 1:15:02](images/notes-lec12-fig8.png)
+![Figure 12.8](images/notes-lec12-fig8.svg)
 
 _Figure 12.8: A disconnected contribution to the scattering of three particles into three is a product: two particles into two, times one particle into one (board at ▶ 1:15:02)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:15:02](images/notes-lec12-fig8.png)
+
+</details>
 
 Such contributions can already be understood in terms of lower order processes. When we define the scattering amplitude, we do not include them: **we are only interested in processes involving all the participating particles.**
 
@@ -9287,9 +9434,16 @@ For the diagram with a single vertex, with momenta $`- p_{1}`$, $`- p_{2}`$ comi
 
 because all the external propagators are thrown away.
 
-![Board at 15:00](images/notes-lec13-fig1.png)
+![Figure 13.1](images/notes-lec13-fig1.svg)
 
 _Figure 13.1: The vertex diagram with its value $`- i \lambda`$, and below it diagrams with loops attached to a single external leg (in each of them the loops touch the leg at one point). The diagrams of the lower row are not included in a scattering amplitude (board at ▶ 15:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 15:00](images/notes-lec13-fig1.png)
+
+</details>
 
 Truncating the external propagators also means that we throw away diagrams like those in the lower row of Figure 13.1, however complicated, as long as what is added happens on one external leg only. Such diagrams are only corrections to an external propagator. All they do is modify the properties of the external propagator, and the only way they can modify it is by an overall constant. This is what the constant $`Z`$ in [(13.2)](#eq-13.2) corresponds to: $`Z`$ captures all these corrections. Since the external propagators have been truncated, we do not need to worry about them. $`Z`$ has an expansion,
 
@@ -9303,9 +9457,16 @@ so at leading order $`Z`$ does not contribute and can be set to $`1`$. At higher
 
 We will not go into the details of $`Z`$. How to calculate it is a subject of QFT II. For our purposes it is not important.
 
-![Board at 19:00](images/notes-lec13-fig2.png)
+![Figure 13.2](images/notes-lec13-fig2.svg)
 
 _Figure 13.2: $`Z = 1 + \mathcal{O} ( \lambda ) + \cdots`$ and diagrams that correct the propagator of a single particle (board at ▶ 19:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 19:00](images/notes-lec13-fig2.png)
+
+</details>
 
 From the questions:
 
@@ -14431,9 +14592,16 @@ The charge arrow is not arbitrary; the momentum arrow is.
 
 (c) **Spinor indices are contracted following the arrows.** Now there are spinors: the propagator is a matrix and each spinor is a vector, so we must be careful about the indices. The statement is a bit heuristic here; its meaning is explained in detail below, for the scattering amplitudes.
 
-![Board at 54:10](images/notes-lec19-fig1.png)
+![Figure 19.1](images/notes-lec19-fig1.svg)
 
 _Figure 19.1: The rules for Green functions on the board: the propagator in coordinate and in momentum space, and the arrows at external points $`\bar{\psi}_{\alpha} ( x )`$ and $`\psi_{\alpha} ( x )`$ (board at ▶ 54:10)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 54:10](images/notes-lec19-fig1.png)
+
+</details>
 
 From the questions:
 
@@ -14463,9 +14631,16 @@ Between the scattering amplitude and the Green function the only difference is i
 
 In a scattering amplitude we forget the external propagators and attach to each external line its polarization vector, according to these rules.
 
-![Board at 1:01:40](images/notes-lec19-fig2.png)
+![Figure 19.2](images/notes-lec19-fig2.svg)
 
 _Figure 19.2: The polarization vectors of the external lines, for the initial and the final state (board at ▶ 1:01:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:01:40](images/notes-lec19-fig2.png)
+
+</details>
 
 **Why these rules.** Recall the structure of the Dirac field and its conjugate,
 
@@ -14547,9 +14722,16 @@ When Yukawa considered this theory, $`\psi`$ corresponded to the proton and $`\p
 
 The incoming lines must have their arrows going in, the outgoing ones going out. Label the incoming particles $`p_{1} , s_{1}`$ and $`p_{2} , s_{2}`$ and the outgoing ones $`p_{1}' , s_{1}'`$ and $`p_{2}' , s_{2}'`$. At lowest order there are two diagrams: in the first, the line from $`p_{1}`$ goes to $`p_{1}'`$ and the line from $`p_{2}`$ to $`p_{2}'`$, with a $`\phi`$ exchanged between them; in the second the outgoing lines are interchanged, so that $`p_{1}`$ goes to $`p_{2}'`$ and $`p_{2}`$ to $`p_{1}'`$.
 
-![Board at 1:19:00](images/notes-lec19-fig3.png)
+![Figure 19.3](images/notes-lec19-fig3.svg)
 
 _Figure 19.3: The two lowest-order diagrams of P + P → P + P in Yukawa theory, with the polarization vectors $`u`$, $`\bar{u}`$ of the external lines and the momenta $`p_{1}' - p_{1}`$ and $`p_{2}' - p_{1}`$ of the exchanged $`\phi`$ (board at ▶ 1:19:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:19:00](images/notes-lec19-fig3.png)
+
+</details>
 
 Each diagram has two fermionic lines. Following the rule, each line starts at its outgoing particle, with $`\bar{u}_{s_{1}'}`$ or $`\bar{u}_{s_{2}'}`$, and goes backwards along the arrow to an incoming particle, with $`u_{s_{1}}`$ or $`u_{s_{2}}`$. Since the vertex here is just a number, each line gives a number $`\bar{u} \, u`$. With $`( - i g )^{2}`$ for the two vertices and the $`\phi`$ propagator, the amplitude is
 
@@ -14858,9 +15040,16 @@ Even though both are symmetries, gauge symmetries and global symmetries have ver
 
 A cartoon illustrates this point (Figure 20.1). The space of all $`A_{\mu}`$ is of course an infinite-dimensional space, but imagine that the blackboard is this space. Start from one $`A_{\mu}`$ and make the transformations [(20.5)](#eq-20.5) with all possible $`\lambda ( x )`$: this traces out a line through that point, the space of the $`\lambda ( x )`$, on which different points correspond to different choices of the function $`\lambda`$. (Really this line, too, is an infinite-dimensional space, since $`\lambda`$ can be an arbitrary function.) Starting from an $`A_{\mu}`$ that is not on this line, one gets a different line. Each of these lines is called an **orbit of gauge transformations**; the points of an orbit are parametrized by $`\lambda ( x )`$.
 
-![Board at 14:00](images/notes-lec20-fig1.png)
+![Figure 20.1](images/notes-lec20-fig1.svg)
 
 _Figure 20.1: The space of_ $`A_{\mu}`$ _drawn as a plane. The steep lines, along which_ $`\lambda ( x )`$ _varies, are orbits of gauge transformations; a line that crosses each orbit once is a section, a choice of gauge, and physics only depends on a section (board at ▶ 14:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 14:00](images/notes-lec20-fig1.png)
+
+</details>
 
 That the physics is invariant under the transformation means that the physics for one choice of $`A_{\mu}`$ on an orbit is the same as for any other choice on the same orbit: all points of an orbit describe the same physics. There are many orbits. In each orbit we can choose a representative point, and the physics depends only on a cross-section of all the orbits.
 
@@ -15842,9 +16031,16 @@ One can check this explicitly with [(21.22)](#eq-21.22): the first term gives $`
 
 The way to fix this is simple. Remember the picture of the space of all configurations of $`A_{\mu}`$:
 
-![Board at 43:05](images/notes-lec21-fig1.png)
+![Figure 21.1](images/notes-lec21-fig1.svg)
 
 _Figure 21.1: The space of all configurations $`A_{\mu}`$. The configurations along each curve are related by gauge transformations and are equivalent; the line across the curves is a section (board at ▶ 43:05)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 43:05](images/notes-lec21-fig1.png)
+
+</details>
 
 The configurations along each of the trajectories are equivalent, and the physical configurations correspond to a section. $`K_{0}`$ is not invertible on the full space because it has zero eigenvectors along the direction of the trajectories. But if we restrict to a cross-section, this zero eigenvector no longer exists:
 
@@ -16627,9 +16823,16 @@ The propagators of $`A_{\mu}`$ and $`\psi`$ are the same as before: a propagator
 
 The minus sign is the one in front of the interaction term in [(22.4)](#eq-22.4), the $`i`$ comes from the $`i`$ in $`e^{i S}`$, and the fields $`\bar{\psi}`$, $`\psi`$ and $`A_{\mu}`$ are taken care of by the lines, so only $`\gamma^{\mu}`$ is left. Pay attention: $`\gamma^{\mu}`$ is a matrix in spinor space, so one has to be careful in contracting the spinor indices.
 
-![Board at 53:45](images/notes-lec22-fig1.png)
+![Figure 22.1](images/notes-lec22-fig1.svg)
 
 _Figure 22.1: The Feynman rules of QED: the propagators of $`A_{\mu}`$ (wavy line) and $`\psi`$ (line with an arrow) are as before, and the vertex is $`- i e \gamma^{\mu}`$ (board at ▶ 53:45)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 53:45](images/notes-lec22-fig1.png)
+
+</details>
 
 **22.5.2 External Photon Legs**
 
@@ -16643,9 +16846,16 @@ For a Green function nothing new is needed: one just includes the external propa
 \text{initial state } | \vec{k} , \alpha \rangle : \quad \varepsilon_{\mu}^{( \alpha )} ( k ) , \qquad \text{final state } \langle \vec{k} , \alpha | : \quad \left( \varepsilon_{\mu}^{( \alpha )} ( k ) \right)^{*} . \qquad \text{(22.18)}
 ```
 
-![Board at 45:00](images/notes-lec22-fig2.png)
+![Figure 22.2](images/notes-lec22-fig2.svg)
 
 _Figure 22.2: External photon legs in a scattering amplitude: an incoming photon of momentum $`k`$ and polarization $`\alpha`$ gives $`\varepsilon_{\mu}^{( \alpha )} ( k )`$, an outgoing one its complex conjugate (board at ▶ 45:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 45:00](images/notes-lec22-fig2.png)
+
+</details>
 
 <a id="s-22-5-3"></a>
 
@@ -16682,9 +16892,16 @@ V ( \phi \phi^{*} ) = \frac{\lambda}{4} ( \phi \phi^{*} )^{2} \qquad \Rightarrow
 
 with two scalar lines coming in and two going out.
 
-![Board at 51:05](images/notes-lec22-fig3.png)
+![Figure 22.3](images/notes-lec22-fig3.svg)
 
 _Figure 22.3: The Feynman rules of scalar QED: the scalar propagator (dashed line with an arrow), the vertex $`- i e ( k + k' )^{\mu}`$ from $`A_{\mu} J^{\mu}`$, the vertex with two photons from the quartic term (on the board $`- i e^{2} \eta_{\mu \nu}`$, see the note above), and the vertex $`- i \lambda`$ for $`V = \tfrac{\lambda}{4} ( \phi \phi^{*} )^{2}`$ (board at ▶ 51:05)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 51:05](images/notes-lec22-fig3.png)
+
+</details>
 
 From the questions:
 
@@ -16721,9 +16938,16 @@ This is a digression. First, let us recall how a cross section is defined in the
 
 There is a target, normally taken to be a point. An incident beam of particles comes in along an axis, say the $`z`$-direction, interacts with the target and scatters. Around the target we put detectors to detect the scattered particles. A detector in the direction $`( \theta , \phi )`$ spans the solid angle $`d \Omega`$ as seen from the target.
 
-![Board at 1:03:20](images/notes-lec22-fig4.png)
+![Figure 22.4](images/notes-lec22-fig4.svg)
 
 _Figure 22.4: Scattering in non-relativistic quantum mechanics: an incident beam along $`z`$ hits the target; a detector in the direction $`( \theta , \phi )`$ spans the solid angle $`d \Omega`$ (board at ▶ 1:03:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:03:20](images/notes-lec22-fig4.png)
+
+</details>
 
 What we measure is
 
@@ -17469,9 +17693,16 @@ An example, and a very important process in QED, is the annihilation of a partic
 a + \bar{a} \to b + \bar{b} , \qquad \text{e.g.} \quad e^{-} + e^{+} \to \mu^{-} + \mu^{+} , \quad \to q + \bar{q} , \quad \ldots \qquad \text{(23.41)}
 ```
 
-![Board at 1:19:00](images/notes-lec23-fig1.png)
+![Figure 23.1](images/notes-lec23-fig1.svg)
 
 _Figure 23.1: The annihilation $`a + \bar{a} \to b + \bar{b}`$ through a photon (wavy line); the incoming $`a`$ and $`\bar{a}`$ carry $`( p_{1} , r_{1} )`$ and $`( p_{2} , \bar{r}_{2} )`$, the outgoing $`b`$ and $`\bar{b}`$ carry $`( k_{1} , s_{1} )`$ and $`( k_{2} , \bar{s}_{2} )`$ (board at ▶ 1:19:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:19:00](images/notes-lec23-fig1.png)
+
+</details>
 
 This is the pair creation of $`b`$ and $`\bar{b}`$ by colliding $`a`$ with its antiparticle. In real life, colliding electrons and positrons can create many particles: muons and antimuons, quarks and antiquarks, and so on. This is one of the most important ways to discover new particles; many were discovered this way.
 
@@ -17742,9 +17973,16 @@ From the questions:
 
 We now calculate the cross section of this diagram. We label the electron by its momentum and spin $`( p_{1} , r_{1} )`$, the positron by $`( p_{2} , \bar{r}_{2} )`$ (the bar says that it is an antiparticle), $`b`$ by $`( k_{1} , s_{1} )`$, and $`\bar{b}`$ by $`( k_{2} , \bar{s}_{2} )`$:
 
-![Board at 15:30](images/notes-lec24-fig1.png)
+![Figure 24.1](images/notes-lec24-fig1.svg)
 
 _Figure 24.1: The diagram of $`e^{+} e^{-} \to b \bar{b}`$, time going up, with the momenta and spins of the four particles and the two vertices $`- i e \gamma^{\mu}`$ and $`- i e \gamma^{\nu}`$ (board at ▶ 15:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 15:30](images/notes-lec24-fig1.png)
+
+</details>
 
 We consider the **unpolarized** process. Since we do not measure individual polarizations, we sum over the polarizations of the final states; and we average over the polarizations of the initial states. As discussed at the end of [last lecture](#26-lecture-23-cross-section-and-decay-rate), this gives a factor $`\tfrac{1}{4}`$ from the average over the spins of the two initial particles, and then the sum over the spins of all the particles:
 
@@ -17980,9 +18218,16 @@ This final formula is very simple, and it could have been written down without a
 
 One often plots $`s \, \sigma_{\text{tot}}`$ as a function of $`\sqrt{s}`$. It starts at the threshold $`\sqrt{s} = 2 m_{\mu}`$, rises from zero like a square root, and approaches the constant $`4 \pi \alpha^{2} / 3`$:
 
-![Board at 56:20](images/notes-lec24-fig2.png)
+![Figure 24.2](images/notes-lec24-fig2.svg)
 
 _Figure 24.2: $`s \, \sigma_{\text{tot}}`$ of $`e^{+} e^{-} \to \mu^{+} \mu^{-}`$ against $`\sqrt{s}`$: zero below $`2 m_{\mu}`$, approaching $`4 \pi \alpha^{2} / 3`$ (dashed) at high energy (board at ▶ 56:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 56:20](images/notes-lec24-fig2.png)
+
+</details>
 
 <a id="s-24-7"></a>
 
@@ -18062,9 +18307,16 @@ Plotting $`R`$ as measured against $`\sqrt{s}`$, one sees a step at about 3 GeV 
 N_{c} = 3 . \qquad \text{(24.29)}
 ```
 
-![Board at 1:12:40](images/notes-lec24-fig3.png)
+![Figure 24.3](images/notes-lec24-fig3.svg)
 
 _Figure 24.3: Sketch of $`R`$ against $`\sqrt{s}`$ (in GeV): steps at about 3 and 10, plateaus at 2, a little above 3, and near 4, which gives $`N_{c} = 3`$ (board at ▶ 1:12:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:12:40](images/notes-lec24-fig3.png)
+
+</details>
 
 So this very simple process has important, in fact quite profound, physical implications.
 
@@ -18094,9 +18346,16 @@ with momenta $`p_{1}`$, $`p_{2}`$ in and $`k_{1}`$, $`k_{2}`$ out. We drew the d
 
 Redrawn with time going up, it is the diagram of electron-muon scattering:
 
-![Board at 1:17:40](images/notes-lec24-fig4.png)
+![Figure 24.4](images/notes-lec24-fig4.svg)
 
 _Figure 24.4: Left, the diagram of (a) $`e^{+} e^{-} \to \mu^{+} \mu^{-}`$ with momenta $`p_{1}`$, $`p_{2}`$, $`k_{1}`$, $`k_{2}`$, time going up; right, the same diagram viewed sideways and redrawn: (b) $`e^{-} \mu^{-} \to e^{-} \mu^{-}`$ (board at ▶ 1:17:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:17:40](images/notes-lec24-fig4.png)
+
+</details>
 
 Is there a relation between the two processes, obtained by exchanging part of the initial state with part of the final state? It turns out that there is a very nice relation between them: if you know one of them, it helps you deduce the other. We will do this next time.
 
@@ -18307,9 +18566,16 @@ Consider two processes:
 
 To lowest order only one diagram contributes to each:
 
-![Board at 7:50](images/notes-lec25-fig1.png)
+![Figure 25.1](images/notes-lec25-fig1.svg)
 
 _Figure 25.1: the diagrams of (a) and (b). In (a) the initial state (bottom) is $`e^{-} ( p_{1} , r_{1} )`$ and $`e^{+} ( p_{2} , \bar{r}_{2} )`$, the final state (top) $`\mu^{+} ( k_{2} , \bar{s}_{2} )`$ and $`\mu^{-} ( k_{1} , s_{1} )`$. In (b) the initial state is $`e^{-} ( p_{1} , r_{1} )`$ and $`\mu^{-} ( p_{2} , r_{2} )`$, the final state $`e^{-} ( k_{2} , s_{2} )`$ and $`\mu^{-} ( k_{1} , s_{1} )`$ (board at ▶ 7:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 7:50](images/notes-lec25-fig1.png)
+
+</details>
 
 The diagram of (b) is the diagram of (a) viewed sideways. The $`e^{+}`$ in the initial state of (a) becomes the $`e^{-}`$ in the final state of (b), and the $`\mu^{+}`$ in the final state of (a) becomes the $`\mu^{-}`$ in the initial state of (b). The labels are momenta and polarizations; a bar marks an antiparticle. We always take the momentum of an initial particle as going in and that of a final particle as going out, so moving a particle to the other side changes the sign of its momentum. In (a) we make the replacements
 
@@ -18414,9 +18680,16 @@ played a very important role in the early days of physics: it was one of the ear
 
 Follow the trajectory of the electron. In the simplest diagram it absorbs the incoming photon at one point and emits the outgoing photon at a later point. On the electron line the arrow is the charge arrow; on the photon lines the arrows are just momenta. But there are two diagrams: the electron can also first emit the outgoing photon and then absorb the incoming one, and the two are not the same.
 
-![Board at 31:30](images/notes-lec25-fig2.png)
+![Figure 25.2](images/notes-lec25-fig2.svg)
 
 _Figure 25.2: the two diagrams of Compton scattering. The electron comes in with $`( p_{1} , r_{1} )`$ and goes out with $`( k_{1} , s_{1} )`$; the photon comes in with $`( p_{2} , \alpha_{1} )`$ and goes out with $`( k_{2} , \alpha_{2} )`$. In the first diagram the incoming photon attaches at the vertex $`\nu`$ and the outgoing one at $`\mu`$, and the internal electron carries $`q_{1} = p_{1} + p_{2}`$; in the second the roles of $`\mu`$ and $`\nu`$ are switched, and the internal electron carries $`q_{2} = p_{1} - k_{2}`$ (board at ▶ 31:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 31:30](images/notes-lec25-fig2.png)
+
+</details>
 
 $`\alpha_{1}`$ and $`\alpha_{2}`$ are photon polarizations. The photon lines carry a vector index because the polarization carries one; $`\nu`$ always belongs to the incoming photon and $`\mu`$ to the outgoing one. The momentum $`q_{2}`$ of the internal line in the second diagram can be read off the diagram: $`p_{1}`$ comes in and $`k_{2}`$ goes out.
 
@@ -18976,9 +19249,16 @@ Here are the simplest examples with loops.
 
 The first two correct the propagators, the third corrects the vertex.
 
-![Board at 9:20](images/notes-lec26-fig1.png)
+![Figure 26.1](images/notes-lec26-fig1.svg)
 
 _Figure 26.1: The simplest loop diagrams: the correction to the electron propagator (with the loop momentum $`k`$ marked), the correction to the photon propagator, and the vertex correction (top right) (board at ▶ 9:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 9:20](images/notes-lec26-fig1.png)
+
+</details>
 
 > [!NOTE]
 > **Note by Claude.** The board labels the vertex $`i e \gamma^{\mu}`$ (and $`i e_{B} \gamma^{\mu}`$ in [Section 26.5](#s-26-5)). The text writes $`- i e \gamma^{\mu}`$, the Feynman rule of the course, [(22.17)](#eq-22.17), which follows from the term $`- e \bar{\psi} \gamma^{\mu} \psi A_{\mu}`$ of the Lagrangian; the amplitudes in the [problem set 12 solutions](#62-problem-set-12-solutions) carry the same $`- i e \bar{u} \gamma^{\mu} u`$. Nothing in this lecture depends on the sign.

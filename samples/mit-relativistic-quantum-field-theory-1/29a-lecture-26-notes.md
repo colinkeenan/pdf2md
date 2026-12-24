@@ -40,9 +40,16 @@ Here are the simplest examples with loops.
 
 The first two correct the propagators, the third corrects the vertex.
 
-![Board at 9:20](images/notes-lec26-fig1.png)
+![Figure 26.1](images/notes-lec26-fig1.svg)
 
 _Figure 26.1: The simplest loop diagrams: the correction to the electron propagator (with the loop momentum $`k`$ marked), the correction to the photon propagator, and the vertex correction (top right) (board at ▶ 9:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 9:20](images/notes-lec26-fig1.png)
+
+</details>
 
 > [!NOTE]
 > **Note by Claude.** The board labels the vertex $`i e \gamma^{\mu}`$ (and $`i e_{B} \gamma^{\mu}`$ in [Section 26.5](#s-26-5)). The text writes $`- i e \gamma^{\mu}`$, the Feynman rule of the course, [(22.17)](25a-lecture-22-notes.md#eq-22.17), which follows from the term $`- e \bar{\psi} \gamma^{\mu} \psi A_{\mu}`$ of the Lagrangian; the amplitudes in the [problem set 12 solutions](62-problem-set-12-solutions.md) carry the same $`- i e \bar{u} \gamma^{\mu} u`$. Nothing in this lecture depends on the sign.

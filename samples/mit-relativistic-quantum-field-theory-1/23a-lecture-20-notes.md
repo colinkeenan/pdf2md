@@ -88,9 +88,16 @@ Even though both are symmetries, gauge symmetries and global symmetries have ver
 
 A cartoon illustrates this point (Figure 20.1). The space of all $`A_{\mu}`$ is of course an infinite-dimensional space, but imagine that the blackboard is this space. Start from one $`A_{\mu}`$ and make the transformations [(20.5)](#eq-20.5) with all possible $`\lambda ( x )`$: this traces out a line through that point, the space of the $`\lambda ( x )`$, on which different points correspond to different choices of the function $`\lambda`$. (Really this line, too, is an infinite-dimensional space, since $`\lambda`$ can be an arbitrary function.) Starting from an $`A_{\mu}`$ that is not on this line, one gets a different line. Each of these lines is called an **orbit of gauge transformations**; the points of an orbit are parametrized by $`\lambda ( x )`$.
 
-![Board at 14:00](images/notes-lec20-fig1.png)
+![Figure 20.1](images/notes-lec20-fig1.svg)
 
 _Figure 20.1: The space of_ $`A_{\mu}`$ _drawn as a plane. The steep lines, along which_ $`\lambda ( x )`$ _varies, are orbits of gauge transformations; a line that crosses each orbit once is a section, a choice of gauge, and physics only depends on a section (board at ▶ 14:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 14:00](images/notes-lec20-fig1.png)
+
+</details>
 
 That the physics is invariant under the transformation means that the physics for one choice of $`A_{\mu}`$ on an orbit is the same as for any other choice on the same orbit: all points of an orbit describe the same physics. There are many orbits. In each orbit we can choose a representative point, and the physics depends only on a cross-section of all the orbits.
 

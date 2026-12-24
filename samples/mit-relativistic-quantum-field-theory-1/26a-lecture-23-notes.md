@@ -492,9 +492,16 @@ An example, and a very important process in QED, is the annihilation of a partic
 a + \bar{a} \to b + \bar{b} , \qquad \text{e.g.} \quad e^{-} + e^{+} \to \mu^{-} + \mu^{+} , \quad \to q + \bar{q} , \quad \ldots \qquad \text{(23.41)}
 ```
 
-![Board at 1:19:00](images/notes-lec23-fig1.png)
+![Figure 23.1](images/notes-lec23-fig1.svg)
 
 _Figure 23.1: The annihilation $`a + \bar{a} \to b + \bar{b}`$ through a photon (wavy line); the incoming $`a`$ and $`\bar{a}`$ carry $`( p_{1} , r_{1} )`$ and $`( p_{2} , \bar{r}_{2} )`$, the outgoing $`b`$ and $`\bar{b}`$ carry $`( k_{1} , s_{1} )`$ and $`( k_{2} , \bar{s}_{2} )`$ (board at ▶ 1:19:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:19:00](images/notes-lec23-fig1.png)
+
+</details>
 
 This is the pair creation of $`b`$ and $`\bar{b}`$ by colliding $`a`$ with its antiparticle. In real life, colliding electrons and positrons can create many particles: muons and antimuons, quarks and antiquarks, and so on. This is one of the most important ways to discover new particles; many were discovered this way.
 

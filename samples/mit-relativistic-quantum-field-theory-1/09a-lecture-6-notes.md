@@ -481,9 +481,16 @@ and write the denominator out explicitly, with $`\omega = k^{0}`$:
 
 The singularities sit where the on-shell condition is satisfied. But these two points are real values of $`\omega`$, and the $`\omega`$ integral in [(6.36)](#eq-6.36) runs along the real axis from $`- \infty`$ to $`+ \infty`$. The singularities lie on the integration contour, the integrand is singular there, and so the integral is not well defined.
 
-![Board at 1:18:25](images/notes-lec06-fig1.png)
+![Figure 6.1](images/notes-lec06-fig1.svg)
 
 _Figure 6.1: The complex_ $`\omega`$ _plane. The integration runs along the real axis, on which the two singularities_ $`\omega = \pm \omega_{\vec{k}}`$ _lie (board at ▶ 1:18:25)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:18:25](images/notes-lec06-fig1.png)
+
+</details>
 
 To define the $`\omega`$ integral we use the standard trick of complex analysis: we go to the complex $`\omega`$ plane and **go around the singularities**. At each of the two singularities the contour can pass either above or below, so there are four different choices, and they give four possible solutions. Three of them are $`G_{R}`$, $`G_{A}`$ and $`G_{F}`$. The fourth is not frequently used and normally has no name; sometimes it is called $`\tilde{G}_{F}`$.
 
@@ -505,17 +512,31 @@ e^{i k \cdot ( x - x' )} = e^{- i \omega ( t - t' ) + i \vec{k} \cdot ( \vec{x} 
 
 Its $`\omega`$-dependent piece is $`e^{- i \omega ( t - t' )}`$. For $`t - t' < 0`$ the coefficient $`- i ( t - t' )`$ of $`\omega`$ is $`i`$ times a positive number, so for $`\omega`$ in the upper half plane the exponential decays, and we can do the integral by closing the contour in the upper half plane. For the result to be identically zero, the closed contour must not enclose any singularity. So for the retarded function the contour has to go **above** both singularities (Figure 6.2). Then there is no singularity inside the closed contour, and the integral is identically zero by Cauchy's theorem.
 
-![Board at 1:20:06](images/notes-lec06-fig2.png)
+![Figure 6.2](images/notes-lec06-fig2.svg)
 
 _Figure 6.2: The contour for_ $`G_{R}`$ _passes above both singularities; for_ $`t - t' < 0`$ _it is closed in the upper half plane and encloses nothing (board at ▶ 1:20:06)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:20:06](images/notes-lec06-fig2.png)
+
+</details>
 
 **The advanced function** is proportional to $`\theta ( t' - t )`$, so everything goes in the opposite direction: the contour passes **below** both singularities.
 
 **The Feynman function.** Here the contour goes above one singularity and below the other: it passes **below** the one at $`\omega = - \omega_{\vec{k}}`$ and **above** the one at $`\omega = + \omega_{\vec{k}}`$ (Figure 6.3).
 
-![Board at 1:21:02](images/notes-lec06-fig3.png)
+![Figure 6.3](images/notes-lec06-fig3.svg)
 
 _Figure 6.3: The contours for_ $`G_{A}`$ _(top, below both singularities) and for_ $`G_{F}`$ _(bottom, below the left one and above the right one) (board at ▶ 1:21:02)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:21:02](images/notes-lec06-fig3.png)
+
+</details>
 
 > [!NOTE]
 > **Note by Claude.** The lecture ends here, without a check of the choice for $`G_{F}`$. It can be checked with [(6.29)](#eq-6.29). For $`t > t'`$ the contour is closed in the lower half plane and encloses only $`\omega = + \omega_{\vec{k}}`$; the residue there turns [(6.36)](#eq-6.36) into $`\int \frac{d^{3} \vec{k}}{( 2 \pi )^{3}} \frac{1}{2 \omega_{\vec{k}}} e^{- i \omega_{\vec{k}} ( t - t' ) + i \vec{k} \cdot ( \vec{x} - \vec{x}' )} = G_{+} ( x , x' )`$. For $`t < t'`$ it is closed in the upper half plane and encloses only $`\omega = - \omega_{\vec{k}}`$, which gives the same expression with $`e^{+ i \omega_{\vec{k}} ( t - t' )}`$, and that is $`G_{-} ( x , x' ) = G_{+} ( x' , x )`$. Together this is [(6.16)](#eq-6.16).

@@ -98,9 +98,16 @@ S_{I} \propto \int d^{4} x \, \phi_{1}^{2} \phi_{2}^{2} , \qquad \text{(12.6)}
 
 we can use a solid line for the propagator of $`\phi_{1}`$ and a dashed line for the propagator of $`\phi_{2}`$. The interaction vertex then has two solid lines and two dashed lines (Figure 12.1). Other than that, the two steps apply as before: we connect the lines in all possible ways, according to the Feynman rules.
 
-![Board at 18:50](images/notes-lec12-fig1.png)
+![Figure 12.1](images/notes-lec12-fig1.svg)
 
 _Figure 12.1: Two fields: a solid line for the propagator of the first field, a dashed line for that of the second, and the vertex with two lines of each kind (board at ▶ 18:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 18:50](images/notes-lec12-fig1.png)
+
+</details>
 
 **12.2.2 Momentum Space**
 
@@ -132,9 +139,16 @@ We now have a way to calculate the diagrams both upstairs and downstairs, and th
 
 Each vertex carries a factor of the parameter $`\lambda`$, which is considered to be small. Downstairs we thus have $`1`$ plus a power series in $`\lambda`$, and we can do the Taylor expansion to bring it upstairs, as we did before. To first order in $`\lambda`$ this gives: the line; the line times the figure-eight; the same term again with a minus sign, which comes from bringing the figure-eight of the denominator upstairs, where it multiplies the line; and the line with a loop. Everything else is of order $`\lambda^{2}`$ (for example the figure-eight from the denominator multiplying one of the first-order terms upstairs), and since we have neglected terms of order $`\lambda^{2}`$ both upstairs and downstairs, we do not worry about it. As we discussed before, the second and the third term cancel. In the end, up to order $`\lambda`$, there are just two diagrams: the line, and the line with a loop.
 
-![Board at 24:50](images/notes-lec12-fig2.png)
+![Figure 12.2](images/notes-lec12-fig2.svg)
 
 _Figure 12.2: The two-point function to first order: below left, the ratio of the diagrams upstairs and downstairs; right, its expansion, with the two terms that cancel struck out, and the result. The two lines at the top left belong to (12.7) (board at ▶ 24:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 24:50](images/notes-lec12-fig2.png)
+
+</details>
 
 This is much simpler than what we did the first time, and the calculation is much easier.
 
@@ -144,9 +158,16 @@ This is much simpler than what we did the first time, and the calculation is muc
 
 Alternatively, we can take a common factor out of the first two terms upstairs and write them as the line times ($`1`$ plus the figure-eight); then comes the line with a loop, plus $`\mathcal{O} ( \lambda^{2} )`$. Downstairs we have $`1`$ plus the figure-eight, plus $`\mathcal{O} ( \lambda^{2} )`$. Now one sees directly that the two factors "$`1`$ plus figure-eight" cancel (Figure 12.3). We do not have to worry about the line with a loop, because when it is multiplied by the figure-eight it gives a higher order.
 
-![Board at 27:55](images/notes-lec12-fig3.png)
+![Figure 12.3](images/notes-lec12-fig3.svg)
 
 _Figure 12.3: The vacuum diagram cancels as a common factor of numerator and denominator (board at ▶ 27:55)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 27:55](images/notes-lec12-fig3.png)
+
+</details>
 
 The reason for doing this in two different ways is that **this cancellation is not an accident. It happens to all orders.**
 
@@ -187,9 +208,16 @@ Let us put this into practice.
 
 The terms up to order $`\lambda`$ we have found already. At order $`\lambda^{2}`$ we drew a bunch of diagrams last time; we only need to keep those that do not include vacuum bubbles (Figure 12.4, top left). They are: the line with a loop that carries a second loop; the line that passes through a circle; and the line with two loops, one after the other (one of the three had been forgotten last time). That is all. Last time we drew many more diagrams, but we do not need to worry about the others.
 
-![Board at 38:25](images/notes-lec12-fig4.png)
+![Figure 12.4](images/notes-lec12-fig4.svg)
 
 _Figure 12.4: Top left, two rows: the two-point function to second order. Bottom left, two rows, continued to the right of the dividing line: diagrams of the four-point function (board at ▶ 38:25)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 38:25](images/notes-lec12-fig4.png)
+
+</details>
 
 **12.4.2 The Four-Point Function**
 
@@ -350,9 +378,16 @@ G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) , \qquad p_{1}^{0} , p_{2}^{0} 
 
 (each $`\omega_{\vec{p}}`$ with the spatial momentum of its own particle).
 
-![Board at 1:07:32](images/notes-lec12-fig5.png)
+![Figure 12.5](images/notes-lec12-fig5.svg)
 
 _Figure 12.5: The amplitude for two particles going into two (board at ▶ 1:07:32)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:07:32](images/notes-lec12-fig5.png)
+
+</details>
 
 Look at the leading order. The diagrams of the free theory do not contribute to this process: there is no interaction in them, the particles just propagate. The lowest diagram is the vertex with four legs (Figure 12.6, first diagram). According to the Feynman rules, the vertex gives a factor $`- i \lambda`$. For the Green function we would also have to include the four propagators. But we are told to truncate, and all the propagators here are external, so we do not include them. The answer is simple: the leading contribution to the scattering of these four particles is just $`- i \lambda`$,
 
@@ -362,9 +397,16 @@ Look at the leading order. The diagrams of the free theory do not contribute to 
 G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) = - i \lambda + \mathcal{O} ( \lambda^{2} ) . \qquad \text{(12.19)}
 ```
 
-![Board at 1:14:14](images/notes-lec12-fig6.png)
+![Figure 12.6](images/notes-lec12-fig6.svg)
 
 _Figure 12.6: The lowest order diagram for the scattering of two particles into two, and its value. The second diagram, of two separate lines, was added during remark 1 of Section 12.7 (board at ▶ 1:14:14)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:14:14](images/notes-lec12-fig6.png)
+
+</details>
 
 From the questions: the diagram in which one particle just propagates and the other line has a loop is not considered, because it does not correspond to scattering. There is no interaction between the two particles; the diagram factorizes, and each particle goes straight into another one, which by definition has to be the same as the one that came in. In the vertex diagram, two particles interact and go into two other particles. This point is taken up in [Section 12.7](#s-12-7).
 
@@ -388,9 +430,16 @@ The leading nontrivial term is again the vertex, now with $`- p_{1}`$ coming in 
 G_{4}^{\text{(trun)}} ( p_{1} , \ldots , p_{4} ) = - i \lambda + \cdots . \qquad \text{(12.21)}
 ```
 
-![Board at 1:11:30](images/notes-lec12-fig7.png)
+![Figure 12.7](images/notes-lec12-fig7.svg)
 
 _Figure 12.7: A single particle going into three: the blob, the roots chosen, and the lowest order diagram (board at ▶ 1:11:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:11:30](images/notes-lec12-fig7.png)
+
+</details>
 
 > [!NOTE]
 > **Note by Claude.** A student asked whether any conservation law of the $`\phi^{4}`$ theory prevents this process, and the answer given was no. That is so for the diagram and its value $`- i \lambda`$. But with all four particles of the same mass $`m > 0`$ the process cannot actually take place: in the rest frame of the initial particle the energy is $`m`$, while three final particles have at least $`3 m`$, so the delta function of [(12.15)](#eq-12.15) is never satisfied. The example shows how the rule works when one momentum is given the negative root. A decay that can happen needs a heavier particle, as $`\chi \to \phi + \bar{\phi}`$ in [problem set 7](51-problem-set-7.md), problem 2(d).
@@ -405,9 +454,16 @@ _Figure 12.7: A single particle going into three: the blob, the roots chosen, an
 
 In general, consider a scattering with some number of initial particles and some number of final particles. A disconnected diagram means a situation in which one sub-diagram takes some subset of the particles into some subset, and another takes the rest into the rest. For example, a scattering of three particles into three factorizes into a scattering of two into two, times one particle that just goes into another particle (Figure 12.8).
 
-![Board at 1:15:02](images/notes-lec12-fig8.png)
+![Figure 12.8](images/notes-lec12-fig8.svg)
 
 _Figure 12.8: A disconnected contribution to the scattering of three particles into three is a product: two particles into two, times one particle into one (board at ▶ 1:15:02)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:15:02](images/notes-lec12-fig8.png)
+
+</details>
 
 Such contributions can already be understood in terms of lower order processes. When we define the scattering amplitude, we do not include them: **we are only interested in processes involving all the participating particles.**
 

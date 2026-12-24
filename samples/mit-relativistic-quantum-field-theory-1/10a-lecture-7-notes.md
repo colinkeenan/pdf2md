@@ -96,9 +96,16 @@ G_{R} \propto \theta ( t - t' ) , \qquad G_{A} \propto \theta ( t' - t ) . \qqua
 - $`G_{F}`$ is half and half: it has a $`\theta ( t - t' )`$ part and a $`\theta ( t' - t )`$ part. We do not go through the details here; it is an exercise for yourself. If the contour integration is to give $`G_{+}`$ for $`t > t'`$ and $`G_{-}`$ for $`t < t'`$, the contour has to go **below** the singularity at $`- \omega_{\vec{k}}`$ and **above** the one at $`+ \omega_{\vec{k}}`$.
 - There is one more way, which gives $`\tilde{G}_{F}`$, the opposite of $`G_{F}`$ in terms of time ordering: there the contour goes the opposite way at each singularity.
 
-![Board at 11:46](images/notes-lec07-fig1.png)
+![Figure 7.1](images/notes-lec07-fig1.svg)
 
 _Figure 7.1: Left, the complex_ $`\omega`$ _plane with the two singularities on the real axis. Right, the contours for_ $`G_{R}`$ _(above both),_ $`G_{A}`$ _(below both) and_ $`G_{F}`$ _(below the left one, above the right one); the contour for_ $`\tilde{G}_{F}`$ _is not drawn (board at ▶ 11:46)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 11:46](images/notes-lec07-fig1.png)
+
+</details>
 
 Altogether there are four different ways to go around the singularities, and they give four different functions. If you are not familiar with complex analysis and contour integrals, refresh them a little: complex analysis is a very powerful tool, and it is important to be very familiar with it.
 

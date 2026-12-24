@@ -514,9 +514,16 @@ E = \pm \sqrt{\vec{p}^{\, 2} + m^{2}} . \qquad \text{(2.40)}
 
 In contrast, the non-relativistic relation [(2.34)](#eq-2.34) has only positive energy. Classically, one can just ignore the negative branch and throw it away. Quantum mechanically this is not possible: once one has the equation [(2.39)](#eq-2.39), one automatically has the negative-energy solutions. The dispersion relation $`E`$ as a function of $`| \vec{p} |`$ has a positive branch and a negative branch, and in quantum mechanics there are energy levels on both.
 
-![Board at 1:18:20](images/notes-lec02-fig1.png)
+![Figure 2.1](images/notes-lec02-fig1.svg)
 
 _Figure 2.1: the two branches of [(2.40)](#eq-2.40), $`E`$ against $`| \vec{p} |`$, with energy levels on each; the arrow is a transition from a level of the positive branch to a level of the negative branch (board at ▶ 1:18:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:18:20](images/notes-lec02-fig1.png)
+
+</details>
 
 A particle on the upper branch has a higher energy than a particle on the lower branch. Quantum mechanically there is always a non-zero probability for a particle to go from a higher energy level to a lower one, just as an excited hydrogen atom always goes to a lower level. So the negative branch cannot be avoided; one cannot just throw it away. This leads to an **instability**: the energy can be infinitely negative, all the particles would go to infinitely negative energies, and the system would be in big trouble.
 

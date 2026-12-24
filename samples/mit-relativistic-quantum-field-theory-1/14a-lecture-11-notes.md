@@ -151,9 +151,16 @@ G_{F} ( x_{1} - x_{2} ) = G_{F}^{( 0 )} ( x_{12} ) - \frac{i \lambda}{2} \int d^
 
 This procedure can be represented diagrammatically. We introduce a single line between two points $`x`$ and $`y`$ for $`G_{F}^{( 0 )} ( x - y )`$. Then [(11.8)](#eq-11.8) reads as in Figure 11.1.
 
-![Board at 29:05](images/notes-lec11-fig1.png)
+![Figure 11.1](images/notes-lec11-fig1.svg)
 
 _Figure 11.1: The two-point function to first order as diagrams. The two terms with the factor 1/8 cancel and are struck out (board at ▶ 29:05)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 29:05](images/notes-lec11-fig1.png)
+
+</details>
 
 The first term is a line from $`x_{1}`$ to $`x_{2}`$. In the second term, $`3 / 4 ! = 1 / 8`$, so it is $`+ \frac{i \lambda}{8}`$ times the line from $`x_{1}`$ to $`x_{2}`$ times the four $`\phi ( x )`$ contracted with themselves: two propagators that both begin and end at $`x`$, drawn as a figure eight with the point $`x`$ in the middle. The third term is identical, with $`- \frac{i \lambda}{8}`$. In the last term, $`12 / 24 = 1 / 2`$: it is $`- \frac{i \lambda}{2}`$ times a line from $`x_{1}`$ to $`x`$, a line from $`x`$ to $`x_{2}`$, and a line from $`x`$ to itself, a loop attached at $`x`$. The two terms with the figure eight cancel, and the first and the last term remain.
 
@@ -182,13 +189,27 @@ The $`\frac{1}{2 !}`$ comes from expanding the exponential to second order, and 
 - **(d)** $`x_{1}`$ connects to $`x_{2}`$; two legs of $`x`$ connect to two legs of $`y`$, and the other two legs of $`x`$, and of $`y`$, connect to themselves: some of the $`\phi ( x )`$ are contracted with $`\phi ( y )`$ and some with themselves.
 - **(e)** $`x_{1}`$ connects to $`x_{2}`$; the legs of $`x`$ only contract with themselves, and so do the legs of $`y`$: a figure eight at $`x`$ and a figure eight at $`y`$.
 
-![Board at 43:25](images/notes-lec11-fig2.png)
+![Figure 11.2](images/notes-lec11-fig2.svg)
 
 _Figure 11.2: The diagrams (a), (b) and (b′) of the second-order term, with the combinatorial factors of (a) and (b) (board at ▶ 43:25)._
 
-![Board at 44:40](images/notes-lec11-fig3.png)
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 43:25](images/notes-lec11-fig2.png)
+
+</details>
+
+![Figure 11.3](images/notes-lec11-fig3.svg)
 
 _Figure 11.3: The diagrams (c), (d) and (e), in which the external points connect to each other, with their combinatorial factors (board at ▶ 44:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 44:40](images/notes-lec11-fig3.png)
+
+</details>
 
 **11.4.4 Combinatorial Factors**
 
@@ -368,9 +389,16 @@ This is the way to write down the momentum-space expression for each diagram.
 
 We still have a couple of minutes, so we do diagram (b) of Figure 11.2 as an example. In momentum space the diagram is the same; we just label the lines by momenta (Figure 11.4).
 
-![Board at 1:19:50](images/notes-lec11-fig4.png)
+![Figure 11.4](images/notes-lec11-fig4.svg)
 
 _Figure 11.4: Diagram (b) in coordinate space (top left), with a momentum on each line (below it), and with momentum conservation imposed (top middle), together with its expression in momentum space (board at ▶ 1:19:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:19:50](images/notes-lec11-fig4.png)
+
+</details>
 
 The external line at $`x_{1}`$ has momentum $`p_{1}`$ and the external line at $`x_{2}`$ has momentum $`p_{2}`$. We call the momenta of the three internal lines $`k_{1}`$, $`k_{2}`$, $`k_{3}`$; one can assign the directions of the momenta as one wants. With the directions drawn in the figure, momentum conservation at the vertex $`x`$ and at the vertex $`y`$ (where all the momenta go away from the vertex) gives
 

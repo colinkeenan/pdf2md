@@ -56,9 +56,16 @@ Consider two processes:
 
 To lowest order only one diagram contributes to each:
 
-![Board at 7:50](images/notes-lec25-fig1.png)
+![Figure 25.1](images/notes-lec25-fig1.svg)
 
 _Figure 25.1: the diagrams of (a) and (b). In (a) the initial state (bottom) is $`e^{-} ( p_{1} , r_{1} )`$ and $`e^{+} ( p_{2} , \bar{r}_{2} )`$, the final state (top) $`\mu^{+} ( k_{2} , \bar{s}_{2} )`$ and $`\mu^{-} ( k_{1} , s_{1} )`$. In (b) the initial state is $`e^{-} ( p_{1} , r_{1} )`$ and $`\mu^{-} ( p_{2} , r_{2} )`$, the final state $`e^{-} ( k_{2} , s_{2} )`$ and $`\mu^{-} ( k_{1} , s_{1} )`$ (board at ▶ 7:50)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 7:50](images/notes-lec25-fig1.png)
+
+</details>
 
 The diagram of (b) is the diagram of (a) viewed sideways. The $`e^{+}`$ in the initial state of (a) becomes the $`e^{-}`$ in the final state of (b), and the $`\mu^{+}`$ in the final state of (a) becomes the $`\mu^{-}`$ in the initial state of (b). The labels are momenta and polarizations; a bar marks an antiparticle. We always take the momentum of an initial particle as going in and that of a final particle as going out, so moving a particle to the other side changes the sign of its momentum. In (a) we make the replacements
 
@@ -163,9 +170,16 @@ played a very important role in the early days of physics: it was one of the ear
 
 Follow the trajectory of the electron. In the simplest diagram it absorbs the incoming photon at one point and emits the outgoing photon at a later point. On the electron line the arrow is the charge arrow; on the photon lines the arrows are just momenta. But there are two diagrams: the electron can also first emit the outgoing photon and then absorb the incoming one, and the two are not the same.
 
-![Board at 31:30](images/notes-lec25-fig2.png)
+![Figure 25.2](images/notes-lec25-fig2.svg)
 
 _Figure 25.2: the two diagrams of Compton scattering. The electron comes in with $`( p_{1} , r_{1} )`$ and goes out with $`( k_{1} , s_{1} )`$; the photon comes in with $`( p_{2} , \alpha_{1} )`$ and goes out with $`( k_{2} , \alpha_{2} )`$. In the first diagram the incoming photon attaches at the vertex $`\nu`$ and the outgoing one at $`\mu`$, and the internal electron carries $`q_{1} = p_{1} + p_{2}`$; in the second the roles of $`\mu`$ and $`\nu`$ are switched, and the internal electron carries $`q_{2} = p_{1} - k_{2}`$ (board at ▶ 31:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 31:30](images/notes-lec25-fig2.png)
+
+</details>
 
 $`\alpha_{1}`$ and $`\alpha_{2}`$ are photon polarizations. The photon lines carry a vector index because the polarization carries one; $`\nu`$ always belongs to the incoming photon and $`\mu`$ to the outgoing one. The momentum $`q_{2}`$ of the internal line in the second diagram can be read off the diagram: $`p_{1}`$ comes in and $`k_{2}`$ goes out.
 

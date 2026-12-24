@@ -50,9 +50,16 @@ From the questions:
 
 We now calculate the cross section of this diagram. We label the electron by its momentum and spin $`( p_{1} , r_{1} )`$, the positron by $`( p_{2} , \bar{r}_{2} )`$ (the bar says that it is an antiparticle), $`b`$ by $`( k_{1} , s_{1} )`$, and $`\bar{b}`$ by $`( k_{2} , \bar{s}_{2} )`$:
 
-![Board at 15:30](images/notes-lec24-fig1.png)
+![Figure 24.1](images/notes-lec24-fig1.svg)
 
 _Figure 24.1: The diagram of $`e^{+} e^{-} \to b \bar{b}`$, time going up, with the momenta and spins of the four particles and the two vertices $`- i e \gamma^{\mu}`$ and $`- i e \gamma^{\nu}`$ (board at ▶ 15:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 15:30](images/notes-lec24-fig1.png)
+
+</details>
 
 We consider the **unpolarized** process. Since we do not measure individual polarizations, we sum over the polarizations of the final states; and we average over the polarizations of the initial states. As discussed at the end of [last lecture](26-lecture-23-cross-section-and-decay-rate.md), this gives a factor $`\tfrac{1}{4}`$ from the average over the spins of the two initial particles, and then the sum over the spins of all the particles:
 
@@ -288,9 +295,16 @@ This final formula is very simple, and it could have been written down without a
 
 One often plots $`s \, \sigma_{\text{tot}}`$ as a function of $`\sqrt{s}`$. It starts at the threshold $`\sqrt{s} = 2 m_{\mu}`$, rises from zero like a square root, and approaches the constant $`4 \pi \alpha^{2} / 3`$:
 
-![Board at 56:20](images/notes-lec24-fig2.png)
+![Figure 24.2](images/notes-lec24-fig2.svg)
 
 _Figure 24.2: $`s \, \sigma_{\text{tot}}`$ of $`e^{+} e^{-} \to \mu^{+} \mu^{-}`$ against $`\sqrt{s}`$: zero below $`2 m_{\mu}`$, approaching $`4 \pi \alpha^{2} / 3`$ (dashed) at high energy (board at ▶ 56:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 56:20](images/notes-lec24-fig2.png)
+
+</details>
 
 <a id="s-24-7"></a>
 
@@ -370,9 +384,16 @@ Plotting $`R`$ as measured against $`\sqrt{s}`$, one sees a step at about 3 GeV 
 N_{c} = 3 . \qquad \text{(24.29)}
 ```
 
-![Board at 1:12:40](images/notes-lec24-fig3.png)
+![Figure 24.3](images/notes-lec24-fig3.svg)
 
 _Figure 24.3: Sketch of $`R`$ against $`\sqrt{s}`$ (in GeV): steps at about 3 and 10, plateaus at 2, a little above 3, and near 4, which gives $`N_{c} = 3`$ (board at ▶ 1:12:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:12:40](images/notes-lec24-fig3.png)
+
+</details>
 
 So this very simple process has important, in fact quite profound, physical implications.
 
@@ -402,9 +423,16 @@ with momenta $`p_{1}`$, $`p_{2}`$ in and $`k_{1}`$, $`k_{2}`$ out. We drew the d
 
 Redrawn with time going up, it is the diagram of electron-muon scattering:
 
-![Board at 1:17:40](images/notes-lec24-fig4.png)
+![Figure 24.4](images/notes-lec24-fig4.svg)
 
 _Figure 24.4: Left, the diagram of (a) $`e^{+} e^{-} \to \mu^{+} \mu^{-}`$ with momenta $`p_{1}`$, $`p_{2}`$, $`k_{1}`$, $`k_{2}`$, time going up; right, the same diagram viewed sideways and redrawn: (b) $`e^{-} \mu^{-} \to e^{-} \mu^{-}`$ (board at ▶ 1:17:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:17:40](images/notes-lec24-fig4.png)
+
+</details>
 
 Is there a relation between the two processes, obtained by exchanging part of the initial state with part of the final state? It turns out that there is a very nice relation between them: if you know one of them, it helps you deduce the other. We will do this next time.
 

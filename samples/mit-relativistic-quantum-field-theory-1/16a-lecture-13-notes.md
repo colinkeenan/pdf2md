@@ -136,9 +136,16 @@ For the diagram with a single vertex, with momenta $`- p_{1}`$, $`- p_{2}`$ comi
 
 because all the external propagators are thrown away.
 
-![Board at 15:00](images/notes-lec13-fig1.png)
+![Figure 13.1](images/notes-lec13-fig1.svg)
 
 _Figure 13.1: The vertex diagram with its value $`- i \lambda`$, and below it diagrams with loops attached to a single external leg (in each of them the loops touch the leg at one point). The diagrams of the lower row are not included in a scattering amplitude (board at ▶ 15:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 15:00](images/notes-lec13-fig1.png)
+
+</details>
 
 Truncating the external propagators also means that we throw away diagrams like those in the lower row of Figure 13.1, however complicated, as long as what is added happens on one external leg only. Such diagrams are only corrections to an external propagator. All they do is modify the properties of the external propagator, and the only way they can modify it is by an overall constant. This is what the constant $`Z`$ in [(13.2)](#eq-13.2) corresponds to: $`Z`$ captures all these corrections. Since the external propagators have been truncated, we do not need to worry about them. $`Z`$ has an expansion,
 
@@ -152,9 +159,16 @@ so at leading order $`Z`$ does not contribute and can be set to $`1`$. At higher
 
 We will not go into the details of $`Z`$. How to calculate it is a subject of QFT II. For our purposes it is not important.
 
-![Board at 19:00](images/notes-lec13-fig2.png)
+![Figure 13.2](images/notes-lec13-fig2.svg)
 
 _Figure 13.2: $`Z = 1 + \mathcal{O} ( \lambda ) + \cdots`$ and diagrams that correct the propagator of a single particle (board at ▶ 19:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 19:00](images/notes-lec13-fig2.png)
+
+</details>
 
 From the questions:
 

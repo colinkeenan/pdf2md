@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="254" height="161" viewBox="0 0 149.266 94.887">
+<metadata><![CDATA[
+\input{notesfig}
+\begin{document}
+\begin{tikzpicture}
+  % Lecture 21, board at 43:05: the space of all configurations A_mu; the curves are orbits of gauge
+  % transformations, the line across them is a section
+  \draw plot[smooth, tension=0.6] coordinates {(0.82,2.52) (1.01,2.52) (1.17,2.32) (1.35,1.81) (1.62,1.21) (1.97,0.69) (2.36,0.30)};
+  \draw plot[smooth, tension=0.6] coordinates {(1.18,2.79) (1.40,2.75) (1.59,2.52) (1.95,1.87) (2.45,1.18) (3.00,0.63)};
+  \draw plot[smooth, tension=0.6] coordinates {(1.70,3.12) (1.90,3.00) (2.10,2.71) (2.50,2.05) (3.05,1.25) (3.63,0.66)};
+  \draw plot[smooth, tension=0.6] coordinates {(2.36,3.22) (2.58,3.17) (2.76,2.98) (3.24,2.23) (3.88,1.29) (4.59,0.60)};
+  \draw plot[smooth, tension=0.6] coordinates {(3.08,3.34) (3.33,3.30) (3.53,3.09) (4.10,2.33) (4.81,1.35) (5.67,0.49)};
+  \draw (0.71,1.79) -- (5.61,2.45);
+\end{tikzpicture}
+\end{document}
+]]></metadata>
+<rect width="149.266" height="94.887" fill="#fff"/>
+<path fill="none" stroke-width="0.69739" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 23.246446 71.433701 C 23.246446 71.433701 26.979557 72.379736 28.62825 71.433701 C 30.280868 70.491591 31.560567 69.113755 33.16608 65.765339 C 34.771592 62.412997 36.145503 56.544436 38.269176 51.307875 C 40.392849 46.067387 42.995428 39.586455 45.919895 34.298863 C 48.848287 29.015195 52.349796 23.853217 55.843454 19.558766 C 59.337112 15.264314 66.897545 8.504674 66.897545 8.504674 " transform="matrix(0.995107, 0, 0, -0.995107, -15.714724, 98.748214)"/>
+<path fill="none" stroke-width="0.69739" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 33.448713 79.088345 C 33.448713 79.088345 37.751015 79.229662 39.686266 77.953888 C 41.621517 76.678113 42.477267 75.586836 45.071996 71.433701 C 47.666724 67.280566 51.219264 59.331512 55.274262 53.007598 C 59.333187 46.683684 64.495165 39.299897 69.449093 33.447038 C 74.403022 27.598105 85.041015 17.859042 85.041015 17.859042 " transform="matrix(0.995107, 0, 0, -0.995107, -15.714724, 98.748214)"/>
+<path fill="none" stroke-width="0.69739" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 48.18881 88.442713 C 48.18881 88.442713 51.969026 86.974591 53.857172 85.03934 C 55.745317 83.104089 56.695278 81.302304 59.529459 76.81943 C 62.359715 72.336556 66.38331 64.999874 70.866184 58.110694 C 75.349058 51.221515 81.123407 41.992761 86.458105 35.43332 C 91.788878 28.873879 102.897926 18.710867 102.897926 18.710867 " transform="matrix(0.995107, 0, 0, -0.995107, -15.714724, 98.748214)"/>
+<path fill="none" stroke-width="0.69739" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 66.897545 91.276894 C 66.897545 91.276894 71.246953 90.990335 73.135099 89.859803 C 75.023244 88.725346 75.121381 88.909842 78.238195 84.474074 C 81.351084 80.038306 86.556242 71.190322 91.843834 63.213791 C 97.131427 55.237259 103.616285 44.261677 109.987304 36.567778 C 116.358323 28.873879 130.11313 17.007218 130.11313 17.007218 " transform="matrix(0.995107, 0, 0, -0.995107, -15.714724, 98.748214)"/>
+<path fill="none" stroke-width="0.69739" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 87.30993 94.676341 C 87.30993 94.676341 92.271709 94.723447 94.395383 93.545809 C 96.519056 92.364246 96.42877 92.167973 100.063745 87.590888 C 103.698719 83.013804 110.179651 74.260031 116.220932 66.047972 C 122.262213 57.835912 128.939418 46.950616 136.346758 38.267501 C 143.758024 29.584387 160.727782 13.890404 160.727782 13.890404 " transform="matrix(0.995107, 0, 0, -0.995107, -15.714724, 98.748214)"/>
+<path fill="none" stroke-width="0.69739" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="10" d="M 20.125706 50.738683 L 159.024133 69.451344 " transform="matrix(0.995107, 0, 0, -0.995107, -15.714724, 98.748214)"/>
+</svg>

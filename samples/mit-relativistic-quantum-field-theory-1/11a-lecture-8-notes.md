@@ -358,9 +358,16 @@ The meaning of $`D x ( t )`$ is the following. As mentioned, each particular cho
 
 This has a very simple physical interpretation. Take $`t`$ and $`x`$ as the axes of a diagram and mark the points $`( x' , t' )`$ and $`( x , t )`$. A function $`x ( t )`$ between them is a path, so integrating over all functions between $`t'`$ and $`t`$ with the end points fixed is the same as **integrating over all paths** between the two points.
 
-![Board at 53:35](images/notes-lec08-fig1.png)
+![Figure 8.1](images/notes-lec08-fig1.svg)
 
 _Figure 8.1: The propagator is the integral over all paths between_ $`( x' , t' )`$ _and_ $`( x , t )`$ _(board at ▶ 53:35)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 53:35](images/notes-lec08-fig1.png)
+
+</details>
 
 Each path is weighted by the integrand,
 
@@ -579,9 +586,16 @@ This guarantees that the wave function obtained by integrating against this $`K`
 
 **(2) Classical and quantum mechanics in contrast.** In classical mechanics there is one fixed path, determined by the equation of motion. In quantum mechanics we sum over all possible paths, weighted by the action.
 
-![Board at 1:21:55](images/notes-lec08-fig2.png)
+![Figure 8.2](images/notes-lec08-fig2.svg)
 
 _Figure 8.2: The single path of classical mechanics (CM, above) and the sum over all paths of quantum mechanics (QM, below) between_ $`( x' , t' )`$ _and_ $`( x , t )`$ _(board at ▶ 1:21:55)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:21:55](images/notes-lec08-fig2.png)
+
+</details>
 
 Next time we are ready to go to field theory. If one is familiar with everything here, going to field theory is immediate; it is just a change of notation. As we said, a field theory is quantum mechanics with an infinite number of degrees of freedom, and once one understands one degree of freedom, one can generalize to an infinite number of them just by changing the notation. So next time we can immediately write down the path integral for quantum field theory, and then talk about interactions.
 

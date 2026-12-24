@@ -413,9 +413,16 @@ The charge arrow is not arbitrary; the momentum arrow is.
 
 (c) **Spinor indices are contracted following the arrows.** Now there are spinors: the propagator is a matrix and each spinor is a vector, so we must be careful about the indices. The statement is a bit heuristic here; its meaning is explained in detail below, for the scattering amplitudes.
 
-![Board at 54:10](images/notes-lec19-fig1.png)
+![Figure 19.1](images/notes-lec19-fig1.svg)
 
 _Figure 19.1: The rules for Green functions on the board: the propagator in coordinate and in momentum space, and the arrows at external points $`\bar{\psi}_{\alpha} ( x )`$ and $`\psi_{\alpha} ( x )`$ (board at ▶ 54:10)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 54:10](images/notes-lec19-fig1.png)
+
+</details>
 
 From the questions:
 
@@ -445,9 +452,16 @@ Between the scattering amplitude and the Green function the only difference is i
 
 In a scattering amplitude we forget the external propagators and attach to each external line its polarization vector, according to these rules.
 
-![Board at 1:01:40](images/notes-lec19-fig2.png)
+![Figure 19.2](images/notes-lec19-fig2.svg)
 
 _Figure 19.2: The polarization vectors of the external lines, for the initial and the final state (board at ▶ 1:01:40)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:01:40](images/notes-lec19-fig2.png)
+
+</details>
 
 **Why these rules.** Recall the structure of the Dirac field and its conjugate,
 
@@ -529,9 +543,16 @@ When Yukawa considered this theory, $`\psi`$ corresponded to the proton and $`\p
 
 The incoming lines must have their arrows going in, the outgoing ones going out. Label the incoming particles $`p_{1} , s_{1}`$ and $`p_{2} , s_{2}`$ and the outgoing ones $`p_{1}' , s_{1}'`$ and $`p_{2}' , s_{2}'`$. At lowest order there are two diagrams: in the first, the line from $`p_{1}`$ goes to $`p_{1}'`$ and the line from $`p_{2}`$ to $`p_{2}'`$, with a $`\phi`$ exchanged between them; in the second the outgoing lines are interchanged, so that $`p_{1}`$ goes to $`p_{2}'`$ and $`p_{2}`$ to $`p_{1}'`$.
 
-![Board at 1:19:00](images/notes-lec19-fig3.png)
+![Figure 19.3](images/notes-lec19-fig3.svg)
 
 _Figure 19.3: The two lowest-order diagrams of P + P → P + P in Yukawa theory, with the polarization vectors $`u`$, $`\bar{u}`$ of the external lines and the momenta $`p_{1}' - p_{1}`$ and $`p_{2}' - p_{1}`$ of the exchanged $`\phi`$ (board at ▶ 1:19:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:19:00](images/notes-lec19-fig3.png)
+
+</details>
 
 Each diagram has two fermionic lines. Following the rule, each line starts at its outgoing particle, with $`\bar{u}_{s_{1}'}`$ or $`\bar{u}_{s_{2}'}`$, and goes backwards along the arrow to an incoming particle, with $`u_{s_{1}}`$ or $`u_{s_{2}}`$. Since the vertex here is just a number, each line gives a number $`\bar{u} \, u`$. With $`( - i g )^{2}`$ for the two vertices and the $`\phi`$ propagator, the amplitude is
 

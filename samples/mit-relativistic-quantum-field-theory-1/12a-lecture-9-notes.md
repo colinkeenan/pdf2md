@@ -223,9 +223,16 @@ In the second line we have used that $`\langle x_{1} , t_{1} |`$ is an eigenstat
 
 We know how to compute both of the remaining amplitudes: each of them is a path integral [(9.1)](#eq-9.1). One can plug in these expressions explicitly, but the result is also very intuitive.
 
-![Board at 33:30](images/notes-lec09-fig1.png)
+![Figure 9.1](images/notes-lec09-fig1.svg)
 
 _Figure 9.1: The paths contributing to $`\langle x , t | \hat{x} ( t_{1} ) | x' , t' \rangle`$. Time runs upward. All paths from $`( t' , x' )`$ to a point $`x_{1}`$ at time $`t_{1}`$ are followed by all paths from there to $`( x , t )`$ (board at ▶ 33:30)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 33:30](images/notes-lec09-fig1.png)
+
+</details>
 
 Previously we summed over all the paths between the two endpoints. Now we first do the path integral from $`( t' , x' )`$ to some location $`x_{1}`$ at time $`t_{1}`$, integrating over all the paths there; we multiply by $`x_{1}`$; then we do the path integral over all the paths from there to $`( x , t )`$; and finally we integrate over $`x_{1}`$. Without the factor $`x_{1}`$ this is trivially equal to the previous path integral: all possible paths up to $`t_{1}`$, all possible paths from $`t_{1}`$ to $`t`$, and an integration over all possible locations at $`t_{1}`$ is the same as an integration over arbitrary paths from the beginning to the end. The only difference is that we now multiply by the value of the path at $`t_{1}`$. So we can immediately write down (in a simplified notation, with the endpoints as the limits of the integral)
 

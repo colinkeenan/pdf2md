@@ -238,9 +238,16 @@ The propagators of $`A_{\mu}`$ and $`\psi`$ are the same as before: a propagator
 
 The minus sign is the one in front of the interaction term in [(22.4)](#eq-22.4), the $`i`$ comes from the $`i`$ in $`e^{i S}`$, and the fields $`\bar{\psi}`$, $`\psi`$ and $`A_{\mu}`$ are taken care of by the lines, so only $`\gamma^{\mu}`$ is left. Pay attention: $`\gamma^{\mu}`$ is a matrix in spinor space, so one has to be careful in contracting the spinor indices.
 
-![Board at 53:45](images/notes-lec22-fig1.png)
+![Figure 22.1](images/notes-lec22-fig1.svg)
 
 _Figure 22.1: The Feynman rules of QED: the propagators of $`A_{\mu}`$ (wavy line) and $`\psi`$ (line with an arrow) are as before, and the vertex is $`- i e \gamma^{\mu}`$ (board at ▶ 53:45)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 53:45](images/notes-lec22-fig1.png)
+
+</details>
 
 **22.5.2 External Photon Legs**
 
@@ -254,9 +261,16 @@ For a Green function nothing new is needed: one just includes the external propa
 \text{initial state } | \vec{k} , \alpha \rangle : \quad \varepsilon_{\mu}^{( \alpha )} ( k ) , \qquad \text{final state } \langle \vec{k} , \alpha | : \quad \left( \varepsilon_{\mu}^{( \alpha )} ( k ) \right)^{*} . \qquad \text{(22.18)}
 ```
 
-![Board at 45:00](images/notes-lec22-fig2.png)
+![Figure 22.2](images/notes-lec22-fig2.svg)
 
 _Figure 22.2: External photon legs in a scattering amplitude: an incoming photon of momentum $`k`$ and polarization $`\alpha`$ gives $`\varepsilon_{\mu}^{( \alpha )} ( k )`$, an outgoing one its complex conjugate (board at ▶ 45:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 45:00](images/notes-lec22-fig2.png)
+
+</details>
 
 <a id="s-22-5-3"></a>
 
@@ -293,9 +307,16 @@ V ( \phi \phi^{*} ) = \frac{\lambda}{4} ( \phi \phi^{*} )^{2} \qquad \Rightarrow
 
 with two scalar lines coming in and two going out.
 
-![Board at 51:05](images/notes-lec22-fig3.png)
+![Figure 22.3](images/notes-lec22-fig3.svg)
 
 _Figure 22.3: The Feynman rules of scalar QED: the scalar propagator (dashed line with an arrow), the vertex $`- i e ( k + k' )^{\mu}`$ from $`A_{\mu} J^{\mu}`$, the vertex with two photons from the quartic term (on the board $`- i e^{2} \eta_{\mu \nu}`$, see the note above), and the vertex $`- i \lambda`$ for $`V = \tfrac{\lambda}{4} ( \phi \phi^{*} )^{2}`$ (board at ▶ 51:05)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 51:05](images/notes-lec22-fig3.png)
+
+</details>
 
 From the questions:
 
@@ -332,9 +353,16 @@ This is a digression. First, let us recall how a cross section is defined in the
 
 There is a target, normally taken to be a point. An incident beam of particles comes in along an axis, say the $`z`$-direction, interacts with the target and scatters. Around the target we put detectors to detect the scattered particles. A detector in the direction $`( \theta , \phi )`$ spans the solid angle $`d \Omega`$ as seen from the target.
 
-![Board at 1:03:20](images/notes-lec22-fig4.png)
+![Figure 22.4](images/notes-lec22-fig4.svg)
 
 _Figure 22.4: Scattering in non-relativistic quantum mechanics: an incident beam along $`z`$ hits the target; a detector in the direction $`( \theta , \phi )`$ spans the solid angle $`d \Omega`$ (board at ▶ 1:03:20)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 1:03:20](images/notes-lec22-fig4.png)
+
+</details>
 
 What we measure is
 

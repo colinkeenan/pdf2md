@@ -432,9 +432,16 @@ In the early days of quantum field theory, when there was no path integral, show
 
 **Example: the four-point function.** We draw four dots for the four points and sum over all pairings between them; each pairing gives a product of Feynman propagators. We can pair $`1`$ with $`2`$ and $`3`$ with $`4`$; $`1`$ with $`3`$ and $`2`$ with $`4`$; or $`1`$ with $`4`$ and $`2`$ with $`3`$.
 
-![Board at 56:00](images/notes-lec10-fig1.png)
+![Figure 10.1](images/notes-lec10-fig1.svg)
 
 _Figure 10.1: The three ways of pairing four points, and the four-point function as the sum of the three products of Feynman functions (board at ▶ 56:00)._
+
+<details>
+<summary>The board (the figure is redrawn from it by Claude)</summary>
+
+![Board at 56:00](images/notes-lec10-fig1.png)
+
+</details>
 
 In terms of expressions,
 
