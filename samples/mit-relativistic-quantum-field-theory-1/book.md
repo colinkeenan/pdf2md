@@ -20866,7 +20866,7 @@ We start with the denominator.
 
 The order $`\lambda^{1}`$ term vanishes, since it is a correlator of an odd number of felds, so there are no ways to Wick-pair them. It remains to evaluate the object $`\langle 0 | \phi ( z_{1} ) \phi ( z_{1} ) \phi ( z_{1} ) \phi ( z_{2} ) \phi ( z_{2} ) \phi ( z_{2} ) | 0 \rangle`$. There are two
 
-![Figure 1 (p. 1)](images/mit8_323_s23_rec06-fig-p001-1.png)
+![Figure 1 (p. 1)](images/mit8_323_s23_rec06-fig-p001-1.svg)
 
 _Figure 1 (p. 1)_
 
@@ -21039,7 +21039,7 @@ Permuting these vertices lead to identical Wick contractions, so we naı̈vely o
 
 Let us use these to compute the example from above. We have the following diagrams and their contri-
 
-![Figure 2 (p. 4)](images/mit8_323_s23_rec06-fig-p004-1.png)
+![Figure 2 (p. 4)](images/mit8_323_s23_rec06-fig-p004-1.svg)
 
 _Figure 2 (p. 4)_
 
@@ -21077,7 +21077,7 @@ The procedure is as follows.
 
 4. Symmetry factors: these are the same as in position space. (same)<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="pdf/mit8_323_s23_rec06.pdf#page=4" target="_blank" title="This page in the PDF"><sup>[p. 4]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="35-recitation-6--p5" href="pdf/mit8_323_s23_rec06.pdf#page=5" target="_blank" title="This page in the PDF"><sup>[p. 5]</sup></a></span> Let us use these to compute the example from above. We have the following diagrams and their contri-
 
-![Figure 3 (p. 5)](images/mit8_323_s23_rec06-fig-p005-1.png)
+![Figure 3 (p. 5)](images/mit8_323_s23_rec06-fig-p005-1.svg)
 
 _Figure 3 (p. 5)_
 
@@ -21644,7 +21644,7 @@ e_{L} \quad e_{R} \quad \nu_{L}
 
 I stress that $`e_{L}`$ and $`e_{R}`$ are decoupled felds: so far, there is no reason to treat them as chiral components of the same feld. Now that we have our felds, we need to specify their charges under each symmetry. We do this in a table:
 
-![Figure 1 (p. 2)](images/mit8_323_s23_rec10-fig-p002-1.png)
+![Figure 1 (p. 2)](images/mit8_323_s23_rec10-fig-p002-1.svg)
 
 _Figure 1 (p. 2)_
 
@@ -21676,7 +21676,7 @@ Enter the Higgs boson. The Higgs is a scalar $`H`$ whose existence allows $`e_{L
 
 Since this is a term in our Lagrangian, it must be invariant under U(1)$`L`$ and U(1)$`Y`$. We are therefore able to deduce the U(1) charges of the Higgs.
 
-![Figure 2 (p. 2)](images/mit8_323_s23_rec10-fig-p002-2.png)
+![Figure 2 (p. 2)](images/mit8_323_s23_rec10-fig-p002-2.svg)
 
 _Figure 2 (p. 2)_
 
@@ -27303,7 +27303,7 @@ H_{I} = \frac{\lambda}{4 !} \int d^{3} x\phi^{4} ( x )
 
 to order $`\mathcal{O} ( \lambda^{2} )`$, and give the symmetry factor for each diagram. For diagrams at orders $`\mathcal{O} ( \lambda^{0} )`$ and
 
-![Figure 1 (p. 3)](images/mit8_323_s23_pset_06sol-fig-p003-1.png)
+![Figure 1 (p. 3)](images/mit8_323_s23_pset_06sol-fig-p003-1.svg)
 
 _Figure 1 (p. 3)_
 
@@ -27327,7 +27327,7 @@ G_{4} ( x_{1} ,x_{2} ,x_{3} ,x_{4} ) = \lambda \Omega | T \phi ( x_{1} ) \phi ( 
 
 to order $`\mathcal{O} ( \lambda^{2} )`$, and choose 2 to write down their expressions in coordinate and momentum space. Here we take all momenta to be ingoing, and use the shorthand $`G_{F}^{0} ( x - y ) = : G_{x,y}^{0}`$.
 
-![Figure 3 (p. 4)](images/mit8_323_s23_pset_06sol-fig-p004-1.png)
+![Figure 3 (p. 4)](images/mit8_323_s23_pset_06sol-fig-p004-1.svg)
 
 _Figure 3 (p. 4)_
 
@@ -27470,7 +27470,7 @@ Since $`Z_{0} = e^{W_{0}}`$, we recover $`W_{0} = \sum_{i} V_{i}`$ as desired, t
 
 We first write down all the connected vacuum diagrams to order $`\mathcal{O} ( \lambda^{2} )`$, using $`\int d^{4} x = VT`$.
 
-![Figure 5 (p. 6)](images/mit8_323_s23_pset_06sol-fig-p006-1.png)
+![Figure 5 (p. 6)](images/mit8_323_s23_pset_06sol-fig-p006-1.svg)
 
 _Figure 5 (p. 6)_
 
@@ -27933,7 +27933,7 @@ Write down the momentum space Feynman rules for this theory.
 
 There are 2 Feynman rules: the propagator and a 4-point vertex. These correspond to the quadratic and 4th order terms in $`\mathcal{L}`$.
 
-![Figure 1 (p. 2)](images/mit8_323_s23_pset_07sol-fig-p002-1.png)
+![Figure 1 (p. 2)](images/mit8_323_s23_pset_07sol-fig-p002-1.svg)
 
 _Figure 1 (p. 2)_
 
@@ -27975,7 +27975,7 @@ We write down the new Feynman rules, for the $`\chi`$ propagator and the $`\chi 
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="52-problem-set-7-solutions--p3" href="pdf/mit8_323_s23_pset_07sol.pdf#page=3" target="_blank" title="This page in the PDF"><sup>[p. 3]</sup></a>
 
-![Figure 3 (p. 3)](images/mit8_323_s23_pset_07sol-fig-p003-1.png)
+![Figure 3 (p. 3)](images/mit8_323_s23_pset_07sol-fig-p003-1.svg)
 
 _Figure 3 (p. 3)_
 
@@ -29260,7 +29260,7 @@ Fermi once said:
 
 “There are several categories of scientists in the world; those of second or third rank do their best but never get very far. Then there is the first rank, those who make important discoveries, fundamental to scientific progress. But then there are the geniuses, like Galilei and Newton. Majorana was one of these.” You can read more about Majorana at:
 
-http://www.ccsem.infn.it/em/EM genius and mystery.pdf.
+[http://www.ccsem.infn.it/em/EM\_genius\_and\_mystery.pdf](http://www.ccsem.infn.it/em/EM_genius_and_mystery.pdf).
 
 </div>
 
@@ -30501,7 +30501,7 @@ There is an $`t`$-channel and a $`u`$-channel diagram. Using the Feynman rules, 
 = - ig^{2} \left[ \frac{\bar{v}_{s_{1}} ( p_{1} ) v_{s_{1}^{\prime}} ( p_{1}^{\prime} ) \bar{v}_{s_{2}} ( p_{2} ) v_{s_{2}^{\prime}} ( p_{2}^{\prime} )}{t - m_{\phi}^{2} + i\epsilon} - \frac{\bar{v}_{s_{1}} ( p_{1} ) v_{s_{2}^{\prime}} ( p_{2}^{\prime} ) \bar{v}_{s_{2}} ( p_{2} ) v_{s_{1}^{\prime}} ( p_{1}^{\prime} )}{u - m_{\phi}^{2} + i\epsilon} \right]
 ```
 
-![Figure 1 (p. 5)](images/mit8_323_s23_pset_10sol-fig-p005-1.png)
+![Figure 1 (p. 5)](images/mit8_323_s23_pset_10sol-fig-p005-1.svg)
 
 _Figure 1 (p. 5)_
 
@@ -30529,7 +30529,7 @@ We have made use of the expression for the fermion propagator, $`- \frac{1}{i {k
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="58-problem-set-10-solutions--p6" href="pdf/mit8_323_s23_pset_10sol.pdf#page=6" target="_blank" title="This page in the PDF"><sup>[p. 6]</sup></a> <sup>p φ p φ</sup>
 
-![Figure 2 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-1.png)
+![Figure 2 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-1.svg)
 
 _Figure 2 (p. 6)_
 
@@ -30551,7 +30551,7 @@ Draw the lowest order Feynman diagrams, and write down the corresponding scatter
 \mathcal{M} = g^{2} \left[ \frac{\bar{u}_{s_{1}^{\prime}} ( p_{1}^{\prime} ) ( m_{p} + i ( {p\!\!\!/}_{1} + {p\!\!\!/}_{2} ) ) u_{s_{1}} ( p_{1} )}{s - m_{p}^{2} + i\epsilon} + \frac{\bar{u}_{s_{1}^{\prime}} ( p_{1}^{\prime} ) ( m_{p} + i ( {p\!\!\!/}_{1} - {p\!\!\!/}_{2}^{\prime} ) ) u_{s_{1}} ( p_{1} )}{u - m_{p}^{2} + i\epsilon} \right]
 ```
 
-![Figure 3 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-2.png)
+![Figure 3 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-2.svg)
 
 _Figure 3 (p. 6)_
 
@@ -31922,7 +31922,7 @@ We can read off the Feynman rules from the Lagrangian. They are $`\frac{- i}{p^{
 
 At leading order, the decay $`\phi \to \chi \chi`$ is given by a single diagram. Using the Feynman rules, the amplitude is simply $`\mathcal{M} = ig`$.
 
-![Figure 1 (p. 1)](images/mit8_323_s23_pset_12sol-fig-p001-1.png)
+![Figure 1 (p. 1)](images/mit8_323_s23_pset_12sol-fig-p001-1.svg)
 
 _Figure 1 (p. 1)_
 
@@ -31976,7 +31976,7 @@ The Feynman rules are $`\frac{- i}{p^{2} - i\epsilon}`$ for a $`\phi`$ propagato
 
 At leading order, the process $`\psi \psi \to \chi \chi`$ is given by a single $`s`$-channel diagram.
 
-![Figure 2 (p. 2)](images/mit8_323_s23_pset_12sol-fig-p002-1.png)
+![Figure 2 (p. 2)](images/mit8_323_s23_pset_12sol-fig-p002-1.svg)
 
 _Figure 2 (p. 2)_
 
@@ -32025,7 +32025,7 @@ Multiplying by $`1 / 2`$ for identical final state particles and performing the 
 Compute the differential cross-section to lowest order. Express your answer in terms of $`s , t , u`$.<br>
 At leading order, the process $`\psi \psi \to \psi \psi`$ is given by $`s , t , u`$-channel diagrams.
 
-![Figure 3 (p. 3)](images/mit8_323_s23_pset_12sol-fig-p003-1.png)
+![Figure 3 (p. 3)](images/mit8_323_s23_pset_12sol-fig-p003-1.svg)
 
 _Figure 3 (p. 3)_
 
@@ -32237,7 +32237,7 @@ The electron and muon have masses $`m_{e}`$ and $`m_{\mu}`$, respectively.
 
 At leading order, the process $`\psi \psi \to \chi \chi`$ is given by a single $`t`$-channel diagram.
 
-![Figure 5 (p. 7)](images/mit8_323_s23_pset_12sol-fig-p007-1.png)
+![Figure 5 (p. 7)](images/mit8_323_s23_pset_12sol-fig-p007-1.svg)
 
 _Figure 5 (p. 7)_
 

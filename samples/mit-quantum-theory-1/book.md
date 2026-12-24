@@ -2258,7 +2258,7 @@ which normalizes the momentum eigenstates:
 
 The uncertainty relation tells us that if the position-space wavefunction $`\psi ( x^{\prime} )`$ has a shape with some width $`\ell`$, then the momentum-space wavefunction $`\phi ( p^{\prime} )`$ will have a shape with some width of order $`\hbar /\ell`$, as seen in Figure 1.
 
-![Figure 1 (p. 26)](images/MIT8_321F17_lec5-fig-p005-1.png)
+![Figure 1 (p. 26)](images/MIT8_321F17_lec5-fig-p005-1.svg)
 
 _Figure 1 (p. 26)_
 

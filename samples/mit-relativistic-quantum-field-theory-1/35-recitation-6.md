@@ -46,7 +46,7 @@ We start with the denominator.
 
 The order $`\lambda^{1}`$ term vanishes, since it is a correlator of an odd number of felds, so there are no ways to Wick-pair them. It remains to evaluate the object $`\langle 0 | \phi ( z_{1} ) \phi ( z_{1} ) \phi ( z_{1} ) \phi ( z_{2} ) \phi ( z_{2} ) \phi ( z_{2} ) | 0 \rangle`$. There are two
 
-![Figure 1 (p. 1)](images/mit8_323_s23_rec06-fig-p001-1.png)
+![Figure 1 (p. 1)](images/mit8_323_s23_rec06-fig-p001-1.svg)
 
 _Figure 1 (p. 1)_
 
@@ -219,7 +219,7 @@ Permuting these vertices lead to identical Wick contractions, so we naı̈vely o
 
 Let us use these to compute the example from above. We have the following diagrams and their contri-
 
-![Figure 2 (p. 4)](images/mit8_323_s23_rec06-fig-p004-1.png)
+![Figure 2 (p. 4)](images/mit8_323_s23_rec06-fig-p004-1.svg)
 
 _Figure 2 (p. 4)_
 
@@ -257,7 +257,7 @@ The procedure is as follows.
 
 4. Symmetry factors: these are the same as in position space. (same)<span class="page" style="float:left;width:100%;margin:0.4em 0 0.6em"><span style="display:block;text-align:right"><a href="pdf/mit8_323_s23_rec06.pdf#page=4" target="_blank" title="This page in the PDF"><sup>[p. 4]</sup></a></span><span style="display:block;height:2px;background:currentColor;opacity:0.25"></span><a id="p5" href="pdf/mit8_323_s23_rec06.pdf#page=5" target="_blank" title="This page in the PDF"><sup>[p. 5]</sup></a></span> Let us use these to compute the example from above. We have the following diagrams and their contri-
 
-![Figure 3 (p. 5)](images/mit8_323_s23_rec06-fig-p005-1.png)
+![Figure 3 (p. 5)](images/mit8_323_s23_rec06-fig-p005-1.svg)
 
 _Figure 3 (p. 5)_
 

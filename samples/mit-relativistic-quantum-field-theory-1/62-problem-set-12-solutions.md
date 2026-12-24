@@ -32,7 +32,7 @@ We can read off the Feynman rules from the Lagrangian. They are $`\frac{- i}{p^{
 
 At leading order, the decay $`\phi \to \chi \chi`$ is given by a single diagram. Using the Feynman rules, the amplitude is simply $`\mathcal{M} = ig`$.
 
-![Figure 1 (p. 1)](images/mit8_323_s23_pset_12sol-fig-p001-1.png)
+![Figure 1 (p. 1)](images/mit8_323_s23_pset_12sol-fig-p001-1.svg)
 
 _Figure 1 (p. 1)_
 
@@ -86,7 +86,7 @@ The Feynman rules are $`\frac{- i}{p^{2} - i\epsilon}`$ for a $`\phi`$ propagato
 
 At leading order, the process $`\psi \psi \to \chi \chi`$ is given by a single $`s`$-channel diagram.
 
-![Figure 2 (p. 2)](images/mit8_323_s23_pset_12sol-fig-p002-1.png)
+![Figure 2 (p. 2)](images/mit8_323_s23_pset_12sol-fig-p002-1.svg)
 
 _Figure 2 (p. 2)_
 
@@ -135,7 +135,7 @@ Multiplying by $`1 / 2`$ for identical final state particles and performing the 
 Compute the differential cross-section to lowest order. Express your answer in terms of $`s , t , u`$.<br>
 At leading order, the process $`\psi \psi \to \psi \psi`$ is given by $`s , t , u`$-channel diagrams.
 
-![Figure 3 (p. 3)](images/mit8_323_s23_pset_12sol-fig-p003-1.png)
+![Figure 3 (p. 3)](images/mit8_323_s23_pset_12sol-fig-p003-1.svg)
 
 _Figure 3 (p. 3)_
 
@@ -347,7 +347,7 @@ The electron and muon have masses $`m_{e}`$ and $`m_{\mu}`$, respectively.
 
 At leading order, the process $`\psi \psi \to \chi \chi`$ is given by a single $`t`$-channel diagram.
 
-![Figure 5 (p. 7)](images/mit8_323_s23_pset_12sol-fig-p007-1.png)
+![Figure 5 (p. 7)](images/mit8_323_s23_pset_12sol-fig-p007-1.svg)
 
 _Figure 5 (p. 7)_
 

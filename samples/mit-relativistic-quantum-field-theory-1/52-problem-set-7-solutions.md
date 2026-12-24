@@ -80,7 +80,7 @@ Write down the momentum space Feynman rules for this theory.
 
 There are 2 Feynman rules: the propagator and a 4-point vertex. These correspond to the quadratic and 4th order terms in $`\mathcal{L}`$.
 
-![Figure 1 (p. 2)](images/mit8_323_s23_pset_07sol-fig-p002-1.png)
+![Figure 1 (p. 2)](images/mit8_323_s23_pset_07sol-fig-p002-1.svg)
 
 _Figure 1 (p. 2)_
 
@@ -122,7 +122,7 @@ We write down the new Feynman rules, for the $`\chi`$ propagator and the $`\chi 
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p3" href="pdf/mit8_323_s23_pset_07sol.pdf#page=3" target="_blank" title="This page in the PDF"><sup>[p. 3]</sup></a>
 
-![Figure 3 (p. 3)](images/mit8_323_s23_pset_07sol-fig-p003-1.png)
+![Figure 3 (p. 3)](images/mit8_323_s23_pset_07sol-fig-p003-1.svg)
 
 _Figure 3 (p. 3)_
 

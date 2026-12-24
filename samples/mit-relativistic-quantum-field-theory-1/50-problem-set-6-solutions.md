@@ -118,7 +118,7 @@ H_{I} = \frac{\lambda}{4 !} \int d^{3} x\phi^{4} ( x )
 
 to order $`\mathcal{O} ( \lambda^{2} )`$, and give the symmetry factor for each diagram. For diagrams at orders $`\mathcal{O} ( \lambda^{0} )`$ and
 
-![Figure 1 (p. 3)](images/mit8_323_s23_pset_06sol-fig-p003-1.png)
+![Figure 1 (p. 3)](images/mit8_323_s23_pset_06sol-fig-p003-1.svg)
 
 _Figure 1 (p. 3)_
 
@@ -142,7 +142,7 @@ G_{4} ( x_{1} ,x_{2} ,x_{3} ,x_{4} ) = \lambda \Omega | T \phi ( x_{1} ) \phi ( 
 
 to order $`\mathcal{O} ( \lambda^{2} )`$, and choose 2 to write down their expressions in coordinate and momentum space. Here we take all momenta to be ingoing, and use the shorthand $`G_{F}^{0} ( x - y ) = : G_{x,y}^{0}`$.
 
-![Figure 3 (p. 4)](images/mit8_323_s23_pset_06sol-fig-p004-1.png)
+![Figure 3 (p. 4)](images/mit8_323_s23_pset_06sol-fig-p004-1.svg)
 
 _Figure 3 (p. 4)_
 
@@ -285,7 +285,7 @@ Since $`Z_{0} = e^{W_{0}}`$, we recover $`W_{0} = \sum_{i} V_{i}`$ as desired, t
 
 We first write down all the connected vacuum diagrams to order $`\mathcal{O} ( \lambda^{2} )`$, using $`\int d^{4} x = VT`$.
 
-![Figure 5 (p. 6)](images/mit8_323_s23_pset_06sol-fig-p006-1.png)
+![Figure 5 (p. 6)](images/mit8_323_s23_pset_06sol-fig-p006-1.svg)
 
 _Figure 5 (p. 6)_
 

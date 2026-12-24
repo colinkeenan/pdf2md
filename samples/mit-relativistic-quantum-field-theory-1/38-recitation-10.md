@@ -69,7 +69,7 @@ e_{L} \quad e_{R} \quad \nu_{L}
 
 I stress that $`e_{L}`$ and $`e_{R}`$ are decoupled felds: so far, there is no reason to treat them as chiral components of the same feld. Now that we have our felds, we need to specify their charges under each symmetry. We do this in a table:
 
-![Figure 1 (p. 2)](images/mit8_323_s23_rec10-fig-p002-1.png)
+![Figure 1 (p. 2)](images/mit8_323_s23_rec10-fig-p002-1.svg)
 
 _Figure 1 (p. 2)_
 
@@ -101,7 +101,7 @@ Enter the Higgs boson. The Higgs is a scalar $`H`$ whose existence allows $`e_{L
 
 Since this is a term in our Lagrangian, it must be invariant under U(1)$`L`$ and U(1)$`Y`$. We are therefore able to deduce the U(1) charges of the Higgs.
 
-![Figure 2 (p. 2)](images/mit8_323_s23_rec10-fig-p002-2.png)
+![Figure 2 (p. 2)](images/mit8_323_s23_rec10-fig-p002-2.svg)
 
 _Figure 2 (p. 2)_
 

@@ -293,7 +293,7 @@ There is an $`t`$-channel and a $`u`$-channel diagram. Using the Feynman rules, 
 = - ig^{2} \left[ \frac{\bar{v}_{s_{1}} ( p_{1} ) v_{s_{1}^{\prime}} ( p_{1}^{\prime} ) \bar{v}_{s_{2}} ( p_{2} ) v_{s_{2}^{\prime}} ( p_{2}^{\prime} )}{t - m_{\phi}^{2} + i\epsilon} - \frac{\bar{v}_{s_{1}} ( p_{1} ) v_{s_{2}^{\prime}} ( p_{2}^{\prime} ) \bar{v}_{s_{2}} ( p_{2} ) v_{s_{1}^{\prime}} ( p_{1}^{\prime} )}{u - m_{\phi}^{2} + i\epsilon} \right]
 ```
 
-![Figure 1 (p. 5)](images/mit8_323_s23_pset_10sol-fig-p005-1.png)
+![Figure 1 (p. 5)](images/mit8_323_s23_pset_10sol-fig-p005-1.svg)
 
 _Figure 1 (p. 5)_
 
@@ -321,7 +321,7 @@ We have made use of the expression for the fermion propagator, $`- \frac{1}{i {k
 <hr class="page" style="height:2px;border:0;background:currentColor;opacity:0.25">
 <a id="p6" href="pdf/mit8_323_s23_pset_10sol.pdf#page=6" target="_blank" title="This page in the PDF"><sup>[p. 6]</sup></a> <sup>p φ p φ</sup>
 
-![Figure 2 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-1.png)
+![Figure 2 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-1.svg)
 
 _Figure 2 (p. 6)_
 
@@ -343,7 +343,7 @@ Draw the lowest order Feynman diagrams, and write down the corresponding scatter
 \mathcal{M} = g^{2} \left[ \frac{\bar{u}_{s_{1}^{\prime}} ( p_{1}^{\prime} ) ( m_{p} + i ( {p\!\!\!/}_{1} + {p\!\!\!/}_{2} ) ) u_{s_{1}} ( p_{1} )}{s - m_{p}^{2} + i\epsilon} + \frac{\bar{u}_{s_{1}^{\prime}} ( p_{1}^{\prime} ) ( m_{p} + i ( {p\!\!\!/}_{1} - {p\!\!\!/}_{2}^{\prime} ) ) u_{s_{1}} ( p_{1} )}{u - m_{p}^{2} + i\epsilon} \right]
 ```
 
-![Figure 3 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-2.png)
+![Figure 3 (p. 6)](images/mit8_323_s23_pset_10sol-fig-p006-2.svg)
 
 _Figure 3 (p. 6)_
 

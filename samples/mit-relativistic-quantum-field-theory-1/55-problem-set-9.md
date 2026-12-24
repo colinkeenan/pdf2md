@@ -226,7 +226,7 @@ Fermi once said:
 
 “There are several categories of scientists in the world; those of second or third rank do their best but never get very far. Then there is the first rank, those who make important discoveries, fundamental to scientific progress. But then there are the geniuses, like Galilei and Newton. Majorana was one of these.” You can read more about Majorana at:
 
-http://www.ccsem.infn.it/em/EM genius and mystery.pdf.
+[http://www.ccsem.infn.it/em/EM\_genius\_and\_mystery.pdf](http://www.ccsem.infn.it/em/EM_genius_and_mystery.pdf).
 
 </div>
 
